@@ -33,7 +33,7 @@ Available languages:
 - ```slovenian```
 - ```hebrew```
 - ```romanian```
-- ```arabic``` (see https://docs.filegator.io/translations/default.html#rtl-support)
+- ```arabic```
 - ```portuguese_br``` (brazilian portuguese pt-BR)
 - ```persian```
 - ```estonian```

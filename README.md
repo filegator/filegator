@@ -79,7 +79,7 @@ FileGator is a free, open-source project. It's an independent project with its o
 
 
 ## Documentation
-Check out the official [documentation](https://docs.filegator.io/?ref=github.com%2Ffilegator%2Ffilegator) on how to download, [install](https://docs.filegator.io/install.html?ref=github.com%2Ffilegator%2Ffilegator) and use FileGator.
+Check out the official [documentation](https://docs-v7.filegator.io/?ref=github.com%2Ffilegator%2Ffilegator) on how to download, [install](https://docs-v7.filegator.io/install.html?ref=github.com%2Ffilegator%2Ffilegator) and use FileGator.
 
 
 ## Features & Goals
