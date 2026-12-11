@@ -75,6 +75,14 @@ docker run --rm -p 8080:8080 filegator/filegator
 ```
 visit: http://127.0.0.1:8080 login as admin/admin123
 
+
+## Other installation methods
+Sponsored or community-contributed installation methods for various platforms:
+
+- **[One-click deployment](https://www.hostg.xyz/SHK2W)** provided by [Hostinger](https://www.hostg.xyz/aff_c?offer_id=815&aff_id=244019). No technical setup or manual server configuration is required.
+
+Please note that this section may contain affiliate links. We may earn a commission at no extra cost to you, which helps support FileGator and its development.
+
 # Version 8 highlights
 
 - **Why the rewrite:** keep the project simple and easy to maintain for the long term, after the PHP/Vue setup had grown harder to evolve and harder to deploy.
