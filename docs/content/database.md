@@ -26,6 +26,11 @@ The column layout is identical to `users.json`:
 
 ### MySQL / MariaDB
 
+The Go driver requires **MySQL 8.0 or later, or MariaDB 10.11 or later**.
+Older servers are no longer supported by the driver, even if they still answer
+queries. Both the driver's own minimum and the tested database versions are
+documented in its changelog.
+
 ```sql
 CREATE TABLE users (
   username    VARCHAR(190) NOT NULL PRIMARY KEY,

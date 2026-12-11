@@ -128,6 +128,9 @@ sure everything works:
 - **Three new providers**: LDAP, MySQL and PostgreSQL, alongside the users
   file. See [Authentication]({{< ref "authentication.md" >}}) and
   [Database users]({{< ref "database.md" >}}).
+- **Database servers have a version floor.** The MySQL driver requires
+  **MySQL 8.0 or later, or MariaDB 10.11 or later**; an older server must be
+  upgraded before it can be used for authentication. PostgreSQL is unaffected.
 - **Single sign-on hand-off** (`/auth/sso`): another application signs a
   short-lived ticket and FileGator opens a session for that user, with
   `existing`, `policy` or `create` behaviour. Version 7 could not do this. See

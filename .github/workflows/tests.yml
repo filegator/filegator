@@ -40,12 +40,12 @@ jobs:
       GOPROXY: "off"
       GOFLAGS: "-mod=vendor"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # `go-version-file` reads the toolchain from go.mod, so the workflow does
       # not have to be edited when the version is bumped — and cannot drift from
       # what a developer runs.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
           # A dependency cache would be the one thing that made this job reach

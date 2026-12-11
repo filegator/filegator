@@ -66,7 +66,8 @@ These are the project rules. Treat them as constraints, not preferences.
   change is still a decision: review the PR, run `make lint`, `make test` and
   `make docs-check`, and merge only when approved. Security updates come from
   the repository's code security settings, not this file, and the workflows'
-  action versions are not updated automatically.
+  action versions are not updated automatically — bump them by hand when a
+  reason appears, such as GitHub retiring an action's Node runtime.
 
 ### Working process
 

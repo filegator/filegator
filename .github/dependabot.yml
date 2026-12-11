@@ -12,9 +12,9 @@
 # Security updates are separate and are enabled in the repository's code
 # security settings, not here; this file controls version updates only.
 #
-# There is deliberately no `github-actions` entry. The workflows hold their
-# action versions at the two official actions on purpose, and bumping them is a
-# decision made when a reason appears, not a daily pull request.
+# There is deliberately no `github-actions` entry. The workflows pin their
+# action versions on purpose, and bumping one is a decision made when a reason
+# appears — a retired runner runtime, for example — not a daily pull request.
 
 version: 2
 updates:
