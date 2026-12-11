@@ -12,6 +12,8 @@
 
 FileGator version 8 was rewritten from the ground up, replacing the PHP/Vue stack with Go only — a single self-contained binary serving static HTML, CSS and modern JavaScript, with no build step and no frontend framework.
 
+> Looking for the old v7 version? Check the [`v7` branch](https://github.com/filegator/filegator/tree/v7).
+
 ## Sponsors & Backers
 FileGator is a free, open-source project. It's an independent project with its ongoing development made possible entirely thanks to the support by these awesome sponsors:
 
