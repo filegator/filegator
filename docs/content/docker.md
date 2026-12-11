@@ -265,8 +265,6 @@ and set the same values on the Setup screens.
 6. **Follow [How to upgrade]({{< ref "upgrading.md" >}}#how-to-upgrade)** for the
    rest: authentication settings, HTTPS, and the guest account.
 
-Until `latest` is published, pin the tag: `filegator/filegator:v8`.
-
 ### If the volume looks empty
 
 `docker compose logs` says what the first start created. A missing configuration

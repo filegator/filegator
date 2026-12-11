@@ -300,10 +300,12 @@ Follow the surrounding style. These are patterns already used throughout:
 - **Docs:** `docs/content/docker.md` describes the image and changes with it.
 - **Releases are published by `.github/workflows/ci-dockerhub.yml` on every
   `v8*` tag.** One buildx job builds all five published platforms and pushes
-  `filegator/filegator:<tag>` and `filegator/filegator:v8` to Docker Hub,
-  authenticated with the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` repository
-  secrets. It runs `make lint`, `go test`, `make docs-check` and `make build`
-  before the registry login, so a tag whose tests fail publishes nothing. The
+  `filegator/filegator:<tag>` and the moving `filegator/filegator:v8`, plus
+  `filegator/filegator:latest` when the tag is a final release (no `-`, so
+  `v8.0.0-rc*` never moves it), authenticated with the `DOCKERHUB_USERNAME`
+  and `DOCKERHUB_TOKEN` repository secrets. It runs `make lint`, `go test`,
+  `make docs-check` and `make build` before the registry login, so a tag whose
+  tests fail publishes nothing. The
   workflow has no QEMU step because the Dockerfile cross-compiles and
   its runtime stage has no `RUN`; that absence is what makes a future
   foreign-architecture `RUN` fail visibly instead of being masked.
