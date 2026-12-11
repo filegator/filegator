@@ -59,6 +59,14 @@ These are the project rules. Treat them as constraints, not preferences.
   `lint`, `fmt`, `docs`, `docs-serve`, `docs-check`, `clean`. Docker is not part
   of it: the image is built with `docker buildx` directly, as
   `docs/content/docker.md` documents.
+- **Dependabot opens dependency pull requests; it never merges them.**
+  `.github/dependabot.yml` groups every Go module update into one daily pull
+  request that carries `go.mod`, `go.sum` and `vendor/` together, so the
+  offline build stays valid without a manual `go mod vendor`. A dependency
+  change is still a decision: review the PR, run `make lint`, `make test` and
+  `make docs-check`, and merge only when approved. Security updates come from
+  the repository's code security settings, not this file, and the workflows'
+  action versions are not updated automatically.
 
 ### Working process
 
@@ -84,8 +92,10 @@ These are the project rules. Treat them as constraints, not preferences.
   `docs/content/upgrading.md` and an explicit warning in the response.
 - **Do not commit with git.** When a piece of work is done and ready to
   review, ask the user to review and commit, and **always propose a commit
-  message** alongside the summary. Never run `git commit` (or any other
-  history-changing git command); the user reviews and commits themselves.
+  message** alongside the summary. The message is a **single short subject
+  line**, with no body — the response already carries the details. Never run
+  `git commit` (or any other history-changing git command); the user reviews
+  and commits themselves.
 - **Do not rely on git history** — it is not a source of truth for work.
 
 ## Repository layout

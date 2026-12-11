@@ -182,6 +182,13 @@ on a pull request. It is the one CI job that reaches the network: govulncheck
 resolves its own tool and the module graph, so `GOFLAGS` is cleared and
 `GOPROXY` points at the public proxy for that job only.
 
+Dependabot (`.github/dependabot.yml`) opens one grouped Go dependency pull
+request per day. It updates `go.mod`, `go.sum` and `vendor/` together, so the
+pull request builds offline like any other, and the Tests workflow runs on it.
+It never merges: review it like a hand-written change. Security updates are
+turned on in the repository's code security settings and are separate from the
+version updates configured there.
+
 ## Frontend conventions
 
 - **ES modules only**, no framework, no bundler. `js/app.js` is the entry point.

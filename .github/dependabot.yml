@@ -1,0 +1,33 @@
+# Keep the vendored Go module graph current.
+#
+# Dependabot updates go.mod, go.sum and the committed vendor tree together, so
+# every pull request it opens builds in the repository's normal mode
+# (`GOPROXY=off`, `-mod=vendor`) without a manual `go mod vendor`. CI still runs
+# the full suite on it — see `.github/workflows/tests.yml`.
+#
+# One grouped pull request per daily run keeps review noise down: a single PR
+# covers every Go dependency that moved, rather than one PR per module. The
+# limit leaves room for a security update to open alongside it.
+#
+# Security updates are separate and are enabled in the repository's code
+# security settings, not here; this file controls version updates only.
+#
+# There is deliberately no `github-actions` entry. The workflows hold their
+# action versions at the two official actions on purpose, and bumping them is a
+# decision made when a reason appears, not a daily pull request.
+
+version: 2
+updates:
+  - package-ecosystem: "gomod"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    groups:
+      go-dependencies:
+        patterns:
+          - "*"
