@@ -1,17 +1,16 @@
 <p align="center">
-<img src="https://raw.githubusercontent.com/filegator/filegator/master/dist/img/logo.svg">
+<img src="https://raw.githubusercontent.com/filegator/filegator/v7/dist/img/logo.svg">
 </p>
 
 <p align="center">
 <a href="https://demo.filegator.io/?ref=github.com%2Ffilegator%2Ffilegator"><img src="https://img.shields.io/badge/Live-Demo-brightgreen.svg?style=flat-square" alt="Live demo"></a>
-<a href="https://github.com/filegator/filegator/actions"><img src="https://github.com/filegator/filegator/workflows/PHP/badge.svg?branch=master" alt="Build Status PHP master"></a>
-  <a href="https://github.com/filegator/filegator/actions"><img src="https://github.com/filegator/filegator/workflows/Node/badge.svg?branch=master" alt="Build Status Node master"></a>
+<a href="https://github.com/filegator/filegator/actions"><img src="https://github.com/filegator/filegator/workflows/PHP/badge.svg?branch=v7" alt="Build Status PHP master"></a>
+  <a href="https://github.com/filegator/filegator/actions"><img src="https://github.com/filegator/filegator/workflows/Node/badge.svg?branch=v7" alt="Build Status Node master"></a>
 <a href="https://codecov.io/gh/filegator/filegator"><img src="https://codecov.io/gh/filegator/filegator/branch/master/graph/badge.svg" alt="Code Coverage"></a>
 <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
   </p>
 
-## 📢 Version 8 Is Coming Soon
-Check out the [v8 branch](https://github.com/filegator/filegator/tree/v8) to follow the progress.
+> **This is the old FileGator 7.** For the latest version, see the [`main` branch](https://github.com/filegator/filegator/tree/main).
 
 ## FileGator - Powerful Multi-User File Manager
 
