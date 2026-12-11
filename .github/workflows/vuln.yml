@@ -1,0 +1,65 @@
+# Scan the module graph for known vulnerabilities.
+#
+# govulncheck reads the Go vulnerability database (vulndb) and reports only
+# vulnerabilities that a call path in this program can actually reach, so the
+# report is short enough to act on. It runs nightly rather than on a pull
+# request because advisories are published against code that is already
+# committed: a green build today can be a vulnerable one tomorrow, without a
+# line changing.
+#
+# This is the one CI job that reaches the network on purpose. Every other job
+# runs with `GOPROXY=off` and `-mod=vendor`, which is what proves a checkout
+# builds from what is committed. govulncheck cannot work that way: it resolves
+# the tool itself and then reads the module graph, neither of which is vendored.
+# So `GOFLAGS` is cleared (the repository default is `-mod=vendor`) and
+# `GOPROXY` is set for this job only. The scan is read-only and never builds or
+# publishes the project.
+#
+# The tool is fetched at `@latest` on purpose: govulncheck's own fixes and its
+# reader for the current vulndb schema matter more here than a pinned version.
+# A pinned scanner would keep working against an aging schema and quietly miss
+# new checks. Pinning becomes the right call only if a `@latest` release ever
+# breaks the step; that failure is visible on the nightly run.
+#
+# A reachable vulnerability fails the job, which is the signal to bump the
+# affected dependency. Findings that are not reachable are printed but do not
+# fail, because there is nothing to fix in this code.
+
+name: Vulnerability scan
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer scan supersedes an older one; there is no value in finishing a scan
+# against a vulnerability database that has already moved on.
+concurrency:
+  group: vuln
+  cancel-in-progress: true
+
+jobs:
+  govulncheck:
+    name: govulncheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # The scan resolves its own tool and module graph, so the vendored,
+      # proxy-off defaults are cleared for this job only.
+      GOFLAGS: ""
+      GOPROXY: "https://proxy.golang.org"
+    steps:
+      - uses: actions/checkout@v4
+
+      # Same toolchain selection as every other job: the version comes from
+      # go.mod, so this file does not need editing when it is bumped.
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...

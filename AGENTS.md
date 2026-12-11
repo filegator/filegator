@@ -82,8 +82,10 @@ These are the project rules. Treat them as constraints, not preferences.
 - **Warn about breaking changes and document the upgrade path.** Anything that
   changes behaviour a user depends on gets a note in
   `docs/content/upgrading.md` and an explicit warning in the response.
-- **Do not commit with git.** When a big section is done, ask the user to review
-  and commit. The user reviews and commits themselves.
+- **Do not commit with git.** When a piece of work is done and ready to
+  review, ask the user to review and commit, and **always propose a commit
+  message** alongside the summary. Never run `git commit` (or any other
+  history-changing git command); the user reviews and commits themselves.
 - **Do not rely on git history** — it is not a source of truth for work.
 
 ## Repository layout
@@ -408,6 +410,13 @@ an arrow returns to a label.
 - CI (`.github/workflows/tests.yml`) runs the four above in one blocking `test`
   job with `GOPROXY=off` and `GOFLAGS=-mod=vendor`, on the Go version read from
   `go.mod`. There is no race-detector job.
+- **A nightly `govulncheck` scan** (`.github/workflows/vuln.yml`, 04:17 UTC, plus
+  manual dispatch) checks the module graph against the Go vulnerability
+  database. It is the one CI job allowed to reach the network: `GOFLAGS` is
+  cleared and `GOPROXY` points at the public proxy, because govulncheck resolves
+  its own tool and the module graph, which a vendored, proxy-off build cannot
+  do. It is not a pull-request gate; a newly published reachable vulnerability
+  turns the nightly run red.
 - The frontend is tested only through Go: served-asset checks, module content
   assertions, import resolution, and the "no hardcoded API path" guard
   (`internal/app/modules_test.go`, `internal/app/app_test.go`,

@@ -174,6 +174,14 @@ If a piece of logic genuinely needs to be executed in a test, the answer is to
 make the Go side responsible for it, or to assert on its observable output over
 HTTP — not to introduce a JavaScript runtime.
 
+A nightly `govulncheck` scan (`.github/workflows/vuln.yml`, 04:17 UTC, plus
+manual dispatch) checks the module graph against the Go vulnerability database
+and fails on a vulnerability a call path can reach. Advisories appear against
+code that is already committed, which is why it runs on a schedule rather than
+on a pull request. It is the one CI job that reaches the network: govulncheck
+resolves its own tool and the module graph, so `GOFLAGS` is cleared and
+`GOPROXY` points at the public proxy for that job only.
+
 ## Frontend conventions
 
 - **ES modules only**, no framework, no bundler. `js/app.js` is the entry point.
