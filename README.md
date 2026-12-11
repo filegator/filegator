@@ -8,7 +8,7 @@
 </p>
 
 
-# FileGator v8
+# FileGator
 
 FileGator is a free, open-source, self-hosted web application for managing files and folders. It provides a browser-based file manager over local disk, SFTP or S3 storage, with multiple users, roles, home folders and per-folder permissions.
 
@@ -60,7 +60,7 @@ FileGator is a free, open-source project. It's an independent project with its o
 - use to quickly zip and download remote files
 
 # Documentation
-Check out the official [Documentation](https://docs-v8.filegator.io/) on how to download, install, and use FileGator.
+Check out the official [Documentation](https://docs.filegator.io/) on how to download, install, and use FileGator.
 
 ## Features & Goals
 - Multiple storage adapters (Local Disk, SFTP, Amazon S3)
@@ -71,7 +71,7 @@ Check out the official [Documentation](https://docs-v8.filegator.io/) on how to 
 
 # Try it out with docker
 ```
-docker run --rm -p 8080:8080 filegator/filegator:v8
+docker run --rm -p 8080:8080 filegator/filegator
 ```
 visit: http://127.0.0.1:8080 login as admin/admin123
 
