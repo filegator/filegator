@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Users, roles and permissions — FileGator</title>
+<meta name="description" content="Every account has a home folder and a set of permissions. Users see only their home folder; administrators see the whole storage root.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a class="active" aria-current="page" href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>Every account has a <strong>home folder</strong> and a set of <strong>permissions</strong>. Users see only
+their home folder; administrators see the whole storage root.</p>
+<h2 id="roles">Roles</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Role</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>admin</code></td><td>Full access to the admin area. <strong>Always sees the whole storage root</strong>, whatever its home folder says, so a mistyped home cannot lock out the last administrator</td></tr>
+<tr><td><code>user</code></td><td>Confined to its home folder</td></tr>
+<tr><td><code>guest</code></td><td>The anonymous account. Read-only, and only active when it can <code>read</code> — see <a href="../guest-access/index.html">Guest access</a></td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="permissions">Permissions</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Permission</th><th>Grants</th></tr></thead>
+<tbody>
+<tr><td><code>read</code></td><td>List folders, stat an entry, search, read a file for the editor</td></tr>
+<tr><td><code>write</code></td><td>Create, rename, move, copy, delete, save in the editor, and <strong>zip/unzip</strong></td></tr>
+<tr><td><code>upload</code></td><td>Upload files</td></tr>
+<tr><td><code>download</code></td><td>Download files; also what the image gallery&#39;s <strong>View</strong> needs</td></tr>
+<tr><td><code>batchdownload</code></td><td>Download several files as one zip (with <code>read</code> <strong>and</strong> <code>download</code>)</td></tr>
+<tr><td><code>zip</code></td><td>Required by <strong>zip and unzip</strong>, together with <code>read</code> and <code>write</code></td></tr>
+<tr><td><code>chmod</code></td><td>Change permission bits (needs <code>read</code> and <code>write</code> too)</td></tr>
+</tbody>
+</table>
+</div>
+<p>Permissions are independent: <code>read</code> does not imply <code>download</code>, and <code>upload</code>
+does not imply <code>write</code>. Grant what the person needs.</p>
+<p>A user with <code>read</code> but not <code>download</code> sees file names but cannot open them; the
+interface shows those names as plain text rather than as dead links. The same
+applies to a guest.</p>
+<h2 id="home-folders">Home folders</h2>
+<p><code>homedir</code> is a path inside the storage root — one key of a user&#39;s entry in
+<code>private/users.json</code>:</p>
+<pre><code class="language-json">{
+  &#34;1&#34;: {
+    &#34;username&#34;: &#34;alice&#34;,
+    &#34;name&#34;: &#34;Alice&#34;,
+    &#34;role&#34;: &#34;user&#34;,
+    &#34;homedir&#34;: &#34;/team/alice&#34;,
+    &#34;permissions&#34;: &#34;read|write|upload|download&#34;,
+    &#34;password&#34;: &#34;$2y$10$…&#34;
+  }
+}
+</code></pre>
+<ul>
+<li><code>/</code> means the storage root itself. Fine for administrators; for a normal user it publishes everything.</li>
+<li>Folders may be <strong>pre-created</strong>, or created on the fly with &#34;create home folder if it does not exist&#34;.</li>
+<li><strong>Several users may share one home folder.</strong> They see the same files, which is the simplest way to give a team a shared area.</li>
+<li>A home folder must exist inside the root. A user pointing at a missing folder cannot sign in; startup and the admin form both check, and the admin form offers to create it.</li>
+</ul>
+<p>Confinement is enforced in the storage layer, not in the HTTP handlers, so no
+endpoint can be tricked into reading outside the home — not with <code>..</code>, not with
+an absolute path, not with a symlink.</p>
+<h2 id="managing-users">Managing users</h2>
+<p><strong>Admin → Users</strong> lists accounts, with the guest row last. From there you can:</p>
+<ul>
+<li><strong>create</strong> a user, choosing a role, home folder and permissions</li>
+<li><strong>edit</strong> any of those, and set a new password (blank keeps the current one)</li>
+<li><strong>set a password</strong> without knowing the old one — the row action, which also works while self-service password changes are switched off</li>
+<li><strong>delete</strong> a user — except the last administrator, and except the guest</li>
+</ul>
+<h3 id="keeping-at-least-one-administrator">Keeping at least one administrator</h3>
+<p>There must always be an administrator able to sign in and manage the instance,
+so <strong>the last one cannot be removed</strong>. Two actions would do it, and both are
+refused with <strong>409</strong>:</p>
+<ul>
+<li><strong>delete</strong> the last administrator — <em>&#34;cannot delete the last administrator&#34;</em>;</li>
+<li><strong>change its role</strong> to <code>user</code> or <code>guest</code> — <em>&#34;cannot change the role of the last administrator&#34;</em>.</li>
+</ul>
+<p>The rule is &#34;at least one administrator remains&#34;, not &#34;you cannot touch your
+own account&#34;. An administrator may therefore delete or demote <strong>themselves</strong>,
+as long as someone else still holds the role — that is how a handover between
+colleagues works, and refusing it would be a nuisance rather than a safeguard.
+To make yourself a normal user on an instance where you are the only
+administrator, create or promote the new administrator first.</p>
+<p>Deleting the guest is refused for a different reason: clearing its permissions
+is how guest access is switched off.</p>
+<p>If an installation is already stuck with no administrator — a hand-edited
+<code>users.json</code>, a restored backup — set the role back to <code>admin</code> in
+<code>private/users.json</code> and save. No restart is required: the file is read on
+every request. <strong>Sign in again afterwards</strong>, because changing a role ends that
+account&#39;s existing sessions.</p>
+<p><code>filegator -list-admins</code> shows the accounts and which of them are
+administrators, which is the fastest way to see whether an administrator
+remains. <code>filegator -reset-admin-password &lt;user&gt;</code> resets a password but does
+<strong>not</strong> change a role, so it cannot promote a demoted account on its own.</p>
+<p>With LDAP the create, edit, delete and set-password actions are hidden: the
+directory owns its accounts. A SQL-backed installation manages users here, the
+same way a <code>users.json</code> one does.</p>
+<h2 id="changing-your-own-password">Changing your own password</h2>
+<p>Every user can change their own password from the header. The current password
+must be supplied, so a stolen session cannot take over the account, and the
+session cookie is reissued afterwards.</p>
+<p>With LDAP this button is hidden: passwords belong to the directory. An
+administrator can also switch self-service changes off for everyone on
+<strong>Admin → UI</strong> (<em>users may change their own password</em>); setting a password from
+<strong>Admin → Users</strong> still works, which is how someone who cannot sign in is
+helped.</p>
+<h2 id="the-users-file">The users file</h2>
+<p>Accounts are stored in <code>private/users.json</code>:</p>
+<pre><code class="language-json">{
+  &#34;1&#34;: {
+    &#34;username&#34;: &#34;alice&#34;,
+    &#34;name&#34;: &#34;Alice&#34;,
+    &#34;role&#34;: &#34;user&#34;,
+    &#34;homedir&#34;: &#34;/team/alice&#34;,
+    &#34;permissions&#34;: &#34;read|write|upload|download&#34;,
+    &#34;password&#34;: &#34;$2y$10$…&#34;
+  }
+}
+</code></pre>
+<ul>
+<li><strong>Permissions are pipe-separated</strong> (<code>read|write</code>). A comma-separated value is not a valid record and the whole file fails to load.</li>
+<li>Passwords are bcrypt hashes. Plain text never authenticates, not even for old records.</li>
+<li>The file is created on first start from <code>users.json.sample</code> and is git-ignored. <strong>Back it up</strong>: it is the only copy of the accounts.</li>
+</ul>
+<h2 id="changing-a-user-logs-them-out">Changing a user logs them out</h2>
+<p>Sessions carry a fingerprint of the user&#39;s role, permissions, home folder and
+password. Changing any of them invalidates existing sessions immediately — which
+is what you want when revoking access, and is worth knowing before you tidy up
+someone&#39;s permissions while they are working.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#roles">Roles</a></li>
+<li><a href="#permissions">Permissions</a></li>
+<li><a href="#home-folders">Home folders</a></li>
+<li><a href="#managing-users">Managing users</a></li>
+<li><a href="#changing-your-own-password">Changing your own password</a></li>
+<li><a href="#the-users-file">The users file</a></li>
+<li><a href="#changing-a-user-logs-them-out">Changing a user logs them out</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../storage/index.html"><span>Previous</span>Storage backends</a>
+<a class="next" href="../authentication/index.html"><span>Next</span>Authentication</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

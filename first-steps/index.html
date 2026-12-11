@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First five minutes — FileGator</title>
+<meta name="description" content="You have built or unpacked FileGator and started it. This page is the shortest path from a running binary to something you would let other people use. Every step is in the browser; no configuration file needs editing.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a class="active" aria-current="page" href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>You have built or unpacked FileGator and started it. This page is the shortest
+path from a running binary to something you would let other people use. Every
+step is in the browser; no configuration file needs editing.</p>
+<h2 id="1-sign-in">1. Sign in</h2>
+<p>Open <a href="http://127.0.0.1:8080">http://127.0.0.1:8080</a> and sign in as <code>admin</code> with the password
+<code>admin123</code>.</p>
+<blockquote>
+<p>If you started the server with <code>FILEGATOR_ADMIN_PASSWORD</code> set, use that
+password instead and skip step 2 — see
+<a href="../install/index.html">Installation</a>. It only applies until the password
+is changed, so the variable can stay in your compose file.</p>
+</blockquote>
+<p>A banner across the top of the screen says the administrator still uses the
+default password. That is expected; the next step removes it.</p>
+<h2 id="2-change-the-password">2. Change the password</h2>
+<p>Click <strong>Change password</strong> in the banner (or the account button in the header).
+Enter <code>admin123</code> as the current password and choose a new one.</p>
+<p>The current password is required on purpose: someone who finds an open session
+on an unlocked machine cannot take the account over.</p>
+<p>The banner disappears once the password is different from the default, and the
+startup warning stops appearing in the log.</p>
+<h2 id="3-point-it-at-a-folder">3. Point it at a folder</h2>
+<p>Out of the box the files live in <code>repository/</code> next to the binary. To manage an
+existing folder instead:</p>
+<ol>
+<li>Click <strong>Setup</strong> in the header.</li>
+<li>Open <strong>Repository</strong>.</li>
+<li>Pick the folder in the picker — it browses the whole server, not just <code>repository/</code>.</li>
+</ol>
+<p>The change applies immediately, with no restart, and is saved to the
+configuration file. If the folder cannot be read, the old one stays active and
+the reason is shown.</p>
+<p>The folder is managed <strong>in place</strong>: FileGator writes no index, no metadata and
+no hidden files into it, so your other tools keep seeing ordinary files.</p>
+<h2 id="4-create-a-user">4. Create a user</h2>
+<ol>
+<li><strong>Setup → Users → New user.</strong></li>
+<li>Choose a username and a role. For a normal account, leave the role on <strong>user</strong>.</li>
+<li>Set the <strong>home folder</strong> — start typing, or pick a folder in the tree. The user sees <strong>only</strong> this folder and nothing above it.</li>
+<li>Tick the permissions. For everyday use: <strong>read</strong>, <strong>write</strong>, <strong>upload</strong>, <strong>download</strong>, <strong>batchdownload</strong>, <strong>zip</strong>.</li>
+<li>Enter a password and save.</li>
+</ol>
+<p>The home folder is created if it does not exist, so you do not have to make the
+folder first.</p>
+<blockquote>
+<p>A <strong>user</strong> is confined to their home folder. An <strong>administrator</strong> always sees
+the whole storage root, whatever home folder is set — that is deliberate, so a
+mistyped path cannot lock the only account that could repair it.</p>
+</blockquote>
+<h2 id="5-decide-about-anonymous-access">5. Decide about anonymous access</h2>
+<p>Two things are off by default, and both mean &#34;anyone on the network can read
+your files&#34;:</p>
+<ul>
+<li><strong>Guest access.</strong> Anonymous visitors browse and download when the <code>guest</code> account has <code>read</code>. Turn it on from the guest row in <strong>Users</strong> (the <strong>Enable</strong> button) after pointing its home folder at just the folder you want to publish — see <a href="../guest-access/index.html">Guest access</a>.</li>
+<li><strong>IP allow/deny lists.</strong> If the server is reachable from anywhere, consider adding your network to <strong>IP allowlist</strong> on <strong>Setup → Security</strong>: once that list is non-empty, only the addresses in it may connect.</li>
+</ul>
+<p>Leave both alone if only you will use the instance.</p>
+<h2 id="6-put-it-behind-https">6. Put it behind HTTPS</h2>
+<p>FileGator does not serve TLS itself. Run it on loopback and let a reverse proxy
+terminate HTTPS, then:</p>
+<ol>
+<li><strong>Setup → Security</strong> → tick <strong>Secure cookies (HTTPS only)</strong> and save.</li>
+<li>Set <strong>Trusted IP header</strong> to the header your proxy sets (<code>X-Real-IP</code>, <code>X-Forwarded-For</code>, <code>CF-Connecting-IP</code>), so the login lockout and the IP lists see real addresses rather than the proxy&#39;s.</li>
+<li><strong>Restart</strong> the process: the cookie flags are read at startup, unlike most other settings.</li>
+</ol>
+<p>The nginx and Caddy snippets are in <a href="../install/index.html">Installation</a>
+and <a href="../subpath/index.html">Running under a subpath</a>.</p>
+<h2 id="keep-a-way-back-in">Keep a way back in</h2>
+<p>Two things prevent the commonest lockout — a forgotten administrator password
+and no other way in:</p>
+<ol>
+<li><strong>Create a second administrator</strong> in <strong>Setup → Users</strong>. Either one can reset the other&#39;s password.</li>
+<li><strong>Keep a copy of <code>private/users.json</code>.</strong> It holds every account, and it is small.</li>
+</ol>
+<p>If you do get locked out with shell access to the server:</p>
+<pre><code class="language-sh">./bin/filegator -reset-admin-password admin
+</code></pre>
+<p>See <a href="../install/index.html">Forgotten admin password</a> for the details.</p>
+<h2 id="where-to-go-next">Where to go next</h2>
+<ul>
+<li><a href="../users/index.html">Users, roles and permissions</a> — what each permission actually allows</li>
+<li><a href="../storage/index.html">Storage backends</a> — SFTP or S3 instead of a local folder</li>
+<li><a href="../logging/index.html">Event log</a> — who signed in, and who deleted that file</li>
+<li><a href="../install/index.html">Installation</a> — <code>private/</code> holds the accounts and the configuration, and is the part worth backing up</li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a> — what changed in this version, and what to do if you upgraded from an older release</li>
+</ul>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#1-sign-in">1. Sign in</a></li>
+<li><a href="#2-change-the-password">2. Change the password</a></li>
+<li><a href="#3-point-it-at-a-folder">3. Point it at a folder</a></li>
+<li><a href="#4-create-a-user">4. Create a user</a></li>
+<li><a href="#5-decide-about-anonymous-access">5. Decide about anonymous access</a></li>
+<li><a href="#6-put-it-behind-https">6. Put it behind HTTPS</a></li>
+<li><a href="#keep-a-way-back-in">Keep a way back in</a></li>
+<li><a href="#where-to-go-next">Where to go next</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../install/index.html"><span>Previous</span>Installation</a>
+<a class="next" href="../configuration/index.html"><span>Next</span>Configuration</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>License and contributing — FileGator</title>
+<meta name="description" content="FileGator is licensed under the MIT License. Copyright (c) 2026 Milos Stojanovic and contributors. The full text is in LICENSE in the repository.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a class="active" aria-current="page" href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<h2 id="the-license">The license</h2>
+<p>FileGator is licensed under the <strong>MIT License</strong>. Copyright (c) 2026 Milos
+Stojanovic and contributors. The full text is in
+<a href="https://github.com/filegator/filegator/blob/main/LICENSE">LICENSE</a> in the
+repository.</p>
+<h3 id="what-that-means">What that means</h3>
+<ul>
+<li><strong>Use it however you like.</strong> Running FileGator, privately or commercially, is unrestricted. Nobody has to publish anything for using it.</li>
+<li><strong>Modify it and keep your changes to yourself.</strong> There is no obligation to share modifications, and no obligation to publish source when you offer a modified version to others over a network.</li>
+<li><strong>If you distribute it</strong>, the copyright notice and the permission notice must travel with it.</li>
+<li><strong>No warranty.</strong> The software comes as-is.</li>
+</ul>
+<p>The whole license is a few paragraphs, so there is no &#34;what does this clause
+mean for me&#34; question to answer: the only condition is keeping the copyright
+and permission notice in copies and substantial portions of the software.</p>
+<p>Bundled third-party Go modules keep their own licenses; each carries its
+<code>LICENSE</code> file inside <code>vendor/</code>. The documentation bundles the Liberation Sans
+font under the SIL Open Font License 1.1 — see <code>docs/static/fonts/OFL.txt</code>.</p>
+<hr>
+<h2 id="contributing">Contributing</h2>
+<p>Please note we have a code of conduct, please follow it in all your interactions with the project.</p>
+<ul>
+<li>Before starting to write code, talk to a maintainer and discuss proposed changes</li>
+<li>File an issue before submitting a pull request</li>
+<li>Please make sure continuous integration passes</li>
+</ul>
+<p>You keep the copyright of your contribution, and it is licensed under the MIT
+License like the rest of the project.</p>
+<h2 id="where-to-report-bugs">Where to report bugs?</h2>
+<ul>
+<li>Please report all bugs in this repository&#39;s issues tracker.</li>
+</ul>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#the-license">The license</a></li>
+<li><a href="#contributing">Contributing</a></li>
+<li><a href="#where-to-report-bugs">Where to report bugs?</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="next" href="../upgrading/index.html"><span>Next</span>Upgrading and what&#39;s new</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Customising the interface — FileGator</title>
+<meta name="description" content="The interface — HTML, CSS, JavaScript and the language files — is compiled into the binary. You can serve it from a folder instead, which means changing a template or a stylesheet is a file edit rather than a rebuild.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a class="active" aria-current="page" href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>The interface — HTML, CSS, JavaScript and the language files — is compiled into
+the binary. You can serve it from a folder instead, which means changing a
+template or a stylesheet is a file edit rather than a rebuild.</p>
+<h2 id="serving-from-a-folder">Serving from a folder</h2>
+<pre><code class="language-sh">./bin/filegator -frontend-dir /srv/filegator/ui
+</code></pre>
+<p>or in <strong>Admin → UI → Interface folder</strong>, or in <code>private/config.json</code>:</p>
+<pre><code class="language-json">{ &#34;frontend_dir&#34;: &#34;/srv/filegator/ui&#34; }
+</code></pre>
+<p>The flag applies to that run only and is never written to the configuration; the
+interface field and the config key make it permanent. The interface field warns
+that <strong>a restart is required</strong>, because the interface is loaded once at startup,
+and a folder that does not exist is rejected when saving so a typo surfaces
+immediately rather than at the next restart.</p>
+<p>The form shows where the interface is currently coming from, so it is obvious
+whether a saved change is already in effect.</p>
+<p>Start by exporting the interface <strong>from the binary you are running</strong>:</p>
+<pre><code class="language-sh">./bin/filegator -export-frontend /srv/filegator/ui
+</code></pre>
+<pre><code>wrote 76 files to /srv/filegator/ui; start with -frontend-dir /srv/filegator/ui to use them
+</code></pre>
+<p>The count grows as the interface gains files; what matters is that the command
+starts, so check that <code>index.html</code>, <code>js/app.js</code> and <code>css/app.css</code> are there.</p>
+<p>Use the export rather than copying from a source checkout: the files then match
+the binary exactly, which a copy from a different commit does not.</p>
+<p>The command writes nothing else — no configuration, no storage, no server — and
+refuses to write into a non-empty folder that is not already a frontend, so it
+cannot scatter files over your notes.</p>
+<h3 id="re-exporting-after-an-upgrade">Re-exporting after an upgrade</h3>
+<p>An export that is <strong>unchanged</strong> can be written over: running the command again
+against a fresh export refreshes it in place.</p>
+<p>An export that has been <strong>customised</strong> is refused, and the files that differ are
+named:</p>
+<pre><code>export: /srv/filegator/ui has been customised (css/app.css, js/site.js);
+refusing to overwrite it. Export into an empty folder, or delete the old one first
+</code></pre>
+<p>This is the one way the command could lose work, so it does not overwrite
+edited, added or deleted files. To upgrade a customised install:</p>
+<ol>
+<li>Note what you changed, or copy the folder aside.</li>
+<li>Upgrade the binary.</li>
+<li>Export into a <strong>new, empty</strong> folder.</li>
+<li>Re-apply your changes to the new files — a diff against the old folder shows what the upgrade changed.</li>
+<li>Point <code>frontend_dir</code> at the new folder and restart.</li>
+</ol>
+<p>There is no merge: keeping the changes in a short, written list is the reliable
+approach.</p>
+<p>The folder must contain at least:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>File</th><th>Why</th></tr></thead>
+<tbody>
+<tr><td><code>index.html</code></td><td>the page</td></tr>
+<tr><td><code>js/app.js</code></td><td>the module entry point</td></tr>
+<tr><td><code>css/app.css</code></td><td>the base stylesheet</td></tr>
+</tbody>
+</table>
+</div>
+<p>If any is missing the server <strong>refuses to start</strong> and names what it could not
+find. That is deliberate: silently falling back to the built-in copy would leave
+you editing files that are never served.</p>
+<h2 id="light-and-dark">Light and dark</h2>
+<p>The interface has a dark theme. It follows the operating system by default, and
+the <strong>Dark mode / Light mode item in the account menu</strong> — the button with your
+name at the top right of the file browser — switches to the other one and
+remembers the choice in the browser. It is per browser, not per account, so a
+shared computer keeps each person&#39;s own preference.</p>
+<p>The menu is where everything about you as a person lives: the theme, <strong>Change
+password</strong>, <strong>Language</strong>, and <strong>Log out</strong>. <strong>Setup</strong> stays a separate button,
+next to the menu, and is shown to administrators only.</p>
+<p><strong>Language</strong> opens a small dialog with a dropdown of every language the
+installation offers, with the current one selected; choosing another and
+pressing <strong>Save</strong> switches the interface and remembers the choice in the
+browser. Closing the dialog without saving changes nothing. The languages are
+listed by the same names the application uses for them (<code>english</code>, <code>german</code>,
+<code>portuguese_br</code>) with the first letter capitalised. When an administrator has
+turned language selection off (<code>language_selection</code>), the item is not offered at
+all.</p>
+<p>Every language file carries the same messages as <code>english.json</code>; a missing one
+would fall back to English.</p>
+<p>The item shows the theme the click produces: &#34;Dark mode&#34; while the interface is
+light, &#34;Light mode&#34; while it is dark.</p>
+<ul>
+<li><strong>Following the system</strong> is the default and is not a third stored value: with no choice made, the page has no <code>data-theme</code> attribute and a <code>prefers-color-scheme</code> media query decides. The icon follows it too, so it is right before any JavaScript runs.</li>
+<li><strong>A stored choice wins in both directions</strong> — dark on a light machine, and light on a dark one. The browser&#39;s own controls (checkboxes, radio buttons, dropdowns, scrollbars) follow that choice too, because <code>color-scheme</code> is set per theme; otherwise a light interface would keep dark checkboxes on a dark machine.</li>
+<li><strong>The choice is applied before the first paint</strong>, by a small inline script in <code>index.html</code>, so there is no flash of light on every page load.</li>
+<li><strong>The account menu is in the file browser&#39;s header</strong>, so the login and admin screens do not show it. The theme still applies there; the choice is remembered, so setting it once is enough.</li>
+</ul>
+<p>To force one theme for everyone, set the attribute on <code>&lt;html&gt;</code> in <code>index.html</code> in
+a <code>frontend_dir</code> folder:</p>
+<pre><code class="language-html">&lt;html lang=&#34;en&#34; data-theme=&#34;dark&#34;&gt;
+</code></pre>
+<p>Note that the theme button then switches between that theme and the other one
+for the person clicking it, because the stored choice takes precedence. To
+remove the choice entirely, delete the button and the inline script.</p>
+<p>The colour variables are in <code>css/app.css</code>: <code>--surface</code>, <code>--bg</code>, <code>--text</code>,
+<code>--border</code>, <code>--primary</code>, <code>--tint</code> and the rest. Override them in <code>css/site.css</code>
+rather than editing a component: the dark theme works by changing those
+variables, and a component stylesheet that hardcodes <code>#fff</code> does not follow it.</p>
+<h2 id="what-can-be-changed-and-where">What can be changed, and where</h2>
+<p>The interface is made of files, and anything a stylesheet, a translation or the
+page itself decides can be changed from a <code>frontend_dir</code> folder. The page is
+readable source: edit a file and reload, with no bundler and no build step. Only
+the copy compiled into the binary needs a rebuild, and that is the project&#39;s
+job, not yours.</p>
+<p>The <strong>Setup</strong> area is English only by design: it is written for the
+administrator, and its labels are plain English in <code>js/views/admin.js</code> rather
+than translation entries.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Change</th><th>How</th></tr></thead>
+<tbody>
+<tr><td>Colours and spacing</td><td>CSS custom properties in a stylesheet that loads after the built-in ones — see <em>Add a stylesheet</em> under <a href="#examples">Examples</a>. No recompilation</td></tr>
+<tr><td>An analytics tag, a <code>&lt;meta&gt;</code>, an extra script</td><td>A tag in <code>index.html</code> — see <a href="#adding-to-head-or-body">Adding to <code>&lt;head&gt;</code> or <code>&lt;body&gt;</code></a></td></tr>
+<tr><td>A label or a translation</td><td>A <code>.json</code> file in <code>translations/</code>, discovered automatically; there is no registration list to keep in sync. The <strong>Setup</strong> (administration) area is English only and has no translation entries</td></tr>
+<tr><td>The page shell itself</td><td><code>index.html</code> is the whole page. The server substitutes one placeholder, <code>{{BASE_PATH}}</code> (in the <code>&lt;base href&gt;</code> element), and sends it as-is</td></tr>
+<tr><td>Logo, app name, default language</td><td>Screen settings under <strong>Admin → UI</strong>. Do not patch the files for those: a file edit is lost when you re-export, a setting is not</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="uploading-over-an-existing-file">Uploading over an existing file</h3>
+<p>There is <strong>no &#34;overwrite on upload&#34; setting</strong>, on purpose. Every upload whose
+name is already taken stops and asks what to do. With the default policy the
+refusal arrives on the <strong>first chunk</strong>, before anything is stored, so a doomed
+upload costs one request rather than the whole file:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Choice</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td><strong>Keep both</strong></td><td>The new file is stored under the next free name: <code>report.pdf</code> becomes <code>report (1).pdf</code>, and <code>archive.tar.gz</code> becomes <code>archive (1).tar.gz</code>. The whole compound extension is kept.</td></tr>
+<tr><td><strong>Replace</strong></td><td>The existing file is overwritten. Destructive, so it is never the default and never offered for folders.</td></tr>
+<tr><td><strong>Skip</strong></td><td>This file is not uploaded; the rest of the batch carries on.</td></tr>
+<tr><td><strong>Cancel</strong></td><td>The upload is abandoned.</td></tr>
+</tbody>
+</table>
+</div>
+<p>For a batch, the dialog also offers <strong>apply to the remaining files</strong>, so fifty
+clashing files do not mean fifty prompts. Folders never offer <strong>Replace</strong>:
+deleting a whole tree to create a directory of the same name is never what
+anyone meant.</p>
+<p>With <strong>Keep both</strong> or <strong>Replace</strong> the final name is settled when the last chunk
+arrives, not on the first: the conflicting file can appear or disappear while a
+long upload is still running, so the decision belongs to the moment the file is
+actually put in place.</p>
+<p>The default, when nobody is asked — an API client that sends no policy at all —
+is to <strong>refuse</strong> with <code>409 Conflict</code>. Nothing is overwritten without being
+asked, and an automated uploader must state its intent:</p>
+<pre><code class="language-json">{ &#34;parent&#34;: &#34;/&#34;, &#34;name&#34;: &#34;report.pdf&#34;, &#34;on_collision&#34;: &#34;upcount&#34; }
+</code></pre>
+<p><code>on_collision</code> accepts <code>refuse</code> (default), <code>upcount</code> or <code>replace</code>, and applies
+to create, mkdir, rename, move and copy as well as to uploads; see the
+<a href="../api/index.html">HTTP API</a>. If an installation needs &#34;always replace,
+never ask&#34;, that is an explicit <code>on_collision: &#34;replace&#34;</code> in the client, not a
+setting on the server.</p>
+<h3 id="the-logo">The logo</h3>
+<p><strong>Admin → UI</strong> has two logo fields — <strong>Logo URL</strong> and <strong>Logo URL (dark
+mode)</strong> — and they are the whole logo configuration. There is one pair, and it
+is used in the header of the file browser, in the header of the administration
+area and on the login page; the login screen has no separate setting. The
+browser shows the dark variant while the interface is in dark mode.</p>
+<p>An empty field means <strong>no logo</strong>. The logo&#39;s places — the header of the file
+browser, the header of the administration area and the login card — then show
+the application title instead, so the installation keeps its branding. The
+FileGator artwork is still <strong>built into the binary</strong> at
+<code>/img/filegator-logo.svg</code> and <code>/img/filegator-logo-dark.svg</code>; those paths are
+the fields&#39; placeholders, and typing one restores the picture.</p>
+<p>To use your own artwork, either give an <code>http(s)</code> URL or put the file in a
+custom interface folder and point at it with a path:</p>
+<ol>
+<li>Set <strong>Interface folder</strong> on the same page and restart (the files are read at startup).</li>
+<li>Put the picture in <code>&lt;folder&gt;/img/mine.svg</code>.</li>
+<li>Set <strong>Logo URL</strong> to <code>/img/mine.svg</code> and <strong>Logo URL (dark mode)</strong> to a lightened copy — a dark logo on a dark page is the reason the second field exists. Leaving it empty reuses your light logo in both themes.</li>
+</ol>
+<p>The preview under the fields shows each variant on the background it will
+appear on, so a dark logo is judged against a dark card rather than against the
+white settings page.</p>
+<p>SVG is what the built-in logos are, and what you should use: it stays sharp at
+any size and on any screen. A raster format works too — the fields are plain
+<code>&lt;img src&gt;</code> values.</p>
+<p>The <strong>browser tab icon is the logo too</strong>, as on the documentation site: the
+light logo becomes the favicon, so a customised install is branded in the tab
+as well as on the page. There is no separate favicon setting and no raster
+favicon to keep in step. With no logo configured there is no tab icon either.</p>
+<p>Upgrading a customised interface:</p>
+<ol>
+<li>Keep your <code>private/users.json</code> and <code>repository/</code> — both are unchanged.</li>
+<li>The colour, snippet and translation changes are <strong>not</strong> migrated. Re-apply them as described in the next section.</li>
+<li>Anything else in an old frontend tree has no equivalent; export the current interface from your binary instead of patching a compiled bundle.</li>
+</ol>
+<h2 id="adding-to-head-or-body">Adding to <code>&lt;head&gt;</code> or <code>&lt;body&gt;</code></h2>
+<p>There is <strong>no snippet setting</strong>. An arbitrary-markup value in the configuration
+would be an unauthenticated path to running script in your origin.</p>
+<p>The equivalent is a <code>frontend_dir</code> folder with the tag added to <code>index.html</code>:</p>
+<pre><code class="language-html">&lt;link rel=&#34;stylesheet&#34; href=&#34;css/app.css&#34; /&gt;
+&lt;!-- your own tags, e.g. an analytics snippet --&gt;
+&lt;link rel=&#34;stylesheet&#34; href=&#34;css/site.css&#34; /&gt;
+...
+&lt;script src=&#34;js/site.js&#34;&gt;&lt;/script&gt;
+</code></pre>
+<p>Keep the paths <strong>relative</strong>, exactly like the built-in stylesheets, so the
+snippet keeps working under a prefix such as <code>/browser</code>. Everyone who can
+write to that folder can run script in your origin, so treat its permissions
+like the config file&#39;s.</p>
+<h2 id="what-it-replaces">What it replaces</h2>
+<p>The whole interface, not part of it — including <code>translations/</code>. A copy that
+carries a new <code>index.html</code> but the old JavaScript would produce a page whose
+parts do not fit together, so the folder is all or nothing.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Served from the folder</th><th>Always from the binary</th></tr></thead>
+<tbody>
+<tr><td><code>index.html</code>, <code>css/</code>, <code>js/</code>, <code>translations/</code></td><td>the API (<code>/api/…</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="editing-safely">Editing safely</h2>
+<ul>
+<li><strong>Reload with the cache disabled.</strong> The page is sent with <code>Cache-Control: no-cache</code>, but a proxy may still cache it.</li>
+<li><strong>Keep a copy of the original</strong> so you can diff after an upgrade.</li>
+<li><strong>Export a fresh copy after upgrading FileGator.</strong> The embedded interface moves with the binary: a customised folder keeps working, but it will not gain new features or fixes until you merge them in. See <a href="#re-exporting-after-an-upgrade">Re-exporting after an upgrade</a>.</li>
+<li>The folder does not need to be writable; a read-only mount is fine.</li>
+</ul>
+<h2 id="examples">Examples</h2>
+<p>Change the page title in <code>index.html</code>:</p>
+<pre><code class="language-html">&lt;title&gt;Acme Files&lt;/title&gt;
+</code></pre>
+<p>The title is normally set from <strong>Admin → UI</strong> (app name), so prefer that
+unless you want the tab to differ from the app name.</p>
+<p>Note the paths are <strong>relative</strong>: the page carries a <code>&lt;base&gt;</code> element the server
+fills in with the prefix, so it works whether the app is at <code>/</code> or under a
+prefix like <code>/browser</code>. Keep them relative.</p>
+<p>Add a stylesheet that loads after the built-in ones:</p>
+<pre><code class="language-html">&lt;link rel=&#34;stylesheet&#34; href=&#34;css/app.css&#34; /&gt;
+&lt;link rel=&#34;stylesheet&#34; href=&#34;css/site.css&#34; /&gt;
+</code></pre>
+<p>Change a colour across the interface in <code>css/site.css</code>:</p>
+<pre><code class="language-css">:root {
+  --primary: #2563eb;
+}
+</code></pre>
+<p>Rewrite a label in <code>translations/english.json</code>:</p>
+<pre><code class="language-json">{ &#34;New&#34;: &#34;New&#34;, &#34;Folder&#34;: &#34;Folder&#34;, &#34;Upload&#34;: &#34;Send&#34; }
+</code></pre>
+<h2 id="when-not-to-use-it">When not to use it</h2>
+<p>If you only need a different <strong>logo</strong>, <strong>app name</strong>, <strong>language</strong>, <strong>date
+format</strong> or <strong>maximum width</strong>, use <strong>Admin → UI</strong> — no files, no restart, and
+nothing to merge after an upgrade. Use <code>frontend_dir</code> when you need to change
+the markup or behaviour itself.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#serving-from-a-folder">Serving from a folder</a></li>
+<li><a href="#light-and-dark">Light and dark</a></li>
+<li><a href="#what-can-be-changed-and-where">What can be changed, and where</a></li>
+<li><a href="#adding-to-head-or-body">Adding to &lt;head&gt; or &lt;body&gt;</a></li>
+<li><a href="#what-it-replaces">What it replaces</a></li>
+<li><a href="#editing-safely">Editing safely</a></li>
+<li><a href="#examples">Examples</a></li>
+<li><a href="#when-not-to-use-it">When not to use it</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../subpath/index.html"><span>Previous</span>Running under a subpath</a>
+<a class="next" href="../development/index.html"><span>Next</span>Development</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

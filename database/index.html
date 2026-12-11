@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Database users — FileGator</title>
+<meta name="description" content="FileGator can read users from a MySQL/MariaDB or PostgreSQL table instead of private/users.json. This is useful when the accounts already live in another application&#39;s database.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a class="active" aria-current="page" href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator can read users from a MySQL/MariaDB or PostgreSQL table instead of
+<code>private/users.json</code>. This is useful when the accounts already live in another
+application&#39;s database.</p>
+<h2 id="the-table-is-not-created-for-you">The table is not created for you</h2>
+<p>FileGator <strong>never creates or migrates the table</strong>. Create it first, then point
+the configuration at it. On startup FileGator checks that the table is readable
+and refuses to start with an actionable message if it is not.</p>
+<p>The column layout is identical to <code>users.json</code>:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Column</th><th>Type</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><code>username</code></td><td>string, primary key</td><td>login name</td></tr>
+<tr><td><code>name</code></td><td>string</td><td>display name</td></tr>
+<tr><td><code>role</code></td><td>string</td><td><code>guest</code>, <code>user</code> or <code>admin</code></td></tr>
+<tr><td><code>permissions</code></td><td>string</td><td>pipe-separated, e.g. `read</td><td>write</td><td>zip`</td></tr>
+<tr><td><code>homedir</code></td><td>string</td><td>home folder, <code>/</code> for the storage root</td></tr>
+<tr><td><code>password</code></td><td>string</td><td>bcrypt hash (<code>$2y$…</code>)</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="mysql--mariadb">MySQL / MariaDB</h3>
+<p>The Go driver requires <strong>MySQL 8.0 or later, or MariaDB 10.11 or later</strong>.
+Older servers are no longer supported by the driver, even if they still answer
+queries. Both the driver&#39;s own minimum and the tested database versions are
+documented in its changelog.</p>
+<pre><code class="language-sql">CREATE TABLE users (
+  username    VARCHAR(190) NOT NULL PRIMARY KEY,
+  name        VARCHAR(190) NOT NULL DEFAULT &#39;&#39;,
+  role        VARCHAR(16)  NOT NULL DEFAULT &#39;user&#39;,
+  permissions VARCHAR(255) NOT NULL DEFAULT &#39;&#39;,
+  homedir     VARCHAR(255) NOT NULL DEFAULT &#39;/&#39;,
+  password    VARCHAR(255) NOT NULL DEFAULT &#39;&#39;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+INSERT INTO users (username, name, role, permissions, homedir, password)
+VALUES (&#39;admin&#39;, &#39;Admin&#39;, &#39;admin&#39;,
+        &#39;read|write|upload|download|batchdownload|zip|chmod&#39;, &#39;/&#39;,
+        &#39;$2y$10$Nu35w4pteLfc7BDCIkDPkecjw8wsH8Y2GMfIewUbXLT7zzW6WOxwq&#39;);
+</code></pre>
+<p>The hash above is the default <code>admin123</code> password. <strong>Change it after the first
+login.</strong> <code>FILEGATOR_ADMIN_PASSWORD</code> does not apply here: it seeds the users
+file, and a SQL-backed installation never has one.</p>
+<h3 id="guest-account">Guest account</h3>
+<p>A SQL-backed installation has no guest account unless the table has one: unlike
+<code>users.json</code>, nothing is seeded for you. Guest access stays <strong>off</strong> until a row
+with the username <code>guest</code> and the role <code>guest</code> exists <strong>and</strong> can <code>read</code>. Add it
+with:</p>
+<pre><code class="language-sql">INSERT INTO users (username, name, role, permissions, homedir, password)
+VALUES (&#39;guest&#39;, &#39;Guest&#39;, &#39;guest&#39;, &#39;&#39;, &#39;/&#39;, &#39;&#39;);
+</code></pre>
+<p>With empty permissions the row does nothing: anonymous visitors get the login
+screen. Grant <code>read</code> (and optionally <code>download</code> and <code>batchdownload</code>) and set
+<code>homedir</code> to the folder to publish. See
+<a href="../guest-access/index.html">Guest access</a> for what a guest may do. The row
+can also be created from <strong>Admin → Users</strong>.</p>
+<h3 id="postgresql">PostgreSQL</h3>
+<pre><code class="language-sql">CREATE TABLE users (
+  username    TEXT PRIMARY KEY,
+  name        TEXT NOT NULL DEFAULT &#39;&#39;,
+  role        TEXT NOT NULL DEFAULT &#39;user&#39;,
+  permissions TEXT NOT NULL DEFAULT &#39;&#39;,
+  homedir     TEXT NOT NULL DEFAULT &#39;/&#39;,
+  password    TEXT NOT NULL DEFAULT &#39;&#39;
+);
+
+INSERT INTO users (username, name, role, permissions, homedir, password)
+VALUES (&#39;admin&#39;, &#39;Admin&#39;, &#39;admin&#39;,
+        &#39;read|write|upload|download|batchdownload|zip|chmod&#39;, &#39;/&#39;,
+        &#39;$2y$10$Nu35w4pteLfc7BDCIkDPkecjw8wsH8Y2GMfIewUbXLT7zzW6WOxwq&#39;);
+</code></pre>
+<h2 id="configuration">Configuration</h2>
+<p>In <code>private/config.json</code>:</p>
+<pre><code class="language-json">{
+  &#34;auth&#34;: {
+    &#34;type&#34;: &#34;mysql&#34;,
+    &#34;sql&#34;: {
+      &#34;dsn&#34;: &#34;filegator:secret@tcp(127.0.0.1:3306)/filegator&#34;,
+      &#34;table&#34;: &#34;users&#34;,
+      &#34;user_cache_ttl&#34;: 60,
+      &#34;max_open_conns&#34;: 10,
+      &#34;max_idle_conns&#34;: 5,
+      &#34;timeout&#34;: 10
+    }
+  }
+}
+</code></pre>
+<p>Use <code>&#34;type&#34;: &#34;postgres&#34;</code> with a PostgreSQL DSN:</p>
+<pre><code class="language-json">{
+  &#34;auth&#34;: {
+    &#34;type&#34;: &#34;postgres&#34;,
+    &#34;sql&#34;: {
+      &#34;dsn&#34;: &#34;postgres://filegator:secret@127.0.0.1:5432/filegator?sslmode=require&#34;,
+      &#34;table&#34;: &#34;users&#34;,
+      &#34;user_cache_ttl&#34;: 60,
+      &#34;max_open_conns&#34;: 10,
+      &#34;max_idle_conns&#34;: 5,
+      &#34;timeout&#34;: 10
+    }
+  }
+}
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Option</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>dsn</code></td><td>—</td><td>driver connection string (required)</td></tr>
+<tr><td><code>table</code></td><td><code>users</code></td><td>table name</td></tr>
+<tr><td><code>user_cache_ttl</code></td><td>60</td><td>seconds a resolved user is cached. <code>0</code> means the default, not &#34;no cache&#34;</td></tr>
+<tr><td><code>max_open_conns</code></td><td>driver default</td><td>connection pool limit. <code>0</code> leaves the driver&#39;s own limit</td></tr>
+<tr><td><code>max_idle_conns</code></td><td>driver default</td><td>idle connections kept</td></tr>
+<tr><td><code>timeout</code></td><td>10</td><td>seconds per query</td></tr>
+</tbody>
+</table>
+</div>
+<p>The same settings are available in <strong>Admin → Auth</strong>.</p>
+<h2 id="what-changes-with-a-database-provider">What changes with a database provider</h2>
+<ul>
+<li>Users are <strong>managed in FileGator</strong> (create, edit, delete, password change) because the provider is writable. This is different from LDAP, where accounts live in the directory.</li>
+<li>The <strong>DSN is never returned by the API</strong>. Leave the field blank when saving to keep the stored value, as long as the database type is unchanged. Switching between MySQL and PostgreSQL requires the DSN for the new driver.</li>
+<li>Passwords are bcrypt hashes. Plain-text passwords are rejected, and an existing FileGator database therefore keeps working unchanged.</li>
+</ul>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#the-table-is-not-created-for-you">The table is not created for you</a></li>
+<li><a href="#configuration">Configuration</a></li>
+<li><a href="#what-changes-with-a-database-provider">What changes with a database provider</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../authentication/index.html"><span>Previous</span>Authentication</a>
+<a class="next" href="../logging/index.html"><span>Next</span>Event log</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

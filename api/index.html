@@ -1,0 +1,580 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HTTP API — FileGator</title>
+<meta name="description" content="All API routes live under /api/, except the single-sign-on hand-off at /auth/sso. Requests and responses are JSON.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a class="active" aria-current="page" href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>All API routes live under <code>/api/</code>, except the single-sign-on hand-off at
+<code>/auth/sso</code>. Requests and responses are JSON.</p>
+<p>The endpoint tables on this page are <strong>generated from the server&#39;s own route
+table</strong> with <code>make docs</code>; do not edit them by hand. An
+endpoint added to the code and not to this page is a feature nobody can find,
+so the generator refuses to run when a route has no description.</p>
+<h2 id="response-envelope">Response envelope</h2>
+<p>Success — the payload is always under <code>data</code>:</p>
+<pre><code class="language-json">{ &#34;data&#34;: { &#34;path&#34;: &#34;/&#34;, &#34;name&#34;: &#34;files&#34; } }
+</code></pre>
+<p>Failure:</p>
+<pre><code class="language-json">{ &#34;error&#34;: { &#34;message&#34;: &#34;invalid path&#34;, &#34;code&#34;: &#34;bad_request&#34; } }
+</code></pre>
+<p>Stable error codes: <code>bad_request</code>, <code>unauthorized</code>, <code>forbidden</code>, <code>not_found</code>,
+<code>conflict</code>, <code>internal_error</code>, <code>too_many_attempts</code>, <code>csrf_failed</code>,
+<code>read_only_config</code>, <code>insufficient_storage</code>.</p>
+<p><code>507</code> with <code>insufficient_storage</code> means the local free-space guard refused a
+write that would leave less than <code>storage.min_free_percent</code> of the disk free.
+See <a href="../storage/index.html">Storage backends</a>.</p>
+<h2 id="authentication">Authentication</h2>
+<p>Sessions use a single signed cookie (<code>filegator_session</code>). State-changing
+requests must also send the <code>X-CSRF-Token</code> header, whose value is the
+<code>filegator_csrf</code> cookie.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>POST</code></td><td><code>/api/auth/login</code></td><td><code>{&#34;username&#34;,&#34;password&#34;}</code> → user</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/auth/logout</code></td><td>Ends the session</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/auth/me</code></td><td>The signed-in user, or <code>401</code></td></tr>
+<tr><td><code>POST</code></td><td><code>/api/auth/password</code></td><td>Change your own password</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/ping</code></td><td>Health check</td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-json">{ &#34;current_password&#34;: &#34;old&#34;, &#34;new_password&#34;: &#34;new&#34; }
+</code></pre>
+<p>The current password must match, so a stolen session cannot take over the
+account. A new session cookie is returned because the session fingerprint
+covers the password hash.</p>
+<h2 id="files">Files</h2>
+<p>All paths are relative to the user&#39;s home folder and always start with <code>/</code>.
+A <code>..</code> segment that would leave the home folder is rejected with <code>403</code>.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>GET</code></td><td><code>/api/files</code></td><td>List a directory</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/files/batch</code></td><td>Stream a zip of selected paths</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/chmod</code></td><td>Set permission bits</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/files/content</code></td><td>Read a text file for the editor</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/copy</code></td><td>Copy entries into a folder</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/create</code></td><td>Create an empty file</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/delete</code></td><td>Delete permanently</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/files/download</code></td><td>Download a file</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/mkdir</code></td><td>Create a directory</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/move</code></td><td>Move entries into a folder</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/rename</code></td><td>Rename, or move in one step</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/save</code></td><td>Write text content</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/files/search</code></td><td>Search names below a folder</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/files/size</code></td><td>Total size of a folder</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/files/stat</code></td><td>Describe one entry</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/unzip</code></td><td>Extract an archive into a new folder</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/files/upload</code></td><td>Which chunks are already stored (resume)</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/upload</code></td><td>Send one chunk</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/upload/cancel</code></td><td>Discard a staged upload and free its chunks</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/files/zip</code></td><td>Create an archive</td></tr>
+</tbody>
+</table>
+</div>
+<p>All <code>POST</code> routes require the <code>filegator_csrf</code> cookie value in the
+<code>X-CSRF-Token</code> header.</p>
+<h3 id="create">Create</h3>
+<pre><code class="language-json">{ &#34;parent&#34;: &#34;/&#34;, &#34;name&#34;: &#34;notes.txt&#34; }
+</code></pre>
+<p><code>name</code> must not contain <code>/</code>, <code>\</code> or be <code>.</code>/<code>..</code>. Returns the new entry with
+<code>201</code>.</p>
+<h3 id="rename">Rename</h3>
+<pre><code class="language-json">{ &#34;from&#34;: &#34;/notes.txt&#34;, &#34;to&#34;: &#34;/archive/notes.txt&#34; }
+</code></pre>
+<p>The request fails with <code>409</code> if the destination exists. Renaming into a
+different folder moves the entry.</p>
+<h3 id="move--copy">Move / Copy</h3>
+<pre><code class="language-json">{ &#34;paths&#34;: [&#34;/a.txt&#34;, &#34;/b.txt&#34;], &#34;target&#34;: &#34;/archive&#34; }
+</code></pre>
+<p>Entries keep their own names inside <code>target</code>. <code>copy</code> recurse into
+directories.</p>
+<h3 id="delete">Delete</h3>
+<pre><code class="language-json">{ &#34;paths&#34;: [&#34;/a.txt&#34;, &#34;/old&#34;] }
+</code></pre>
+<p><strong>Deletion is permanent.</strong> Deleting <code>/</code> is refused. Returns <code>204</code>.</p>
+<h3 id="chmod">Chmod</h3>
+<pre><code class="language-json">{ &#34;paths&#34;: [&#34;/a.txt&#34;], &#34;mode&#34;: &#34;644&#34; }
+</code></pre>
+<p><code>mode</code> is three octal digits (a leading <code>0</code> is accepted). Requires the
+<code>chmod</code> permission in addition to <code>read</code> and <code>write</code>. Changing the home folder
+itself is refused. Returns <code>204</code>.</p>
+<h3 id="upload">Upload</h3>
+<p></p>
+<p>Uploads use the Resumable.js field names, so an existing upload client keeps
+working:</p>
+<pre><code>resumableFilename, resumableRelativePath, resumableIdentifier,
+resumableChunkNumber, resumableTotalChunks, resumableTotalSize, file
+</code></pre>
+<p>Each response reports progress:</p>
+<pre><code class="language-json">{ &#34;data&#34;: { &#34;status&#34;: &#34;uploaded&#34;, &#34;received&#34;: 2, &#34;total&#34;: 4 } }
+</code></pre>
+<p>The final chunk returns <code>201</code> with the stored entry:</p>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;status&#34;: &#34;stored&#34;,
+    &#34;entry&#34;: { &#34;name&#34;: &#34;a.bin&#34;, &#34;path&#34;: &#34;/a.bin&#34; },
+    &#34;received&#34;: 4,
+    &#34;total&#34;: 4
+  }
+}
+</code></pre>
+<ul>
+<li>Chunks are staged in <code>private/tmp/uploads/</code> and assembled before the file appears in the user&#39;s folder, so an interrupted upload never leaves a partial file behind. Each upload gets its own staging folder, keyed by the user, the destination and the file name as well as <code>resumableIdentifier</code>, so two clients that send the same identifier — which happens whenever they upload same-sized files — cannot mix their chunks.</li>
+<li>Sending the same file again resumes: only missing chunks are needed. The resume check reports chunks it holds for that identifier, so a client must keep sending the same destination and file name to find them.</li>
+<li><code>POST /api/files/upload/cancel</code> with <code>{&#34;identifier&#34;}</code> discards the staged chunks. Adding <code>&#34;filename&#34;</code> discards only that file&#39;s upload.</li>
+<li>Files larger than <code>frontend_config.upload_max_size</code> are refused with <code>413</code>.</li>
+<li>Existing files are never overwritten (<code>409</code>).</li>
+</ul>
+<h3 id="read-for-editing">Read for editing</h3>
+<pre><code class="language-http">GET /api/files/content?path=/notes.md
+</code></pre>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;path&#34;: &#34;/notes.md&#34;,
+    &#34;name&#34;: &#34;notes.md&#34;,
+    &#34;content&#34;: &#34;line one\nline two\n&#34;,
+    &#34;modified&#34;: &#34;2026-10-23T21:19:52Z&#34;
+  }
+}
+</code></pre>
+<p>Requires <code>read</code>. Only extensions in <code>frontend_config.editable</code> are served.
+Binary files (a NUL byte in the first kilobyte) are refused with <code>400</code>, and
+files over 2 MB with <code>413</code>.</p>
+<h3 id="save">Save</h3>
+<pre><code class="language-json">{ &#34;path&#34;: &#34;/notes.md&#34;, &#34;content&#34;: &#34;text&#34; }
+</code></pre>
+<p>Only extensions listed in <code>frontend_config.editable</code> may be written.</p>
+<h3 id="directory-listing">Directory listing</h3>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;path&#34;: &#34;/docs&#34;,
+    &#34;parent&#34;: &#34;/&#34;,
+    &#34;entries&#34;: [
+      {
+        &#34;name&#34;: &#34;sub&#34;,
+        &#34;path&#34;: &#34;/docs/sub&#34;,
+        &#34;type&#34;: &#34;dir&#34;,
+        &#34;size&#34;: 0,
+        &#34;modified&#34;: &#34;2026-10-23T17:30:00Z&#34;,
+        &#34;mode&#34;: &#34;755&#34;
+      }
+    ]
+  }
+}
+</code></pre>
+<ul>
+<li><code>parent</code> is <code>null</code> at the home folder root, so the UI shows an &#34;up&#34; row only when it is non-null.</li>
+<li><code>type</code> is <code>dir</code> or <code>file</code>.</li>
+<li><code>modified</code> is RFC 3339 / UTC.</li>
+<li><code>mode</code> is the octal permission string as used by <code>chmod</code>.</li>
+<li>Entries are sorted directories first, then by name ignoring case.</li>
+</ul>
+<h3 id="downloads">Downloads</h3>
+<p>Files are sent as <code>attachment</code> unless their extension is listed in
+<code>download_inline</code> (default: <code>pdf</code>, <code>jpg</code>, <code>jpeg</code>, <code>png</code>, <code>gif</code>, <code>webp</code>, <code>bmp</code>,
+<code>avif</code>), in which case they are rendered inline with their real content type.
+Responses always include <code>X-Content-Type-Options: nosniff</code>.</p>
+<p>Attachments and batch zips are sent with <code>Cache-Control: no-store</code>. An inline
+response is different because the browser opens it repeatedly (a PDF preview, a
+gallery image): it carries <code>Cache-Control: private, no-cache</code> and a weak <code>ETag</code>
+plus <code>Last-Modified</code>. The browser may keep the body, but it must revalidate
+before every reuse. An unchanged file answers <code>304 Not Modified</code>; a file
+replaced at the same path answers <code>200</code> with the new bytes. <code>private</code> keeps an
+authenticated body out of shared proxies, and <code>Vary: Cookie</code> keeps a private
+cache from reusing one session&#39;s copy for another. There is no cache lifetime to
+configure, and no setting that can make a replaced file look fresh for a while.</p>
+<p>The validator is metadata-based: S3&#39;s object ETag, otherwise size plus
+modification time, scoped to the authenticated user and storage backend. It is
+deliberately not a content hash, which would read the whole file on every
+request. A replacement
+that keeps the same size and the same timestamp within the backend&#39;s resolution
+can therefore still look unchanged; a normal write on local storage or S3
+changes the validator.</p>
+<p>Everything else stays an attachment, which is what keeps an uploaded <code>.html</code>
+or <code>.svg</code> from executing on this origin. That protection is the <strong>default</strong>, not
+a ceiling: an administrator can list <code>svg</code> or <code>html</code> on <strong>Admin → Files →
+Inline download extensions</strong>, and then those files are rendered — which means
+script in them runs on this origin. A listed extension is rendered with its real
+content type; the admin page shows a warning while a risky one is in the list.
+<code>*</code> renders everything and is the most dangerous setting there is.</p>
+<p>Entries are matched as exact extensions: listing <code>html</code> does not render
+<code>notes.mhtml</code>. A leading dot is accepted (<code>pdf</code> and <code>.pdf</code> are the same), and
+the list is stored in dotless lowercase form.</p>
+<p>The endpoint decides only how the browser is <em>told</em> to present the file. The
+interface then opens that URL in a new tab, so a download never replaces the
+file manager — see <code>api.openDownload</code> in the frontend. Any client is free to
+fetch the URL directly.</p>
+<h3 id="name-collisions">Name collisions</h3>
+<p>Creating, renaming, moving, copying or uploading onto a name that already
+exists returns <code>409</code> and writes nothing. The caller may instead pick a policy
+with <code>on_collision</code>:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Value</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td><code>refuse</code> (default)</td><td><code>409 Conflict</code>, nothing written</td></tr>
+<tr><td><code>upcount</code></td><td>next free name: <code>report.pdf</code> → <code>report (1).pdf</code> → <code>report (2).pdf</code></td></tr>
+<tr><td><code>replace</code></td><td>the existing entry is deleted first — <strong>destructive</strong></td></tr>
+</tbody>
+</table>
+</div>
+<pre><code class="language-http">POST /api/files/create
+{ &#34;parent&#34;: &#34;/&#34;, &#34;name&#34;: &#34;report.pdf&#34;, &#34;on_collision&#34;: &#34;upcount&#34; }
+</code></pre>
+<ul>
+<li>Accepted by <code>create</code>, <code>mkdir</code>, <code>rename</code>, <code>move</code>, <code>copy</code> and by uploads as the multipart field <code>resumableOnCollision</code>.</li>
+<li><code>replace</code> is refused for <code>mkdir</code>: deleting a whole folder to create one in its place is never intended.</li>
+<li><code>archive.tar.gz</code> becomes <code>archive (1).tar.gz</code>: the whole compound extension is kept, rather than upcounting the last part alone.</li>
+<li>Uploads decide the final name <strong>after</strong> assembly, because the target can appear while a long upload runs. A refusal is still reported on chunk 1, so a doomed upload costs one request rather than the whole file.</li>
+<li>Creating never overwrites through a race: the storage layer uses an exclusive create, so two simultaneous uploads of one name cannot both succeed.</li>
+<li>The upload protocol itself is described under <a href="#upload">Upload</a>.</li>
+</ul>
+<h3 id="search">Search</h3>
+<pre><code class="language-http">GET /api/files/search?path=/docs&amp;q=report
+</code></pre>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;term&#34;: &#34;report&#34;,
+    &#34;path&#34;: &#34;/docs&#34;,
+    &#34;limited&#34;: false,
+    &#34;results&#34;: [
+      {
+        &#34;name&#34;: &#34;report.txt&#34;,
+        &#34;path&#34;: &#34;/docs/sub/report.txt&#34;,
+        &#34;type&#34;: &#34;file&#34;,
+        &#34;size&#34;: 12,
+        &#34;modified&#34;: &#34;2026-10-23T17:30:00Z&#34;,
+        &#34;mode&#34;: &#34;644&#34;,
+        &#34;parent&#34;: &#34;/docs/sub&#34;
+      }
+    ]
+  }
+}
+</code></pre>
+<ul>
+<li>Walks the tree below <code>path</code> (default <code>/</code>) on the server. Matching is a case-insensitive substring test on the name; both files and directories are returned. Content is never searched.</li>
+<li><code>parent</code> is the folder containing the match, so a client can jump straight to it: a directory result opens itself, a file result opens its parent.</li>
+<li>Requires the <code>read</code> permission. Results can never leave the user&#39;s home folder, because the walk uses the same confined storage view as listings.</li>
+<li>At most 500 results are returned; <code>limited: true</code> means the cap was hit and the term should be narrowed.</li>
+<li>A search that runs longer than 30 seconds returns <code>408</code>. Closing the client request aborts the walk.</li>
+<li>Folders that cannot be read are skipped rather than failing the whole search.</li>
+</ul>
+<h3 id="archives">Archives</h3>
+<p>Archives use the three generated endpoints <code>POST /api/files/zip</code>,
+<code>POST /api/files/unzip</code> and <code>GET /api/files/batch</code>, each described above.</p>
+<pre><code class="language-http">POST /api/files/zip
+{ &#34;paths&#34;: [&#34;/docs&#34;], &#34;destination&#34;: &#34;/&#34;, &#34;name&#34;: &#34;docs.zip&#34; }
+</code></pre>
+<p>The archive is written in place and returned as a file entry. An existing name
+is refused with <code>409</code> — nothing is ever overwritten. Without <code>name</code> the
+configured <code>default_archive_name</code> is used. Requires <code>read</code>, <code>write</code> and <code>zip</code>.</p>
+<pre><code class="language-http">POST /api/files/unzip
+{ &#34;path&#34;: &#34;/docs.zip&#34;, &#34;destination&#34;: &#34;/&#34;, &#34;folder&#34;: &#34;&#34; }
+</code></pre>
+<p>Extraction always happens <strong>inside a new subfolder</strong>, named after the archive
+(<code>docs.zip</code> → <code>docs</code>) unless <code>folder</code> is given, so loose files never spill into
+the current directory. An existing folder is refused with <code>409</code>. Entry names
+containing <code>..</code>, absolute paths or anything resolving outside the destination
+reject the whole archive with <code>400</code> (zip-slip protection), as does a corrupt
+file. Requires <code>read</code>, <code>write</code> and <code>zip</code>.</p>
+<pre><code class="language-http">GET /api/files/batch?path=/a.txt&amp;path=/docs&amp;name=pick.zip
+</code></pre>
+<p>Streams <code>application/zip</code> directly; no temporary archive is created and no
+archive id is issued. Requires <code>read</code>, <code>download</code> and <code>batchdownload</code>.</p>
+<h2 id="configuration-and-languages">Configuration and languages</h2>
+<p>These routes are public: a browser needs them before anyone signs in.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>GET</code></td><td><code>/api/capabilities</code></td><td>Which features this deployment supports</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/config</code></td><td>Public settings the browser needs before login</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/i18n</code></td><td>Available languages, and the configured default</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/i18n/{lang}</code></td><td>Messages for one language</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>GET /api/config</code> returns the settings the browser needs before login. Like
+every response, it is wrapped in <code>{&#34;data&#34;: …}</code>:</p>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;app_name&#34;: &#34;FileGator&#34;,
+    &#34;language&#34;: &#34;english&#34;,
+    &#34;language_selection&#34;: true,
+    &#34;logo&#34;: &#34;&#34;,
+    &#34;upload_max_size&#34;: 104857600,
+    &#34;upload_chunk_size&#34;: 1048576,
+    &#34;upload_simultaneous&#34;: 3,
+    &#34;default_archive_name&#34;: &#34;archive.zip&#34;,
+    &#34;editable&#34;: [&#34;.txt&#34;, &#34;.md&#34;],
+    &#34;date_format&#34;: &#34;YYYY/MM/DD HH:mm:ss&#34;,
+    &#34;guest_redirection&#34;: &#34;&#34;
+  }
+}
+</code></pre>
+<p>Sensitive settings (session key, IP lists, users file) are never included.</p>
+<p><code>config_read_only</code> is <code>true</code> when the configuration file cannot be written
+(for example on a read-only volume). The server still runs on in-memory
+settings, but they are lost on restart: a save from the admin area then answers
+<code>409</code> with the code <code>read_only_config</code>, and the notice bar explains why.
+Changing the storage root or the auth provider behaves the same way — the switch
+applies to the running server, the call is refused.</p>
+<p><code>startup_notes</code> describes what <strong>this start</strong> of the server created or could not
+resolve, for example:</p>
+<pre><code class="language-json">{
+  &#34;startup_notes&#34;: [
+    {
+      &#34;kind&#34;: &#34;info&#34;,
+      &#34;key&#34;: &#34;users.created&#34;,
+      &#34;text&#34;: &#34;Created private/users.json with the default accounts (admin and guest). The default password is published: change it on Users.&#34;
+    }
+  ]
+}
+</code></pre>
+<p>They are shown in the notice bar to administrators, and are empty on a server
+that has been running for a while. The text is written by the server, so it is
+in English and names the paths involved; a configured users file is never named
+here.</p>
+<h2 id="administration">Administration</h2>
+<p>These routes require an administrator session. <code>POST</code> also requires the CSRF
+token.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>GET</code></td><td><code>/api/admin/auth</code></td><td>Read the auth provider settings</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/auth</code></td><td>Switch or configure the auth provider</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/browse</code></td><td>Browse the host filesystem</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/root</code></td><td>Read the storage root</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/root</code></td><td>Change the storage root</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/settings</code></td><td>Read the editable settings</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/settings</code></td><td>Save the editable settings</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/status</code></td><td>Configuration warnings</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/storage</code></td><td>Read the storage backend settings</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/storage</code></td><td>Switch or configure the storage backend</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/storage/browse</code></td><td>Browse inside the storage root</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/storage/space</code></td><td>Read the free space behind the storage backend</td></tr>
+<tr><td><code>GET</code></td><td><code>/api/admin/users</code></td><td>List users</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/users</code></td><td>Create a user</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/users/{username}</code></td><td>Update a user</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/users/{username}/delete</code></td><td>Delete a user</td></tr>
+<tr><td><code>POST</code></td><td><code>/api/admin/users/{username}/password</code></td><td>Set a password without knowing the old one</td></tr>
+</tbody>
+</table>
+</div>
+<p>The browser UI is reached from the <strong>Setup</strong> button, which only appears for
+administrators.</p>
+<h3 id="status-warnings">Status warnings</h3>
+<p><code>GET /api/admin/status</code> reports conditions that are otherwise only visible in
+the server log:</p>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;config_read_only&#34;: false,
+    &#34;users_file_read_only&#34;: false,
+    &#34;default_admin_password&#34;: true,
+    &#34;storage_root&#34;: &#34;/srv/filegator/repository&#34;
+  }
+}
+</code></pre>
+<p>The admin view shows these as banners. While <code>default_admin_password</code> is true,
+a <strong>Change password</strong> button opens the administrator&#39;s edit form directly.</p>
+<h3 id="choosing-a-home-folder">Choosing a home folder</h3>
+<p>Home folders must stay inside the storage root. Use the scoped endpoint:</p>
+<pre><code class="language-http">GET /api/admin/storage/browse?path=/team
+</code></pre>
+<p>Paths are storage-relative (<code>/team/alice</code>), and anything that would climb above
+the root is rejected with <code>403</code>. The picker in the Users form starts at the
+storage root and has no <code>..</code> entry there.</p>
+<h3 id="choosing-a-storage-root">Choosing a storage root</h3>
+<p>The root may be <strong>any directory on the server</strong>, not just <code>repository/</code>:</p>
+<pre><code class="language-http">GET /api/admin/browse?path=/srv/data
+</code></pre>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;path&#34;: &#34;/srv/data&#34;,
+    &#34;directories&#34;: [
+      { &#34;name&#34;: &#34;projects&#34;, &#34;path&#34;: &#34;/srv/data/projects&#34; }
+    ]
+  }
+}
+</code></pre>
+<p>Only directories are listed — never file names or contents — so the picker
+cannot be used to read data. Broken symlinks are skipped; symlinks that point
+at a directory are offered.</p>
+<p>Select a directory with:</p>
+<pre><code class="language-http">POST /api/admin/root
+{ &#34;path&#34;: &#34;/srv/data/projects&#34; }
+</code></pre>
+<p>The change is validated, saved to <code>storage.root</code> and applied immediately, with
+no restart. If the path does not exist, is a file or is unreadable, the request
+fails and the previous root stays active.</p>
+<h3 id="users">Users</h3>
+<pre><code class="language-http">POST /api/admin/users
+{
+  &#34;username&#34;: &#34;alice&#34;,
+  &#34;name&#34;: &#34;Alice&#34;,
+  &#34;role&#34;: &#34;user&#34;,
+  &#34;homedir&#34;: &#34;/team/alice&#34;,
+  &#34;permissions&#34;: [&#34;read&#34;, &#34;write&#34;],
+  &#34;password&#34;: &#34;secret&#34;,
+  &#34;create_home&#34;: true
+}
+</code></pre>
+<ul>
+<li><code>role</code> is <code>user</code>, <code>admin</code> or <code>guest</code>.</li>
+<li><code>permissions</code> are any of <code>read</code>, <code>write</code>, <code>upload</code>, <code>download</code>, <code>batchdownload</code>, <code>zip</code>, <code>chmod</code>.</li>
+<li><code>create_home: true</code> creates <code>homedir</code> (including parents) when missing. Without it, a missing folder is rejected with a clear message rather than leaving the user locked out.</li>
+<li>On update, an empty <code>password</code> keeps the current one.</li>
+<li>Deleting the <strong>last administrator</strong> is refused with <code>409</code>.</li>
+<li>Responses never include password material.</li>
+</ul>
+<h2 id="languages">Languages</h2>
+<p>Language codes are lowercase letters, digits and underscores (for example
+<code>english</code>, <code>portuguese_br</code>). The two endpoints are listed in the generated
+table under <a href="#configuration-and-languages">Configuration and languages</a>.</p>
+<p><code>GET /api/i18n</code> answers:</p>
+<pre><code class="language-json">{
+  &#34;data&#34;: {
+    &#34;languages&#34;: [&#34;arabic&#34;, &#34;english&#34;, &#34;german&#34;],
+    &#34;default&#34;: &#34;english&#34;,
+    &#34;selectable&#34;: true
+  }
+}
+</code></pre>
+<h3 id="configuring-the-default-language">Configuring the default language</h3>
+<p>The administrator sets the default in <code>frontend_config</code>:</p>
+<pre><code class="language-json">{
+  &#34;frontend_config&#34;: {
+    &#34;language&#34;: &#34;german&#34;,
+    &#34;language_selection&#34;: true
+  }
+}
+</code></pre>
+<ul>
+<li><code>language</code> — the interface language used when a user has not chosen one. If the configured value has no translation file, the API falls back to the first available language so the UI still works.</li>
+<li><code>language_selection</code> — when <code>true</code> (default), users may override the default from their profile. Set it to <code>false</code> to lock everyone to the configured language.</li>
+</ul>
+<h2 id="single-sign-on">Single sign-on</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Method</th><th>Path</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>GET</code></td><td><code>/auth/sso</code></td><td>Signed hand-off from another application</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>GET /auth/sso</code> is the endpoint another application redirects a browser to. The
+URL is signed with a per-application secret; every failure answers the same
+<code>403</code>. See <a href="../sso/index.html">Single sign-on</a> for the ticket format.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#response-envelope">Response envelope</a></li>
+<li><a href="#authentication">Authentication</a></li>
+<li><a href="#files">Files</a></li>
+<li><a href="#configuration-and-languages">Configuration and languages</a></li>
+<li><a href="#administration">Administration</a></li>
+<li><a href="#languages">Languages</a></li>
+<li><a href="#single-sign-on">Single sign-on</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../docker/index.html"><span>Previous</span>Docker</a>
+<a class="next" href="../storage/index.html"><span>Next</span>Storage backends</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

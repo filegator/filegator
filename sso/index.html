@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Single sign-on from other apps — FileGator</title>
+<meta name="description" content="Other applications — a CMS, an admin panel, a customer portal — can sign a visitor into FileGator without a password. The application builds a short, signed URL; the browser follows it; FileGator opens a normal session.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a class="active" aria-current="page" href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>Other applications — a CMS, an admin panel, a customer portal — can sign a
+visitor into FileGator without a password. The application builds a short,
+signed URL; the browser follows it; FileGator opens a normal session.</p>
+<p>No password crosses the boundary and no API keys are handed out. Each
+application has its own secret, so one can be revoked without touching the
+others.</p>
+<h2 id="how-it-works">How it works</h2>
+<pre><code>panel                       browser                    FileGator
+  |  build signed URL  -&gt;      |                            |
+  |                            |  GET /auth/sso?...    -&gt;   |  verify signature
+  |                            |                            |  spend the nonce
+  |                            |                            |  create session cookie
+  |                            |  &lt;- 303 to /               |
+  |                            |  normal browsing       -&gt;  |
+</code></pre>
+<p>The signed URL is a <strong>ticket</strong>, not a session:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Lifetime</th></tr></thead>
+<tbody>
+<tr><td>Ticket (<code>/auth/sso?...</code>)</td><td>60 seconds, <strong>single use</strong></td></tr>
+<tr><td>Session it creates</td><td><code>security.session_ttl</code>, <strong>8 hours</strong> by default</td></tr>
+</tbody>
+</table>
+</div>
+<p>Once exchanged, the ticket is spent. Replaying it returns <code>403</code> and issues
+nothing, so a URL leaked through browser history or a proxy log is worthless.</p>
+<h2 id="configure-an-application">Configure an application</h2>
+<pre><code class="language-json">{
+  &#34;sso&#34;: {
+    &#34;applications&#34;: [
+      {
+        &#34;name&#34;: &#34;panel&#34;,
+        &#34;secret&#34;: &#34;0123456789abcdef0123456789abcdef&#34;,
+        &#34;mode&#34;: &#34;create&#34;,
+        &#34;home&#34;: &#34;/clients/%s&#34;,
+        &#34;permissions&#34;: [&#34;read&#34;, &#34;download&#34;, &#34;upload&#34;],
+        &#34;admin_usernames&#34;: [],
+        &#34;expiry&#34;: 60
+      }
+    ]
+  }
+}
+</code></pre>
+<p>Generate a secret with <code>openssl rand -hex 32</code>. It must be at least 32
+characters.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>name</code></td><td>Identifier the handoff must carry (<code>app=panel</code>). Unique, required, and without a vertical bar</td></tr>
+<tr><td><code>secret</code></td><td>Shared with the application. At least 32 characters, required. <strong>Never returned by any API</strong></td></tr>
+<tr><td><code>mode</code></td><td><code>existing</code>, <code>policy</code> or <code>create</code> — see below. Required</td></tr>
+<tr><td><code>home</code></td><td>Home template; <code>%s</code> becomes the username. <strong>Required</strong> for <code>policy</code> and <code>create</code>; ignored by <code>existing</code>, which uses the account&#39;s own home</td></tr>
+<tr><td><code>permissions</code></td><td>Granted in <code>policy</code>, and to accounts made by <code>create</code>. Ignored by <code>existing</code></td></tr>
+<tr><td><code>admin_usernames</code></td><td>Administrators <strong>inside this application&#39;s sessions only</strong>. Empty is normal</td></tr>
+<tr><td><code>expiry</code></td><td>Ticket lifetime in seconds, <code>0</code>–<code>3600</code>. <strong><code>0</code> means the default of 60</strong>, not &#34;no expiry&#34;</td></tr>
+</tbody>
+</table>
+</div>
+<p>A configuration that fails any of these checks stops startup with the
+application&#39;s name and the reason, rather than failing at the first handoff.</p>
+<h2 id="the-three-modes">The three modes</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th><code>mode</code></th><th>Username FileGator already knows</th><th>Username it does not know</th></tr></thead>
+<tbody>
+<tr><td><code>existing</code></td><td>signs in as that user, with <strong>their own</strong> permissions and home</td><td><code>403</code></td></tr>
+<tr><td><code>policy</code></td><td>signs in with <strong>the application&#39;s</strong> permissions and home template</td><td>same — the account need to exist</td></tr>
+<tr><td><code>create</code></td><td>signs in with <strong>their own</strong> permissions</td><td>account created from the policy, then signs in</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong><code>existing</code></strong> is the safest: the remote application can only open sessions for
+people you created, and can never widen what they can do. It cannot grant
+administrator unless you list the name in <code>admin_usernames</code>.</p>
+<p><strong><code>policy</code></strong> is for handing someone into <em>a folder</em> rather than an account. For a
+customer portal, <code>&#34;home&#34;: &#34;/clients/%s&#34;</code> puts <code>alice</code> in <code>/clients/alice</code> with
+exactly the listed permissions. Nothing is written to the users file, so there
+is nothing to clean up — and the visitor cannot reach another customer&#39;s folder
+even if the portal is misconfigured.</p>
+<p><strong><code>create</code></strong> creates a real account on first sign-in, which you can then edit in
+<strong>Admin → Users</strong>. Use it when the remote app owns the user list and you want
+them visible here. The account has a password nobody knows, so it can only be
+entered through this application, never from the login form.</p>
+<h2 id="building-the-url">Building the URL</h2>
+<p>The signature is HMAC-SHA256 over <code>user|app|exp|nonce</code>, hex encoded.</p>
+<pre><code>GET /auth/sso?user=alice&amp;app=panel&amp;exp=1792933275&amp;nonce=&lt;32 hex chars&gt;&amp;sig=&lt;hex&gt;
+sig = HMAC-SHA256(secret, &#34;alice|panel|1792933275|cf9683ba…&#34;)
+</code></pre>
+<p>The fields are joined with <code>|</code> in that order; nothing is URL-encoded before
+signing.</p>
+<p>Because <code>|</code> separates the fields, the application name and the nonce must not
+contain it: a handoff that names such an application or carries such a nonce
+is refused, and the configuration check refuses the name. That leaves the
+signed text only one way to be read. A username may contain it.</p>
+<h3 id="php-helper">PHP helper</h3>
+<p>Drop this in your application and call it at the moment of redirect.</p>
+<pre><code class="language-php">&lt;?php
+/**
+ * Builds a signed FileGator single sign-on URL.
+ *
+ * The URL is single-use and expires in 60 seconds, so build it when you
+ * redirect and never cache or log it.
+ *
+ * @param string $baseUrl  e.g. &#34;https://files.example.com&#34; or &#34;.../browser&#34;
+ * @param string $app      application name configured in FileGator
+ * @param string $secret   that application&#39;s secret
+ * @param string $username the user to sign in as
+ * @param int    $ttl      seconds the link stays valid
+ * @return string
+ */
+function filegator_sso_url($baseUrl, $app, $secret, $username, $ttl = 60)
+{
+    $expiry = time() + $ttl;
+    $nonce  = bin2hex(random_bytes(16));
+
+    // Must match internal/sso.Signature: HMAC-SHA256 over
+    // &#34;user|app|exp|nonce&#34;, hex encoded.
+    $payload   = $username . &#39;|&#39; . $app . &#39;|&#39; . $expiry . &#39;|&#39; . $nonce;
+    $signature = hash_hmac(&#39;sha256&#39;, $payload, $secret);
+
+    $query = http_build_query([
+        &#39;user&#39;  =&gt; $username,
+        &#39;app&#39;   =&gt; $app,
+        &#39;exp&#39;   =&gt; $expiry,
+        &#39;nonce&#39; =&gt; $nonce,
+        &#39;sig&#39;   =&gt; $signature,
+    ]);
+
+    return rtrim($baseUrl, &#39;/&#39;) . &#39;/auth/sso?&#39; . $query;
+}
+</code></pre>
+<p>Use it:</p>
+<pre><code class="language-php">require &#39;filegator-sso.php&#39;;
+
+header(&#39;Location: &#39; . filegator_sso_url(
+    &#39;https://files.example.com&#39;,    // or &#39;.../browser&#39; when mounted under a path
+    &#39;panel&#39;,
+    getenv(&#39;FILEGATOR_SSO_SECRET&#39;),
+    $user-&gt;login
+));
+exit;
+</code></pre>
+<p>The signature this produces is pinned by a test, so it cannot drift from the
+Go implementation.</p>
+<p>Any language works — it is one HMAC:</p>
+<pre><code class="language-python">import hmac, hashlib, time, secrets
+
+exp, nonce = int(time.time()) + 60, secrets.token_hex(16)
+payload = f&#34;alice|panel|{exp}|{nonce}&#34;
+sig = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
+url = f&#34;https://files.example.com/auth/sso?user=alice&amp;app=panel&amp;exp={exp}&amp;nonce={nonce}&amp;sig={sig}&#34;
+</code></pre>
+<h2 id="rules-the-implementation-enforces">Rules the implementation enforces</h2>
+<ul>
+<li><strong>Single use.</strong> A nonce is remembered until the ticket expires; a second use is refused.</li>
+<li><strong>Short-lived.</strong> Past <code>exp</code> the ticket is refused. Extending <code>exp</code> breaks the signature, so a link cannot be made to last longer.</li>
+<li><strong>One reading.</strong> <code>app</code> and <code>nonce</code> cannot contain <code>|</code>, so a signature made for one set of fields does not verify for another.</li>
+<li><strong>Constant-time comparison</strong>, so a signature cannot be guessed byte by byte.</li>
+<li><strong>Indistinguishable failures.</strong> An unknown application, a bad signature and an expired ticket all return the same <code>403</code>; the reason is only in the event log.</li>
+<li><strong>The username becomes a folder name safely.</strong> A name containing <code>/</code> or <code>..</code> is hex-encoded before it fills <code>%s</code>, so it cannot climb out of the template.</li>
+</ul>
+<h2 id="administrator-access">Administrator access</h2>
+<p><code>admin_usernames</code> grants administrator only within sessions created by <em>that</em>
+application. A portal listing <code>jane</code> cannot make anyone an administrator in
+FileGator itself, and removing the name takes effect the next time she signs in
+through that portal.</p>
+<p>Leave the list empty unless you mean it: an application that can grant
+administrator can also change storage settings.</p>
+<h2 id="what-a-session-created-this-way-can-do">What a session created this way can do</h2>
+<p>The same as any session: the permissions in the policy, confined to the
+template home. It cannot reach the admin area unless it is an administrator.
+<code>policy</code> and <code>create</code> sessions are ordinary sessions afterwards — FileGator has
+no idea how they started, and logging out works normally.</p>
+<p><strong>The session does not follow the remote application&#39;s session.</strong> Logging out
+of the panel does not log the user out of FileGator; that happens when the
+session expires or the user logs out here. Lower <code>security.session_ttl</code> if you
+need tighter coupling.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<p>Every refusal is logged as <code>auth.sso_failed</code> with the reason:</p>
+<pre><code>{&#34;event&#34;:&#34;auth.sso_failed&#34;,&#34;msg&#34;:&#34;single sign-on refused&#34;,&#34;app&#34;:&#34;panel&#34;,&#34;reason&#34;:&#34;expired&#34;}
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Reason</th><th>Cause</th></tr></thead>
+<tbody>
+<tr><td><code>expired</code></td><td>The link was built more than <code>expiry</code> seconds ago — clock skew between servers is the usual culprit</td></tr>
+<tr><td><code>replayed</code></td><td>The link was already used. Build a new one per redirect</td></tr>
+<tr><td><code>unknown user</code></td><td><code>mode: existing</code> and the account does not exist</td></tr>
+<tr><td><code>invalid</code></td><td>Wrong secret, wrong <code>app</code> name, a field edited after signing, or a vertical bar in <code>app</code> or <code>nonce</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>A successful handoff logs <code>auth.sso_login</code>, naming the application and whether
+an account was created.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#how-it-works">How it works</a></li>
+<li><a href="#configure-an-application">Configure an application</a></li>
+<li><a href="#the-three-modes">The three modes</a></li>
+<li><a href="#building-the-url">Building the URL</a></li>
+<li><a href="#rules-the-implementation-enforces">Rules the implementation enforces</a></li>
+<li><a href="#administrator-access">Administrator access</a></li>
+<li><a href="#what-a-session-created-this-way-can-do">What a session created this way can do</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../guest-access/index.html"><span>Previous</span>Guest access</a>
+<a class="next" href="../subpath/index.html"><span>Next</span>Running under a subpath</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

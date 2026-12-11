@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Docker — FileGator</title>
+<meta name="description" content="FileGator ships as one image: filegator/filegator, a single static binary on a small Alpine base, running as an unprivileged user.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a class="active" aria-current="page" href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator ships as one image: <code>filegator/filegator</code>, a single static binary on a
+small Alpine base, running as an unprivileged user.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Platform</th><th>For</th></tr></thead>
+<tbody>
+<tr><td><code>linux/386</code></td><td>32-bit x86: old PCs, some NAS and thin clients</td></tr>
+<tr><td><code>linux/amd64</code></td><td>64-bit x86: PCs, servers, most VPS hosts</td></tr>
+<tr><td><code>linux/arm/v6</code></td><td>First-generation Raspberry Pi and similar ARMv6 boards</td></tr>
+<tr><td><code>linux/arm/v7</code></td><td>Raspberry Pi 2 and 3, and most 32-bit ARM boards</td></tr>
+<tr><td><code>linux/arm64</code></td><td>Raspberry Pi 4 and 5 on a 64-bit OS, ARM servers, AWS Graviton, Apple Silicon</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>docker pull</code> picks the right one from the tag; there is nothing to choose by
+hand. A 64-bit ARM host running a 64-bit OS needs <code>arm64</code> — it cannot run the
+32-bit <code>arm</code> image at all, which is why both are published. <code>arm/v6</code> and
+<code>arm/v7</code> are separate builds: an ARMv7 binary does not run on an ARMv6 board.</p>
+<pre><code class="language-sh">docker run -d --name filegator \
+  -p 127.0.0.1:8080:8080 \
+  -v filegator-data:/data \
+  -e FILEGATOR_ADMIN_PASSWORD=&#39;mysecret&#39; \
+  filegator/filegator:v8
+</code></pre>
+<p>Open <a href="http://127.0.0.1:8080">http://127.0.0.1:8080</a> and sign in as <code>admin</code>. <code>FILEGATOR_ADMIN_PASSWORD</code>
+became the password; without it the account keeps the published default
+<code>admin123</code> and the notice bar says so until you change it.</p>
+<p>The image needs no setup of its own, so a bare run starts a working server on
+the first try:</p>
+<pre><code class="language-sh">docker run --rm -p 8080:8080 filegator/filegator:v8
+</code></pre>
+<p>It creates <code>private/</code> with the accounts, a configuration with a fresh session
+key, and the storage folder. Everything it writes lives in the container, so
+that form is for a quick look, not for keeping: add <code>-v</code> as above for an
+installation that survives.</p>
+<p>Titled <code>v8.x.x</code>, <code>v8</code>, and <code>latest</code>. Pre-releases such as <code>v8.0.0-rc5</code> never
+move <code>latest</code>.</p>
+<h2 id="the-volume">The volume</h2>
+<p>The installation is <strong><code>/data</code></strong>, and <code>private/</code> and <code>repository/</code> live under it:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Path</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td><code>/data/private/config.json</code></td><td>Configuration, with the session key</td></tr>
+<tr><td><code>/data/private/users.json</code></td><td>Accounts, roles, permissions and password hashes</td></tr>
+<tr><td><code>/data/private/tmp/</code></td><td>Upload staging</td></tr>
+<tr><td><code>/data/repository/</code></td><td>Storage root: the files</td></tr>
+</tbody>
+</table>
+</div>
+<p>One volume at <code>/data</code> is the whole installation:</p>
+<pre><code class="language-sh">-v filegator-data:/data
+</code></pre>
+<p>The version 7 layout works as two mounts, at the same host folders:</p>
+<pre><code class="language-sh">-v ./private:/data/private -v ./repository:/data/repository
+</code></pre>
+<p><strong>Without a volume, everything is lost with the container.</strong> The image declares
+no volumes on purpose: a container started with no <code>-v</code> writes into its own
+layer, which is plainly temporary. The alternative — declaring them — makes
+<code>docker run</code> create anonymous volumes whose names nobody can find and which
+<code>--rm</code> destroys along with the container: data that looks kept and is not. Name
+the volume, or it is gone.</p>
+<h2 id="ownership">Ownership</h2>
+<p>The image runs as <strong>UID/GID 65532</strong>, an unprivileged user, and cannot take
+ownership of a mount from inside. A named volume works as it is. A
+bind mount created by root is not writable by that user, and the server refuses
+to start rather than run without being able to save a password change:</p>
+<pre><code class="language-sh">mkdir -p ./filegator-data
+sudo chown -R 65532:65532 ./filegator-data
+</code></pre>
+<h2 id="behind-a-proxy">Behind a proxy</h2>
+<p>The container listens on <code>0.0.0.0:8080</code>, which is why the example publishes it on
+<code>127.0.0.1</code> only. Put nginx, Caddy or Traefik in front for TLS, then:</p>
+<ul>
+<li>set <strong>Security → <code>secure_cookies</code></strong> to <code>true</code> and restart the container — the cookie flags are built at startup,</li>
+<li>set <strong>Security → <code>trusted_ip_header</code></strong> to the header your proxy fills in, or the allow/deny lists and the login lockout see the proxy&#39;s address for every visitor,</li>
+<li>make sure only the proxy can reach the port. The header is taken at face value, so a client that can publish directly can send it itself; use a firewall or the proxy&#39;s authenticated origin feature (for example Cloudflare Authenticated Origin Pulls).</li>
+</ul>
+<p>To reach it without a proxy, publish <code>8080:8080</code> and put TLS elsewhere — but do
+not set <code>trusted_ip_header</code> in that case.</p>
+<h2 id="flags">Flags</h2>
+<p>The command line is passed straight through, so every flag in
+<a href="../install/index.html#run-it">Installation</a> works:</p>
+<pre><code class="language-sh">docker run -d -p 127.0.0.1:8080:8080 -v filegator-data:/data \
+  filegator/filegator:v8.x.x \
+  -init -addr 0.0.0.0:8080 -config /data/private/config.json -base-path /files
+</code></pre>
+<p>The image&#39;s default command is:</p>
+<pre><code>-init -addr 0.0.0.0:8080 -config /data/private/config.json
+</code></pre>
+<ul>
+<li><strong><code>-init</code></strong> because a container has no terminal to answer the first-start question on. It creates <code>private/</code>, <code>config.json</code> and the storage folder without asking, and does nothing once they exist. See <a href="../install/index.html#the-first-start-asks-first">The first start asks first</a>.</li>
+<li><strong><code>-config</code></strong> so the configuration is read from the volume.</li>
+<li><strong><code>-addr 0.0.0.0:8080</code></strong> because the binary&#39;s default is loopback, where a published port reaches nothing.</li>
+</ul>
+<p>The users file is created from the sample that ships in the image, so a fresh
+start gives a complete installation with the <code>admin</code> and <code>guest</code> accounts. An
+existing <code>users.json</code> is never overwritten.</p>
+<h2 id="environment">Environment</h2>
+<p><code>FILEGATOR_ADMIN_PASSWORD</code> sets the password of every administrator still using
+the default, once. It is ignored afterwards, so it is safe to leave in place; read
+it from a secret file rather than writing it in a compose file.</p>
+<h2 id="upgrading">Upgrading</h2>
+<pre><code class="language-sh">docker pull filegator/filegator:v8
+</code></pre>
+<p>The volume is read as it is: same layout, same <code>users.json</code> format. A release that
+changes <code>config.json</code> has a note in <a href="../upgrading/index.html">Upgrading and what&#39;s new</a>.
+<strong>Back up <code>private/users.json</code> and <code>repository/</code> before a major upgrade.</strong></p>
+<h2 id="coming-from-a-version-7-image">Coming from a version 7 image</h2>
+<p>The <strong>files</strong> carry over untouched: <code>private/users.json</code> keeps its format, every
+account and password works as it did, and <code>repository/</code> is the same ordinary
+folder of files. What changes is where the container looks for them, and which
+user it runs as.</p>
+<h3 id="your-compose-file">Your compose file</h3>
+<p>A version 7 file like this:</p>
+<pre><code class="language-yaml">services:
+  filegator:
+    container_name: filegator
+    image: filegator/filegator:v7
+    restart: always
+    ports:
+      - &#34;8080:8080&#34;
+    volumes:
+      - ./files:/var/www/filegator/repository
+      # - ./users.json:/var/www/filegator/private/users.json
+      # - ./configuration.php:/var/www/filegator/configuration.php
+</code></pre>
+<p>becomes this:</p>
+<pre><code class="language-yaml">services:
+  filegator:
+    container_name: filegator
+    image: filegator/filegator:v8
+    restart: always
+    ports:
+      - &#34;8080:8080&#34;
+    volumes:
+      - ./files:/data/repository
+      - ./private:/data/private
+      # - ./users.json:/data/private/users.json
+      # - ./config.json:/data/private/config.json
+</code></pre>
+<p>Four changes, each covered below.</p>
+<h3 id="1-the-paths-move-to-data">1. The paths move to <code>/data</code></h3>
+<p>The container&#39;s working directory is <code>/data</code>, and <code>private/</code> and <code>repository/</code>
+are resolved against it. A mount at <code>/var/www/filegator/...</code> is created but never
+read: the listing is empty, uploads go into the container, and they are lost when
+it is recreated.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Version 7</th><th>Version 8</th></tr></thead>
+<tbody>
+<tr><td><code>/var/www/filegator/repository</code></td><td><code>/data/repository</code></td></tr>
+<tr><td><code>/var/www/filegator/private</code></td><td><code>/data/private</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The host folders on the left stay where they are — only the right-hand side of
+the mount changes.</p>
+<h3 id="2-mount-private-not-only-repository">2. Mount <code>private/</code>, not only <code>repository/</code></h3>
+<p>A version 7 file that mounted only the repository keeps its files but starts with
+fresh accounts and settings every time the container is recreated, because
+<code>private/</code> then lives inside the container. Mount it:</p>
+<pre><code class="language-yaml">- ./private:/data/private
+</code></pre>
+<h3 id="3-give-the-folders-to-uid-65532">3. Give the folders to UID 65532</h3>
+<p>This image runs as <strong>UID/GID 65532</strong>. The version 7 image ran as <code>www-data</code>
+(33), so folders it created are owned by 33 and are <strong>not</strong> writable now. The server refuses to start rather than run without being able to
+save a password change:</p>
+<pre><code>cannot start: auth: users file is read-only: private is not writable: permission denied
+FileGator needs to write the users file so password and permission changes are saved.
+Fix the permissions or mount the volume read-write.
+</code></pre>
+<p>It names the folder that needs the owner.</p>
+<p>Hand them to the new user once, on the host:</p>
+<pre><code class="language-sh">sudo chown -R 65532:65532 ./private ./files
+</code></pre>
+<p>A named volume needs nothing. If you want to keep using the folder as a normal
+host account too, give it to group 65532 instead and keep the group write bit:</p>
+<pre><code class="language-sh">sudo chgrp -R 65532 ./private ./files &amp;&amp; sudo chmod -R g+rwX ./private ./files
+</code></pre>
+<h3 id="4-configurationphp-is-not-read">4. <code>configuration.php</code> is not read</h3>
+<p>Version 8 has no PHP configuration. It reads <code>private/config.json</code>, which it
+creates on the first start, and the settings are changed on the <strong>Setup</strong> screens
+in the browser: app name, logo, upload limits, storage root, authentication and
+security.</p>
+<p>The mount is harmless — the file is simply ignored — but the settings in it are
+not imported. If you mounted a custom <code>configuration.php</code>, note what it changed
+and set the same values on the Setup screens.</p>
+<h3 id="then">Then</h3>
+<ol>
+<li><strong>Stop the version 7 container.</strong> Both write <code>private/users.json</code>, and two processes writing it at once lose changes.</li>
+<li><strong>Back up <code>private/users.json</code> and the repository folder.</strong> The users file is the only copy of the accounts.</li>
+<li><strong>Change the mounts, the image tag and the ownership</strong> as above.</li>
+<li><strong><code>docker compose up -d</code> and sign in</strong> with your existing account.</li>
+<li><strong>Set the storage root</strong> on <strong>Setup → Repository</strong> if your files are somewhere other than <code>/data/repository</code>.</li>
+<li><strong>Follow <a href="../upgrading/index.html#how-to-upgrade">How to upgrade</a></strong> for the rest: authentication settings, HTTPS, and the guest account.</li>
+</ol>
+<h3 id="if-the-volume-looks-empty">If the volume looks empty</h3>
+<p><code>docker compose logs</code> says what the first start created. A missing configuration
+file, a users file created from the sample, or a read-only folder all appear there
+and in the notice bar on <strong>Setup</strong> — a <code>private/</code> that was not mounted is the
+usual cause of accounts that disappear on restart.</p>
+<h2 id="commands-without-a-shell">Commands without a shell</h2>
+<p>The image has a shell, so <code>docker exec -it filegator sh</code> gives you one. The
+binary&#39;s own commands work too, and are what you normally want:</p>
+<pre><code class="language-sh">docker exec filegator /usr/local/bin/filegator -config /data/private/config.json -list-admins
+
+docker exec -it filegator /usr/local/bin/filegator -config /data/private/config.json \
+  -reset-admin-password admin
+</code></pre>
+<p>See <a href="../install/index.html#forgotten-admin-password">Forgotten admin password</a>.</p>
+<h2 id="building-it-yourself">Building it yourself</h2>
+<pre><code class="language-sh">docker buildx build --load --build-arg VERSION=v8.x.x -t filegator/filegator:v8.x.x .
+docker run --rm -p 127.0.0.1:8080:8080 -v filegator-data:/data filegator/filegator:v8.x.x
+</code></pre>
+<p><code>VERSION</code> is written into <code>internal/version/version.go</code> in the build stage.
+Omit it and the image reports <code>dev</code>, the same as a local build; the release
+workflow passes the pushed tag.</p>
+<p>A release builds every platform. <code>--push</code> is required on a multi-platform build —
+the result is a manifest list, which cannot be loaded into the local Docker:</p>
+<pre><code class="language-sh">docker buildx create --use            # once, for a multi-platform builder
+docker buildx build \
+  --platform linux/386,linux/amd64,linux/arm/v6,linux/arm/v7,linux/arm64 \
+  --build-arg VERSION=v8.x.x \
+  -t filegator/filegator:v8.x.x --push .
+</code></pre>
+<p><code>.github/workflows/ci-dockerhub.yml</code> runs this on every <code>v8*</code> tag and pushes
+<code>filegator/filegator:&lt;tag&gt;</code> and the moving <code>filegator/filegator:v8</code>, plus
+<code>filegator/filegator:latest</code> for a final release (a tag without <code>-</code>).</p>
+<p><code>arm/v7</code> and <code>arm64</code> are unrelated builds: the first is 32-bit ARM, the second
+64-bit. Both are published because neither runs on the other&#39;s hardware.</p>
+<p>Dropping <code>--push</code> still compiles every platform, which is a quick check that none
+is broken. <code>--load</code> works for one platform only.</p>
+<p><code>alpine</code> also publishes <code>ppc64le</code>, <code>riscv64</code> and <code>s390x</code>. The binary builds
+for them, but none is published: adding a platform is a decision, not a build
+tweak.</p>
+<h3 id="no-emulation-needed">No emulation needed</h3>
+<p>The build cross-compiles and the runtime stage contains no <code>RUN</code>, only <code>COPY</code>.
+That is deliberate: with no <code>RUN</code> there, the image builds on a plain amd64
+machine for every platform, with no qemu. A <code>RUN</code> in the runtime stage executes
+as the <em>target</em> architecture, and fails with <code>exec /bin/sh: exec format error</code>
+on a host that has no emulation registered. If you add one, register qemu first:</p>
+<pre><code class="language-sh">docker run --privileged --rm tonistiigi/binfmt --install all
+</code></pre>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#the-volume">The volume</a></li>
+<li><a href="#ownership">Ownership</a></li>
+<li><a href="#behind-a-proxy">Behind a proxy</a></li>
+<li><a href="#flags">Flags</a></li>
+<li><a href="#environment">Environment</a></li>
+<li><a href="#upgrading">Upgrading</a></li>
+<li><a href="#coming-from-a-version-7-image">Coming from a version 7 image</a></li>
+<li><a href="#commands-without-a-shell">Commands without a shell</a></li>
+<li><a href="#building-it-yourself">Building it yourself</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../configuration/index.html"><span>Previous</span>Configuration</a>
+<a class="next" href="../api/index.html"><span>Next</span>HTTP API</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

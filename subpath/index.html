@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Running under a subpath — FileGator</title>
+<meta name="description" content="FileGator can be mounted at a URL prefix such as https://myapp.com/browser/ instead of the site root. This is useful when one domain hosts several applications.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a class="active" aria-current="page" href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator can be mounted at a URL prefix such as
+<code>https://myapp.com/browser/</code> instead of the site root. This is useful when one
+domain hosts several applications.</p>
+<h2 id="setting-it">Setting it</h2>
+<p>The default is <code>/</code> (the site root), so nothing changes unless you ask.</p>
+<p>With the <code>-base-path</code> flag:</p>
+<pre><code class="language-sh">./bin/filegator -addr 127.0.0.1:8080 -base-path /browser
+</code></pre>
+<p>With <code>make</code>:</p>
+<pre><code class="language-sh">make run BASE_PATH=/browser
+make watch BASE_PATH=/browser
+</code></pre>
+<p><code>browser</code>, <code>/browser</code> and <code>/browser/</code> all mean the same thing. An invalid value
+(such as <code>/a//b</code>) stops startup with a clear message.</p>
+<p><strong>This is a start-up setting, not a stored one.</strong> It is never written to
+<code>config.json</code>: where an instance lives is decided by the proxy or the container
+that runs it, and the same folder of files can be mounted at different prefixes
+by different deployments. Restart without the flag and the app is back at the
+site root. The active prefix is printed at startup:</p>
+<pre><code>2026/10/25 12:29:34 base path &#34;/browser&#34;
+2026/10/25 12:29:34 listening on http://127.0.0.1:18770/browser/
+</code></pre>
+<h2 id="behind-a-reverse-proxy">Behind a reverse proxy</h2>
+<p>The proxy must <strong>not</strong> strip the prefix: FileGator expects the full path.
+Pass it through unchanged:</p>
+<pre><code class="language-nginx">location /browser/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+    # Large uploads need room; match upload_max_size.
+    client_max_body_size 100M;
+
+    # Don&#39;t buffer streamed downloads and batch zips.
+    proxy_buffering off;
+}
+</code></pre>
+<p>Caddy:</p>
+<pre><code>handle_path /browser/* {
+    reverse_proxy 127.0.0.1:8080
+}
+</code></pre>
+<p>Note <code>handle_path</code> <strong>does</strong> strip the prefix — use <code>handle</code> with a
+<code>rewrite</code> if you need the opposite behaviour. FileGator wants the prefix kept:</p>
+<pre><code>handle /browser/* {
+    reverse_proxy 127.0.0.1:8080
+}
+</code></pre>
+<h2 id="what-the-prefix-affects">What the prefix affects</h2>
+<ul>
+<li><strong>Every route</strong>, including <code>/api/...</code>. Requests outside the prefix get <code>404</code>, so the app does not answer on <code>/</code> by accident.</li>
+<li><strong>Assets and page links</strong>, which are relative and resolved against a <code>&lt;base&gt;</code> element the server fills in. Nothing in the frontend hardcodes <code>/</code>.</li>
+<li><strong>Cookies</strong>: the session and CSRF cookies are scoped to the prefix (<code>Path=/browser</code>), so they are not sent to other applications on the same domain and cannot be read by them.</li>
+</ul>
+<h2 id="multiple-instances">Multiple instances</h2>
+<p>Each instance needs its own prefix, configuration file, <code>private/</code> folder and
+storage root:</p>
+<pre><code class="language-sh">./bin/filegator -addr 127.0.0.1:8081 -config /srv/files/config.json -base-path /files
+</code></pre>
+<p>Each instance passes its own prefix; nothing about it is shared through the
+configuration file.</p>
+<p>Two instances on <strong>the same origin</strong> are fine, because their cookies are scoped
+to different paths. They must not share <code>private/</code>, since the session key is
+stored there.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<p><strong>Blank page or 404s in the console after changing the prefix</strong> — the browser
+cached the old page. Reload with the cache disabled; the page is served with
+<code>Cache-Control: no-cache</code> for exactly this reason.</p>
+<p><strong>Login succeeds but the next request is unauthenticated</strong> — the session cookie
+has <code>Secure</code> enabled over plain HTTP, or the proxy rewrites paths so the
+<code>Path=/browser</code> cookie is not returned. Check <strong>Admin → Security → Secure
+cookies</strong> and that the proxy keeps the prefix.</p>
+<p><strong>API calls go to <code>/api/...</code> instead of <code>/browser/api/...</code></strong> — an old cached
+script. The assets are versioned by the page load, not by a build hash, so clear
+the cache once after changing <code>base_path</code>.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#setting-it">Setting it</a></li>
+<li><a href="#behind-a-reverse-proxy">Behind a reverse proxy</a></li>
+<li><a href="#what-the-prefix-affects">What the prefix affects</a></li>
+<li><a href="#multiple-instances">Multiple instances</a></li>
+<li><a href="#troubleshooting">Troubleshooting</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../sso/index.html"><span>Previous</span>Single sign-on from other apps</a>
+<a class="next" href="../customising/index.html"><span>Next</span>Customising the interface</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

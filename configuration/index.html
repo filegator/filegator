@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Configuration — FileGator</title>
+<meta name="description" content="FileGator reads private/config.json. A missing file means built-in defaults; on a writable folder the file is created on the first start, with a new session key, and rewritten on every save. Every key can also be edited by hand; changes need a restart unless the admin interface says otherwise. The file is validated when the server starts: an invalid value stops it and names the setting to fix.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a class="active" aria-current="page" href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator reads <code>private/config.json</code>. A missing file means built-in defaults;
+on a writable folder the file is created on the first start, with a new session
+key, and rewritten on every save. Every key can also be edited by hand;
+<strong>changes need a restart</strong> unless the admin interface says otherwise. The file
+is validated when the server starts: an invalid value stops it and names the
+setting to fix.</p>
+<p>Most of it is editable in the admin area, which is reached from the <strong>Setup</strong>
+button and split into <strong>UI</strong>, <strong>Users</strong>, <strong>Files</strong>, <strong>Security</strong>,
+<strong>Repository</strong> and <strong>Auth</strong>. This page documents the file itself, including the
+keys that have no screen.</p>
+<p>The <strong>UI</strong>, <strong>Files</strong> and <strong>Security</strong> pages write the same <code>settings</code> block
+through <code>POST /api/admin/settings</code>, and each sends only the fields it shows: a
+field absent from the request keeps its stored value. That is why saving the
+Files page cannot reset the app name, and saving Security cannot reset the
+upload limits. An explicitly empty value (<code>&#34;&#34;</code>, <code>[]</code>) does clear the field, and
+a JSON <code>null</code> is treated as absent.</p>
+<h2 id="complete-example">Complete example</h2>
+<pre><code class="language-json">{
+  &#34;download_inline&#34;: [&#34;pdf&#34;, &#34;jpg&#34;, &#34;jpeg&#34;, &#34;png&#34;, &#34;gif&#34;, &#34;webp&#34;, &#34;bmp&#34;, &#34;avif&#34;],
+  &#34;lockout_attempts&#34;: 5,
+  &#34;lockout_timeout&#34;: 15,
+  &#34;frontend_dir&#34;: &#34;&#34;,
+
+  &#34;frontend_config&#34;: {
+    &#34;app_name&#34;: &#34;FileGator&#34;,
+    &#34;logo&#34;: &#34;/img/filegator-logo.svg&#34;,
+    &#34;logo_dark&#34;: &#34;/img/filegator-logo-dark.svg&#34;,
+    &#34;language&#34;: &#34;english&#34;,
+    &#34;language_selection&#34;: true,
+    &#34;date_format&#34;: &#34;YYYY/MM/DD HH:mm:ss&#34;,
+    &#34;upload_max_size&#34;: 104857600,
+    &#34;upload_chunk_size&#34;: 1048576,
+    &#34;upload_simultaneous&#34;: 3,
+    &#34;default_archive_name&#34;: &#34;archive.zip&#34;,
+    &#34;editable&#34;: [&#34;.txt&#34;, &#34;.css&#34;, &#34;.js&#34;, &#34;.ts&#34;, &#34;.html&#34;, &#34;.json&#34;, &#34;.md&#34;],
+    &#34;guest_redirection&#34;: &#34;&#34;,
+    &#34;search_simultaneous&#34;: 5,
+    &#34;filter_entries&#34;: [],
+    &#34;max_width&#34;: 960
+  },
+
+  &#34;security&#34;: {
+    &#34;csrf_protection&#34;: true,
+    &#34;session_key&#34;: &#34;&#34;,
+    &#34;session_ttl&#34;: 28800,
+    &#34;secure_cookies&#34;: false,
+    &#34;ip_allowlist&#34;: [],
+    &#34;ip_denylist&#34;: [],
+    &#34;trusted_ip_header&#34;: &#34;&#34;,
+    &#34;headers&#34;: {},
+    &#34;allow_password_change&#34;: true,
+    &#34;allow_logout&#34;: true
+  },
+
+  &#34;storage&#34;: { &#34;type&#34;: &#34;local&#34;, &#34;root&#34;: &#34;repository&#34;, &#34;min_free_percent&#34;: 10, &#34;sftp&#34;: { }, &#34;s3&#34;: { } },
+  &#34;auth&#34;: { &#34;type&#34;: &#34;json&#34;, &#34;users_file&#34;: &#34;private/users.json&#34;, &#34;ldap&#34;: { }, &#34;sql&#34;: { } },
+  &#34;logging&#34;: { &#34;enabled&#34;: true, &#34;file&#34;: &#34;-&#34;, &#34;level&#34;: &#34;info&#34;, &#34;max_size&#34;: 0 },
+  &#34;sso&#34;: { &#34;applications&#34;: [] }
+}
+</code></pre>
+<p>This is the file after every setting has been saved at least once. A key that
+is absent keeps its default, so a shorter file is normal.</p>
+<p><strong>This block is the reference, not a template to install.</strong> There is no
+<code>config.json.sample</code> to copy, and none is wanted: the file is written on the
+first start with a session key unique to the installation, so a shipped sample
+would either carry a key shared by every install or be a second description of
+the defaults that goes stale unnoticed. Copy the block above only to start from
+an explicit file; leave <code>session_key</code> empty and the first start generates one.
+The generated key is 32 bytes; a hand-written one must be at least that long
+(64 hex characters), or the server refuses to start.</p>
+<p><code>config.json</code> is a strict JSON document, so the block carries no comments. The
+options inside <code>sftp</code>, <code>s3</code>, <code>ldap</code> and <code>sql</code> are shown as <code>{}</code> here and
+documented where they are chosen: <a href="../storage/index.html">Storage backends</a>
+and <a href="../authentication/index.html">Authentication</a>.</p>
+<p><code>internal/config/example_test.go</code> fails when a value here stops matching the
+built-in defaults, or when a default is missing from it. A key added to
+<code>Default()</code> therefore has to appear in this block in the same change.</p>
+<h2 id="top-level">Top level</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>frontend_dir</code></td><td><code>&#34;&#34;</code></td><td>Serve the interface from this folder instead of the copy built into the binary. See <a href="../customising/index.html">Customising the interface</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>The remaining top-level keys:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>download_inline</code></td><td>PDF and image types</td><td>Extensions rendered in the browser instead of downloaded. Editable on <strong>Admin → Files</strong>. <code>*</code> means everything, which lets uploaded HTML/SVG run on this origin — avoid it</td></tr>
+<tr><td><code>lockout_attempts</code></td><td><code>5</code></td><td>Failed logins per address before a lockout. <code>0</code> disables the lockout</td></tr>
+<tr><td><code>lockout_timeout</code></td><td><code>15</code></td><td>Seconds before the counter resets</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="frontend-config"><code>frontend_config</code></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>app_name</code></td><td><code>FileGator</code></td><td>Page title, and the header and login branding when <code>logo</code> is empty.</td></tr>
+<tr><td><code>logo</code></td><td>the built-in logo</td><td>The logo in light mode, shown in the header and on the login page. Empty means <strong>no logo</strong>: the header and login card show <code>app_name</code> instead. The built-in artwork stays available at <code>/img/filegator-logo.svg</code>. See <a href="#the-logo">The logo</a></td></tr>
+<tr><td><code>logo_dark</code></td><td>the built-in dark logo</td><td>The logo in dark mode. Empty means <code>logo</code> is used in both themes</td></tr>
+<tr><td><code>language</code></td><td><code>english</code></td><td>Default interface language</td></tr>
+<tr><td><code>language_selection</code></td><td><code>true</code></td><td>Whether users may switch languages. When <code>true</code>, the account menu offers <strong>Language</strong> (a dialog with a dropdown of every available language); when <code>false</code> the item is absent and the interface stays in <code>language</code>. <strong>Admin → UI</strong></td></tr>
+<tr><td><code>date_format</code></td><td><code>YYYY/MM/DD HH:mm:ss</code></td><td>How the <strong>Modified</strong> column is written. See below</td></tr>
+<tr><td><code>upload_max_size</code></td><td>100 MB</td><td>Largest accepted file, in bytes. <strong>Admin → Files</strong></td></tr>
+<tr><td><code>upload_chunk_size</code></td><td>1 MB</td><td>Chunk size; larger means fewer requests, more memory per upload. <strong>Admin → Files</strong></td></tr>
+<tr><td><code>upload_simultaneous</code></td><td><code>3</code></td><td>Files uploaded at once. <strong>Admin → Files</strong></td></tr>
+<tr><td><code>default_archive_name</code></td><td><code>archive.zip</code></td><td>Name offered when zipping. <strong>Admin → Files</strong></td></tr>
+<tr><td><code>editable</code></td><td><code>[&#34;.txt&#34;, &#34;.css&#34;, …]</code></td><td>Extensions the editor may open. <strong>Admin → Files</strong></td></tr>
+<tr><td><code>guest_redirection</code></td><td><code>&#34;&#34;</code></td><td>See below</td></tr>
+<tr><td><code>search_simultaneous</code></td><td><code>5</code></td><td><strong>Unused.</strong> It throttles concurrent browser-side search requests, which the server-side search does not make</td></tr>
+<tr><td><code>filter_entries</code></td><td><code>[]</code></td><td>Glob patterns hidden from listings until the user ticks <strong>Show hidden</strong></td></tr>
+<tr><td><code>max_width</code></td><td><code>960</code></td><td>Cap on the interface width in pixels. <strong>0 means no cap — the card then fills the window</strong>. <strong>Admin → UI</strong></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="the-logo">The logo</h3>
+<p>The interface shows one logo in two themes: <code>logo</code> in light mode and
+<code>logo_dark</code> in dark mode. It appears in the header of the file browser, in the
+header of the administration area, and on the login page — one pair covers all
+three, so there is nothing separate to set for the login screen. The browser
+picks the variant from the theme, before the page is painted.</p>
+<p><strong>The defaults are built into the binary.</strong> <code>logo</code> defaults to
+<code>/img/filegator-logo.svg</code> and <code>logo_dark</code> to <code>/img/filegator-logo-dark.svg</code>,
+both of which are served by the application itself. A fresh install therefore
+shows the FileGator logo without reaching out to another server, and keeps
+working on a machine with no internet access.</p>
+<p>Both fields are edited on <strong>Admin → UI</strong>, with a preview showing the two
+variants side by side and their empty state. Each accepts:</p>
+<ul>
+<li>an absolute <code>http(s)</code> URL, for a logo hosted elsewhere;</li>
+<li>a path on this server, such as <code>/img/mine.svg</code>. A file in a custom interface folder (<code>frontend_dir</code>) is served from there, so <code>/img/mine.svg</code> works when the folder has an <code>img/mine.svg</code>;</li>
+<li>an empty value, meaning no logo.</li>
+</ul>
+<p>Anything else — a bare relative path, <code>javascript:</code>, <code>data:</code> — is refused when
+saved, because the value is written into an <code>&lt;img src&gt;</code> where those either break
+the page or run script in this origin. (A hand-edited <code>config.json</code> is checked
+too: the server refuses to save an invalid value.)</p>
+<p><strong>One picture, two themes.</strong> An empty <code>logo_dark</code> shows the same picture as
+<code>logo</code> when one was set: an administrator who supplied a single logo meant that
+logo, and the FileGator drawing reappearing in half of the themes would be a
+surprise. Dark lettering on a dark page is hard to read, which is the reason
+<code>logo_dark</code> exists.</p>
+<p><strong>Removing a logo</strong> is done by emptying both fields. The header and the login
+card then show <code>app_name</code> instead, so the installation still has branding. The
+browser tab icon is removed too, rather than falling back to the built-in
+drawing. The built-in artwork is not forced back: it is available at the path
+shown as the field&#39;s placeholder (<code>/img/filegator-logo.svg</code>, and
+<code>/img/filegator-logo-dark.svg</code> for the dark field), and typing that path
+restores it.</p>
+<p>Under <code>-base-path</code> the built-in paths are returned with that prefix
+(<code>/browser/img/filegator-logo.svg</code>), so a deployment under a subpath loads
+them like any other asset.</p>
+<h3 id="date-format"><code>date_format</code></h3>
+<p>How the <strong>Modified</strong> column is written, in the moment.js token syntax — so a
+pattern written for any earlier FileGator keeps working. The tokens are not
+reinterpreted: <code>YY/MM/DD hh:mm:ss</code> means what it always meant.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Token</th><th>Meaning</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td><code>YYYY</code> / <code>YY</code></td><td>year, 4 or 2 digits</td><td><code>2026</code> / <code>26</code></td></tr>
+<tr><td><code>MM</code> / <code>M</code></td><td>month, padded or not</td><td><code>03</code> / <code>3</code></td></tr>
+<tr><td><code>MMM</code> / <code>MMMM</code></td><td>month name</td><td><code>Oct</code> / <code>October</code></td></tr>
+<tr><td><code>DD</code> / <code>D</code></td><td>day of month</td><td><code>03</code> / <code>3</code></td></tr>
+<tr><td><code>Do</code></td><td>day with ordinal</td><td><code>3rd</code></td></tr>
+<tr><td><code>dddd</code> / <code>ddd</code></td><td>weekday name</td><td><code>Saturday</code> / <code>Sat</code></td></tr>
+<tr><td><code>HH</code> / <code>H</code></td><td>hour, 24-hour</td><td><code>09</code> / <code>9</code></td></tr>
+<tr><td><code>hh</code> / <code>h</code></td><td>hour, 12-hour</td><td><code>09</code> / <code>9</code></td></tr>
+<tr><td><code>mm</code> / <code>ss</code></td><td>minutes / seconds</td><td><code>04</code> / <code>05</code></td></tr>
+<tr><td><code>A</code> / <code>a</code></td><td><code>AM</code> / <code>pm</code></td><td></td></tr>
+<tr><td><code>SSS</code></td><td>milliseconds</td><td><code>007</code></td></tr>
+<tr><td><code>Z</code> / <code>ZZ</code></td><td>UTC offset</td><td><code>+0200</code> / <code>+02:00</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>Text in square brackets prints as written, and a backslash escapes the next
+character, so a pattern can carry words:</p>
+<pre><code class="language-json">{ &#34;frontend_config&#34;: { &#34;date_format&#34;: &#34;dddd, D. MMMM YYYY [at] HH:mm&#34; } }
+</code></pre>
+<pre><code>Saturday, 3. October 2026 at 09:04
+</code></pre>
+<p>Times are shown in the <strong>browser&#39;s</strong> local time — each user sees their own
+clock. There is no timezone setting; the old <code>timezone</code> key is gone
+and is ignored if present. An empty value means the default,
+<code>YYYY/MM/DD HH:mm:ss</code>. The field sits on <strong>Admin → UI</strong> with a live
+preview under it, so the result is visible before saving.</p>
+<h3 id="filter-entries"><code>filter_entries</code></h3>
+<p>Patterns that hide entries from a listing. The files are still there and can be
+shown with the <strong>Show hidden</strong> control, which appears only when a pattern
+actually hides something.</p>
+<pre><code class="language-json">{ &#34;frontend_config&#34;: { &#34;filter_entries&#34;: [&#34;.git/&#34;, &#34;Thumbs.db&#34;, &#34;*.tmp&#34;] } }
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Pattern</th><th>Hides</th></tr></thead>
+<tbody>
+<tr><td><code>Thumbs.db</code></td><td>that name, in any folder</td></tr>
+<tr><td><code>.git/</code></td><td>a <strong>folder</strong> of that name; the trailing <code>/</code> means directory</td></tr>
+<tr><td><code>*.log</code></td><td>names ending in <code>.log</code></td></tr>
+<tr><td><code>/archive/*</code></td><td>anything directly inside <code>/archive</code>; a leading <code>/</code> means a full path</td></tr>
+</tbody>
+</table>
+</div>
+<p><code>*</code> matches any run of characters, <code>?</code> one character, and everything else is
+literal. Filtering is a convenience for tidiness, <strong>not</strong> a security control:
+hidden files remain readable through the API and by direct download.</p>
+<h3 id="guest-redirection"><code>guest_redirection</code></h3>
+<p>When set, a visitor who is <strong>not logged in</strong> is sent to this URL instead of
+seeing the login form. It exists for external login pages — a WordPress
+single-sign-on, an SSO portal — where the form here is pointless.</p>
+<pre><code class="language-json">{
+  &#34;frontend_config&#34;: {
+    &#34;guest_redirection&#34;: &#34;https://example.com/wp-admin/&#34;
+  }
+}
+</code></pre>
+<p>Only <code>http://</code> and <code>https://</code> URLs are accepted; anything else is rejected when
+saving, and the login form is shown as usual. A relative value such as <code>/login</code>
+is refused too, because it would redirect the login page to itself.</p>
+<p>This is independent of <a href="../guest-access/index.html">guest access</a>: if guests
+may browse, they never see the login screen at all.</p>
+<h2 id="security"><code>security</code></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>csrf_protection</code></td><td><code>true</code></td><td>Double-submit token on state-changing requests. Turn off only for debugging</td></tr>
+<tr><td><code>session_key</code></td><td>generated</td><td>HMAC key for session cookies. <strong>Generated on first start</strong>; changing it logs everyone out. At least 32 bytes (64 hex characters); a shorter key is refused at startup</td></tr>
+<tr><td><code>session_ttl</code></td><td><code>28800</code> (8 h)</td><td>Session lifetime in seconds</td></tr>
+<tr><td><code>secure_cookies</code></td><td><code>false</code></td><td>Mark cookies <code>Secure</code>. Set to <code>true</code> behind HTTPS. <strong>Needs a restart</strong> — the cookie flags are built at startup</td></tr>
+<tr><td><code>ip_allowlist</code></td><td><code>[]</code></td><td>If non-empty, only these addresses may connect. IPs or CIDR</td></tr>
+<tr><td><code>ip_denylist</code></td><td><code>[]</code></td><td>Always refused. <strong>Deny wins over allow</strong></td></tr>
+<tr><td><code>trusted_ip_header</code></td><td><code>&#34;&#34;</code></td><td>Header carrying the real client IP behind a proxy (<code>CF-Connecting-IP</code>, <code>X-Real-IP</code>, <code>X-Forwarded-For</code>). Empty uses the socket address. <strong>Only trustworthy when the server cannot be reached except through that proxy</strong> — the header is taken at face value, so a direct client can send it itself. Prefer a header the proxy overwrites over <code>X-Forwarded-For</code></td></tr>
+<tr><td><code>headers</code></td><td><code>{}</code></td><td>Extra response headers. An empty value removes a built-in one</td></tr>
+<tr><td><code>allow_password_change</code></td><td><code>true</code></td><td>Whether users may change their own password. When <code>false</code> the <strong>Change password</strong> item is absent from the account menu <strong>and</strong> the endpoint answers <code>403</code>. Administrators can still set any password from <strong>Admin → Users</strong>. <strong>Admin → UI</strong></td></tr>
+<tr><td><code>allow_logout</code></td><td><code>true</code></td><td>Whether <strong>Log out</strong> is offered in the account menu and <code>POST /api/auth/logout</code> is accepted. Turn it off for an SSO deployment, where the identity provider holds the session and a local logout only looks broken. The session still expires at <code>session_ttl</code>. <strong>Admin → UI</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>Sessions are a single signed cookie; there is no server-side session store. Any
+change to a user&#39;s role, permissions, home folder or password invalidates their
+existing sessions, because the cookie carries a fingerprint of the record.</p>
+<h2 id="storage"><code>storage</code></h2>
+<pre><code class="language-json">{
+  &#34;storage&#34;: {
+    &#34;type&#34;: &#34;local&#34;,
+    &#34;root&#34;: &#34;repository&#34;,
+    &#34;min_free_percent&#34;: 10
+  }
+}
+</code></pre>
+<p><code>type</code> is <code>local</code>, <code>sftp</code> or <code>s3</code>. The full option set for each is documented in
+<a href="../storage/index.html">Storage backends</a>. The path is relative to the
+working directory unless absolute.</p>
+<p><code>min_free_percent</code> is a safety margin for local storage: content-growing writes
+are refused while less than this percentage of the disk is free. <code>0</code> disables
+it, and remote backends ignore it because they do not report disk space. It is
+edited on <strong>Admin → Files</strong>.</p>
+<h2 id="auth"><code>auth</code></h2>
+<pre><code class="language-json">{ &#34;auth&#34;: { &#34;type&#34;: &#34;json&#34;, &#34;users_file&#34;: &#34;private/users.json&#34; } }
+</code></pre>
+<p><code>type</code> is <code>json</code>, <code>ldap</code>, <code>mysql</code> or <code>postgres</code>. The connection fields for
+each live under <code>auth.ldap</code> and <code>auth.sql</code> — every key, with its default, is in
+<a href="../authentication/index.html">Authentication</a>.</p>
+<p>Users live in a separate file in the same format every FileGator installation
+has used, so an existing <code>users.json</code> works unchanged:</p>
+<pre><code class="language-json">{
+  &#34;1&#34;: {
+    &#34;username&#34;: &#34;admin&#34;,
+    &#34;name&#34;: &#34;Admin&#34;,
+    &#34;role&#34;: &#34;admin&#34;,
+    &#34;homedir&#34;: &#34;/&#34;,
+    &#34;permissions&#34;: &#34;read|write|upload|download|batchdownload|zip|chmod&#34;,
+    &#34;password&#34;: &#34;$2y$10$…&#34;
+  }
+}
+</code></pre>
+<p>Passwords are <strong>bcrypt only</strong> (<code>$2y$</code>, <code>$2a$</code>, <code>$2b$</code>). A record with a
+plain-text password can never sign in.</p>
+<h2 id="logging"><code>logging</code></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>enabled</code></td><td><code>true</code></td><td>Write the event log</td></tr>
+<tr><td><code>file</code></td><td><code>-</code></td><td><code>-</code> is standard output; a path writes a file (mode <code>0600</code>)</td></tr>
+<tr><td><code>level</code></td><td><code>info</code></td><td><code>debug</code>, <code>info</code>, <code>warn</code>, <code>error</code>. Applies immediately, no restart</td></tr>
+<tr><td><code>max_size</code></td><td><code>0</code></td><td>Rotate a file past this size, keeping one previous file. <strong>Bytes</strong>; the admin field takes megabytes. Must be <code>0</code> with <code>-</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>See <a href="../logging/index.html">Event log</a>.</p>
+<h2 id="read-only-configuration">Read-only configuration</h2>
+<p>If <code>config.json</code> cannot be written — a read-only volume, wrong ownership — the
+server <strong>still starts</strong> on in-memory defaults with an ephemeral session key, and
+says so at startup. Saving from the admin interface then answers <code>409</code> with the
+code <code>read_only_config</code>: the change applies for the current run, but the manager
+that asked for it is told it was not saved. The message names the cause, for
+example <code>private is not writable</code> or <code>private is not a folder</code>, rather than only
+saying &#34;read-only&#34;. The notice bar shows the same condition. Changing the
+storage root or the auth provider behaves the same way.</p>
+<p>A folder that does not exist yet counts as writable when it can be created: a
+fresh install starts in an empty directory, and <code>private/</code> is created on the
+first start with the configuration inside it.</p>
+<h2 id="what-a-first-start-creates">What a first start creates</h2>
+<p>A binary started in an empty folder needs nothing prepared: it creates what it
+needs — <strong>after asking</strong> — and <strong>tells the administrator what it did</strong>. The
+notes appear in the notice bar on the next sign-in and name every path involved:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>What</th><th>When</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td><code>config.json</code></td><td>the first start was allowed and the file is missing, written with a new session key</td><td>&#34;Created … with a new session key&#34;</td></tr>
+<tr><td>the storage root (<code>repository/</code>)</td><td>it does not exist</td><td>&#34;Created the storage folder …&#34;</td></tr>
+<tr><td>the users file</td><td>it is missing and <code>users.json.sample</code> is next to it</td><td>&#34;Created private/users.json with the default accounts&#34;</td></tr>
+<tr><td>—</td><td>the users file cannot be created</td><td><em>warning</em>: the built-in accounts are in use and nothing is saved to disk</td></tr>
+<tr><td>—</td><td>the configuration cannot be written</td><td><em>warning</em>: settings are lost on restart</td></tr>
+</tbody>
+</table>
+</div>
+<p>Nothing is created without consent: the first start in an empty folder asks
+first, and <code>-init</code> answers in advance. Answering no creates nothing and stops the
+start — see <a href="../install/index.html">Installing</a>. A missing <code>config.json</code> on a
+<strong>read-only</strong> folder is not an error: the server runs on the built-in defaults
+and the note says why the file is absent. On a folder that has run before, no
+notes appear — they describe the current start, not the history of the instance.</p>
+<p>One file is enough. The configuration is written <strong>once, on the first start
+that was allowed</strong>, so the second start finds everything in place, and a missing
+file is never required for the server to run. The folder holding it (<code>private/</code>)
+is created on the way; that counts as writable, so a fresh install can save
+settings immediately.</p>
+<p>The same facts are written to the startup log on <code>stderr</code>, so they are visible
+without signing in.</p>
+<p>The <strong>users file</strong> is different: if it cannot be written, startup <strong>fails</strong>. An
+administrator who changes a password and finds it forgotten after a restart is
+worse off than one who is told immediately.</p>
+<h2 id="sso"><code>sso</code></h2>
+<p>Applications allowed to hand users in with a signed URL. See
+<a href="../sso/index.html">Single sign-on</a>.</p>
+<pre><code class="language-json">{
+  &#34;sso&#34;: {
+    &#34;applications&#34;: [
+      {
+        &#34;name&#34;: &#34;panel&#34;,
+        &#34;secret&#34;: &#34;…&#34;,
+        &#34;mode&#34;: &#34;create&#34;,
+        &#34;home&#34;: &#34;/clients/%s&#34;,
+        &#34;permissions&#34;: [&#34;read&#34;, &#34;download&#34;],
+        &#34;admin_usernames&#34;: [],
+        &#34;expiry&#34;: 60
+      }
+    ]
+  }
+}
+</code></pre>
+<p>There is no admin screen for this: secrets belong in the file, not in a form
+that every administrator session can read.</p>
+<h2 id="not-in-the-file">Not in the file</h2>
+<p>The URL prefix the app is served under (<code>-base-path</code>) is a start-up flag, not a
+setting — see <a href="../subpath/index.html">Running under a subpath</a>.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#complete-example">Complete example</a></li>
+<li><a href="#top-level">Top level</a></li>
+<li><a href="#frontend-config">frontend_config</a></li>
+<li><a href="#security">security</a></li>
+<li><a href="#storage">storage</a></li>
+<li><a href="#auth">auth</a></li>
+<li><a href="#logging">logging</a></li>
+<li><a href="#read-only-configuration">Read-only configuration</a></li>
+<li><a href="#what-a-first-start-creates">What a first start creates</a></li>
+<li><a href="#sso">sso</a></li>
+<li><a href="#not-in-the-file">Not in the file</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../first-steps/index.html"><span>Previous</span>First five minutes</a>
+<a class="next" href="../docker/index.html"><span>Next</span>Docker</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Storage backends — FileGator</title>
+<meta name="description" content="A storage backend is where a user&#39;s files actually live. It is chosen in Admin → Repository, which validates the settings before switching: if the new backend cannot be reached or its root cannot be read, the previous one stays active and nothing is saved.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a class="active" aria-current="page" href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>A storage backend is where a user&#39;s files actually live. It is chosen in
+<strong>Admin → Repository</strong>, which validates the settings before switching: if the new
+backend cannot be reached or its root cannot be read, the previous one stays
+active and nothing is saved.</p>
+<h2 id="what-stays-the-same">What stays the same</h2>
+<p>Every backend sees the same thing: one root, folders that are real directories,
+and users confined to their home folder. A folder under <code>homedir</code> is reachable
+with <code>/</code> and nothing above it — <code>..</code>, absolute paths and symlinks cannot escape,
+and the check lives in the backend, not in the HTTP layer.</p>
+<p>Files look identical whichever backend is used, so switching does not change how
+the interface behaves.</p>
+<h2 id="local-folder-default">Local folder (default)</h2>
+<pre><code class="language-json">{
+  &#34;storage&#34;: {
+    &#34;type&#34;: &#34;local&#34;,
+    &#34;root&#34;: &#34;repository&#34;,
+    &#34;min_free_percent&#34;: 10
+  }
+}
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>root</code></td><td><code>repository</code></td><td>Folder on this machine. Relative to the working directory, or absolute. Must not be empty; an empty root is refused at startup instead of serving the working directory</td></tr>
+<tr><td><code>min_free_percent</code></td><td><code>10</code></td><td>Refuse content-growing writes while less than this percentage of the disk is free. <code>0</code> disables the check</td></tr>
+</tbody>
+</table>
+</div>
+<p>The admin can point it at <strong>any folder on the server</strong> with a folder picker, and
+the change applies immediately. Use an absolute path in production so a
+different working directory cannot change what users see.</p>
+<p>Permissions are the operating system&#39;s. FileGator runs as one user, so that user
+must be able to read and write everything inside the root.</p>
+<h3 id="free-space-guard">Free-space guard</h3>
+<p>The guard applies to the filesystem holding the local storage root, not to a
+user&#39;s home folder. It refuses uploads, new files, saves, copies, zip and unzip
+when the disk is below <code>min_free_percent</code>; rename, move, delete, chmod and mkdir
+stay available so an administrator can recover space.</p>
+<p>The check reserves the size of an upload, save, zip or unzip before writing where
+that size is known. Copy enforces the same allowance file by file as it walks
+the tree, so a large folder is refused without a separate measuring pass. A byte
+budget stops an unknown or lying size from writing past the reserve. A copy or
+archive that would cross the line is refused instead of filling the disk.</p>
+<p>If free space cannot be read, the write is allowed: the operating system still
+refuses a genuinely full disk, and a broken probe must not turn the file manager
+into a read-only one. <strong>Admin → Files</strong> shows the current free space when the
+backend reports it, alongside the threshold. The guard is not a per-user quota,
+and it cannot stop another process on the same machine from filling the disk.</p>
+<h2 id="sftp">SFTP</h2>
+<pre><code class="language-json">{
+  &#34;storage&#34;: {
+    &#34;type&#34;: &#34;sftp&#34;,
+    &#34;sftp&#34;: {
+      &#34;host&#34;: &#34;files.example.com&#34;,
+      &#34;port&#34;: 22,
+      &#34;user&#34;: &#34;filegator&#34;,
+      &#34;password&#34;: &#34;&#34;,
+      &#34;private_key&#34;: &#34;/etc/filegator/id_ed25519&#34;,
+      &#34;known_hosts&#34;: &#34;/etc/filegator/known_hosts&#34;,
+      &#34;timeout&#34;: 30
+    },
+    &#34;root&#34;: &#34;/srv/files&#34;
+  }
+}
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>host</code>, <code>port</code></td><td>— , <code>22</code></td><td>SSH server</td></tr>
+<tr><td><code>user</code></td><td>—</td><td>Login name</td></tr>
+<tr><td><code>password</code> or <code>private_key</code></td><td>—</td><td>One is required. The key must be unencrypted PEM/OpenSSH</td></tr>
+<tr><td><code>known_hosts</code></td><td><code>&#34;&#34;</code></td><td><strong>Set this in production.</strong> Empty accepts the host key on first use, which is convenient and vulnerable to interception</td></tr>
+<tr><td><code>timeout</code></td><td><code>15</code></td><td>Seconds for connecting and for individual operations. <code>0</code> means the default</td></tr>
+<tr><td><code>root</code></td><td>—</td><td>Remote folder served as <code>/</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>SFTP has no server-side copy, so copying streams through FileGator (bounded to
+4 MB in memory). Large folders copied over a slow link therefore take as long as
+downloading and uploading them.</p>
+<h2 id="s3">S3</h2>
+<pre><code class="language-json">{
+  &#34;storage&#34;: {
+    &#34;type&#34;: &#34;s3&#34;,
+    &#34;s3&#34;: {
+      &#34;bucket&#34;: &#34;my-files&#34;,
+      &#34;region&#34;: &#34;us-east-1&#34;,
+      &#34;endpoint&#34;: &#34;&#34;,
+      &#34;access_key&#34;: &#34;…&#34;,
+      &#34;secret_key&#34;: &#34;…&#34;,
+      &#34;use_path_style&#34;: false,
+      &#34;prefix&#34;: &#34;team&#34;,
+      &#34;timeout&#34;: 60
+    }
+  }
+}
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>bucket</code></td><td>Bucket name</td></tr>
+<tr><td><code>region</code></td><td>AWS region. Some compatible services ignore it but require a value</td></tr>
+<tr><td><code>endpoint</code></td><td>Override the AWS host, e.g. <code>https://nyc3.digitaloceanspaces.com</code>. Empty means AWS</td></tr>
+<tr><td><code>access_key</code>, <code>secret_key</code></td><td>Credentials</td></tr>
+<tr><td><code>use_path_style</code></td><td>Put the bucket in the path instead of the host name. <strong>MinIO and most self-hosted services need <code>true</code></strong></td></tr>
+<tr><td><code>prefix</code></td><td>Key prefix, so one bucket can hold several repositories</td></tr>
+<tr><td><code>timeout</code></td><td>Seconds per request. Default <code>60</code>; <code>0</code> means the default</td></tr>
+</tbody>
+</table>
+</div>
+<p>S3 has no directories. Folders are placeholder objects with a trailing <code>/</code>;
+FileGator creates and lists them so the interface still shows a folder tree.</p>
+<h3 id="limitations">Limitations</h3>
+<ul>
+<li><strong>Single objects are capped at 5 GiB.</strong> Multipart upload is not implemented, so a larger file fails with a clear error rather than silently truncating.</li>
+<li><strong><code>chmod</code> is unavailable.</strong> Object stores have no permission bits, so the action is hidden.</li>
+<li><strong>Renaming and copying a folder is one request per object.</strong> A folder with 10 000 files takes 10 000 requests.</li>
+<li>Deleting a folder deletes its objects; there is no trash.</li>
+</ul>
+<h2 id="choosing-one">Choosing one</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Local</th><th>SFTP</th><th>S3</th></tr></thead>
+<tbody>
+<tr><td>Speed</td><td>fastest</td><td>network-bound</td><td>network-bound</td></tr>
+<tr><td>Server-side copy</td><td>yes</td><td>no</td><td>no</td></tr>
+<tr><td>Server-side rename</td><td>yes</td><td>yes</td><td>copy + delete</td></tr>
+<tr><td>Permission bits</td><td>yes</td><td>yes</td><td>no</td></tr>
+<tr><td>Max file size</td><td>disk</td><td>disk</td><td>5 GiB</td></tr>
+<tr><td>Needs a writable volume</td><td>yes</td><td>no</td><td>no</td></tr>
+</tbody>
+</table>
+</div>
+<p>For a single server, local storage is simplest and fastest. SFTP suits
+&#34;files already on another machine&#34;. S3 suits containers with no persistent disk,
+at the cost of size limits and slow bulk operations.</p>
+<h2 id="security-notes">Security notes</h2>
+<ul>
+<li><strong>Credentials live in <code>config.json</code> in plain text.</strong> Restrict it: <code>chmod 600 private/config.json</code>, and do not commit it (<code>private/</code> is git-ignored).</li>
+<li>API responses never return the SFTP password or S3 secret. An empty value in the admin form keeps the stored one, including when switching to a different backend: the inactive settings stay in <code>config.json</code>.</li>
+<li>Nothing is written into a user&#39;s folders by FileGator itself — no index files, no metadata. Any existing folder can be pointed at and managed.</li>
+</ul>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#what-stays-the-same">What stays the same</a></li>
+<li><a href="#local-folder-default">Local folder (default)</a></li>
+<li><a href="#sftp">SFTP</a></li>
+<li><a href="#s3">S3</a></li>
+<li><a href="#choosing-one">Choosing one</a></li>
+<li><a href="#security-notes">Security notes</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../api/index.html"><span>Previous</span>HTTP API</a>
+<a class="next" href="../users/index.html"><span>Next</span>Users, roles and permissions</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

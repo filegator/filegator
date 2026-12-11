@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Upgrading and what&#39;s new — FileGator</title>
+<meta name="description" content="This is the page for people who ran FileGator 7 and are moving to FileGator 8, and for anyone asking what version 8 changes. It covers four things: how the upgrade works, what carries over untouched, what is new, and what is missing or different, with the reason.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a class="active" aria-current="page" href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>This is the page for people who ran <strong>FileGator 7</strong> and are moving to
+<strong>FileGator 8</strong>, and for anyone asking what version 8 changes. It covers four
+things: how the upgrade works, what carries over untouched, what is new, and
+what is missing or different, with the reason.</p>
+<h2 id="the-short-version">The short version</h2>
+<p>Version 8 is a <strong>rewrite</strong>, not an update. The PHP/Vue application was replaced
+by a single Go binary serving plain HTML, CSS and JavaScript. Your <strong>accounts,
+your files and your folder layout are unchanged</strong>; the interface, the
+configuration file and the way storage and authentication are set up are new.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Version 7</th><th>Version 8</th></tr></thead>
+<tbody>
+<tr><td>Runtime</td><td>PHP 7/8 behind Apache or nginx</td><td>one Go binary, no runtime to install</td></tr>
+<tr><td>Container</td><td><code>filegator/filegator</code> on PHP/Apache, user <code>www-data</code></td><td><code>filegator/filegator</code> on a small Alpine base, user 65532, installation at <code>/data</code> — see <a href="../docker/index.html">Docker</a></td></tr>
+<tr><td>Frontend</td><td>Vue, compiled with webpack into <code>dist/</code></td><td>plain HTML, CSS and ES modules, served from the binary</td></tr>
+<tr><td>Install</td><td>copy the files into a web root</td><td>run the binary</td></tr>
+<tr><td>Configuration</td><td><code>private/config.php</code> plus <code>configuration.php</code></td><td><code>private/config.json</code>, editable in the browser</td></tr>
+<tr><td>Storage and auth</td><td>PHP adapters in <code>private/repos/</code>, configured in PHP</td><td>built in — local, SFTP, S3; users file, LDAP, MySQL, PostgreSQL — configured on the <strong>Setup</strong> screens</td></tr>
+<tr><td>Extending it</td><td>PHP service adapters in <code>private/repos/</code>, bound in <code>configuration.php</code></td><td>built-in backends configured on the <strong>Setup</strong> screens; the interface can be replaced with <code>frontend_dir</code></td></tr>
+<tr><td>Event log</td><td><code>private/logs/app.log</code>, via Monolog</td><td>JSON Lines, to standard output by default</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="how-to-upgrade">How to upgrade</h2>
+<ol>
+<li><strong>Stop the old process.</strong> Do not run both against the same folder: they write to the same <code>private/users.json</code>.</li>
+<li><strong>Back up <code>private/users.json</code></strong> and <code>repository/</code>. The users file is the only copy of your accounts.</li>
+<li><strong>Build or obtain the version 8 binary</strong> and put it in the same directory as the old installation — see <a href="../install/index.html">Installation</a>.</li>
+<li><strong>Start it.</strong> The folder layout is unchanged, so an existing installation is read as it is. Nothing is migrated, moved or rewritten on the first start.</li>
+<li><strong>Sign in.</strong> Every account from version 7 works, with the same password, the same role, the same home folder and the same permissions.</li>
+<li><strong>Check the storage root</strong> on <strong>Setup → Repository</strong>. It defaults to <code>repository/</code>; point it at the folder your files are really in if that is somewhere else.</li>
+<li><strong>Configure auth and storage in the browser.</strong> An installation that used LDAP or a database in version 7 needs its connection settings entered on <strong>Setup → Auth</strong>; see <a href="../authentication/index.html">Authentication</a>.</li>
+<li><strong>Read the &#34;<a href="#what-is-missing">what is missing</a>&#34; section below</strong> before you consider the upgrade done. Custom <code>configuration.php</code> settings and the old frontend customisations do not carry over.</li>
+</ol>
+<h3 id="what-carries-over">What carries over</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Path</th><th>Purpose</th><th>Upgraded?</th></tr></thead>
+<tbody>
+<tr><td><code>private/users.json</code></td><td>Users, roles, home folders, permissions, bcrypt hashes</td><td><strong>Yes, unchanged.</strong> Version 8 uses the same file and the same format</td></tr>
+<tr><td><code>private/config.json</code></td><td>Version 8 configuration</td><td>Created on the first start of version 8 (with its session key) after the first-start question is answered &#34;yes&#34; or <code>-init</code> is passed; settings then survive restarts</td></tr>
+<tr><td><code>repository/</code> (or any other storage root)</td><td>Your files</td><td><strong>Yes, untouched.</strong> Ordinary files and folders, read in place</td></tr>
+<tr><td><code>private/logs/</code></td><td>Event log, if you keep a file log</td><td>Kept; see the log difference below</td></tr>
+<tr><td><code>private/tmp/</code></td><td>Upload staging</td><td>Same purpose; uploads abandoned by version 7 are not resumed</td></tr>
+<tr><td>Version 7 Docker volumes</td><td>The <code>private/</code> and <code>repository/</code> mounts</td><td><strong>The files, not the mounts.</strong> Version 8 reads them from <code>/data/private</code> and <code>/data/repository</code> and runs as UID 65532, so the mount points and the folder owner must be changed once; see <a href="../docker/index.html#coming-from-a-version-7-image">Coming from a version 7 image</a></td></tr>
+</tbody>
+</table>
+</div>
+<p>Because <code>users.json</code> is shared, the <strong>same <code>users.json</code> file works in both
+directions</strong> during a trial: stop one, start the other. Version 7 files keep
+their pipe-separated permissions (<code>read|write|upload|download|batchdownload|zip|chmod</code>)
+and their bcrypt password hashes (<code>$2y$</code>, <code>$2a$</code>, <code>$2b$</code>).</p>
+<h3 id="files-that-are-no-longer-read">Files that are no longer read</h3>
+<p>These version 7 files are ignored by version 8 and can be deleted once you are
+sure everything works:</p>
+<ul>
+<li><strong><code>configuration.php</code></strong> — replaced by <code>config.json</code> and the <strong>Setup</strong> screens. Their settings are not imported: set the logo, app name, language and upload limits again on <strong>Setup → UI</strong> and <strong>Setup → Files</strong>.</li>
+<li><strong>The version 7 frontend</strong> (<code>dist/</code>, or <code>frontend/</code> if you patched the sources) — nothing serves it. See <a href="../customising/index.html">customising the interface</a> for how the same changes are made in version 8.</li>
+</ul>
+<h3 id="upgrade-checklist">Upgrade checklist</h3>
+<ul>
+<li>[ ] <code>private/users.json</code> backed up, and still readable by the user running the server (<code>chmod 600 private/users.json</code>, <code>chmod 700 private</code>)</li>
+<li>[ ] Storage root confirmed on <strong>Setup → Repository</strong></li>
+<li>[ ] Admin password changed if it is still the default; the notice bar says so</li>
+<li>[ ] Guest access re-checked — it is <strong>off</strong> unless enabled. See <a href="../guest-access/index.html">Guest access</a></li>
+<li>[ ] LDAP or database authentication re-entered on <strong>Setup → Auth</strong></li>
+<li>[ ] HTTPS, secure cookies and the trusted IP header set behind a proxy, as described under <a href="../install/index.html#behind-a-proxy">Behind a proxy</a></li>
+<li>[ ] Log destination chosen: standard output, or a file as before</li>
+<li>[ ] <code>configuration.php</code> snippets and <code>add_to_head</code> / <code>add_to_body</code> looked at — neither is ported</li>
+</ul>
+<h2 id="what-is-new">What is new</h2>
+<h3 id="deployment">Deployment</h3>
+<ul>
+<li><strong>One binary.</strong> No PHP, no Apache requirement, no <code>composer</code>, no <code>npm</code>. Dependencies are vendored, so it builds and runs offline.</li>
+<li><strong>Any folder can be the storage root</strong>, chosen from a folder picker in the browser and applied without a restart. The files are managed in place: nothing is written into them.</li>
+<li><strong>Two more storage backends besides the local folder</strong>: <strong>SFTP</strong> (password or key, served from a remote directory) and <strong>S3</strong> (AWS and S3-compatible services such as MinIO). See <a href="../storage/index.html">Storage backends</a>.</li>
+<li><strong>An official container image</strong>, <code>filegator/filegator</code>, on a small Alpine base with an unprivileged user. A fresh volume needs no first-start question answered. See <a href="../docker/index.html">Docker</a>.</li>
+<li><strong>Storage and authentication are configured in the browser.</strong> No PHP files to edit, no adapter files to drop in.</li>
+<li><strong><code>FILEGATOR_ADMIN_PASSWORD</code></strong> sets the first administrator&#39;s password from the environment, so an exposed instance never runs on the published default.</li>
+<li><strong><code>-reset-admin-password</code> and <code>-list-admins</code></strong> recover an installation whose administrator password was lost or whose username is unknown. See <a href="../install/index.html#forgotten-admin-password">Forgotten admin password</a>.</li>
+<li><strong>The first start asks before it writes anything</strong>: <code>private/</code>, <code>config.json</code>, the users file and the storage folder are created only after a yes. <code>-init</code> creates them without asking, for containers and service units. See <a href="../install/index.html">Installing</a>.</li>
+<li><strong>A readable frontend.</strong> The interface is HTML, CSS and ES modules you can open and edit, served from the binary; <code>-export-frontend</code> hands you exactly the copy the binary contains.</li>
+</ul>
+<h3 id="authentication">Authentication</h3>
+<ul>
+<li><strong>Three new providers</strong>: LDAP, MySQL and PostgreSQL, alongside the users file. See <a href="../authentication/index.html">Authentication</a> and <a href="../database/index.html">Database users</a>.</li>
+<li><strong>Database servers have a version floor.</strong> The MySQL driver requires <strong>MySQL 8.0 or later, or MariaDB 10.11 or later</strong>; an older server must be upgraded before it can be used for authentication. PostgreSQL is unaffected.</li>
+<li><strong>Single sign-on hand-off</strong> (<code>/auth/sso</code>): another application signs a short-lived ticket and FileGator opens a session for that user, with <code>existing</code>, <code>policy</code> or <code>create</code> behaviour. Version 7 could not do this. See <a href="../sso/index.html">Single sign-on</a>.</li>
+<li><strong>The last administrator cannot be deleted or demoted</strong>, so an installation cannot be left with nobody who can manage it.</li>
+</ul>
+<h3 id="files-and-browsing">Files and browsing</h3>
+<ul>
+<li><strong>Server-side search</strong> across the whole home folder, from the header, with the same row actions on a result as on a listing row. See <a href="../api/index.html#search">HTTP API</a>.</li>
+<li><strong>Resumable uploads with pause, resume, per-file cancel and retry</strong>, a speed readout and a summary line — and a running upload survives a page reload.</li>
+<li><strong>A collision prompt instead of a fixed policy</strong>: when a name is taken, the upload stops and asks <strong>Keep both</strong>, <strong>Replace</strong>, <strong>Skip</strong> or <strong>Cancel</strong>, with an &#34;apply to the remaining files&#34; option for a batch. See <a href="#uploading-over-an-existing-file">Uploading over an existing file</a>.</li>
+<li><strong>Copy and move</strong> with a folder-tree picker, from the row menu and for the whole selection.</li>
+<li><strong>An image gallery</strong> with keyboard and swipe navigation and a thumbnail strip; PDFs and images open in the browser rather than downloading.</li>
+<li><strong>Column sorting</strong> on Name, Size and Modified, with folders always first.</li>
+<li><strong>Light and dark themes</strong>, following the operating system unless the user chooses.</li>
+<li><strong>A genuinely mobile interface</strong>: one-line rows on a phone, bottom-sheet dialogs, touch targets of at least 44 px, no zooming into inputs.</li>
+<li><strong>An account menu</strong> holding the theme, the language, <strong>Change password</strong> and <strong>Log out</strong>.</li>
+<li><strong>Every language file now carries the same messages as English</strong>, so no screen falls back to English mid-sentence.</li>
+<li><strong>The Setup area is English only</strong>: user-facing screens (login, file browser, dialogs) are translated into every language the installation offers; the administration screens are in English for everyone.</li>
+</ul>
+<h3 id="security-and-operations">Security and operations</h3>
+<ul>
+<li><strong>Path confinement is enforced inside the storage layer</strong>, not by the HTTP handler, so no endpoint can be written that forgets it.</li>
+<li><strong>Only bcrypt hashes authenticate.</strong> A record with a plain-text or MD5 password fails to sign in; it is never upgraded on the fly.</li>
+<li><strong>Sessions are one signed cookie</strong> carrying a fingerprint of role, permissions, home folder and password: changing any of them ends that account&#39;s sessions immediately.</li>
+<li><strong>Zip-slip protection</strong> on extraction, and batch downloads streamed with no temporary archive on disk.</li>
+<li><strong>The event log covers more than sign-ins</strong>: file changes and admin actions are recorded too, as JSON Lines with a stable <code>event</code> id. See <a href="../logging/index.html">Event log</a>.</li>
+<li><strong>Guest access is read-only and off by default</strong>, enforced in code rather than by the stored permission string. See <a href="../guest-access/index.html">Guest access</a>.</li>
+<li><strong>A local free-space guard</strong> refuses content-growing writes when the disk is below <code>storage.min_free_percent</code> (default <code>10</code>%). An installation that is already below the threshold will refuse uploads, saves, copies, zip and unzip straight after the upgrade until space is freed or an administrator sets <strong>Admin → Files → Minimum free space (%)</strong> to <code>0</code>. See <a href="../storage/index.html">Storage backends</a>.</li>
+<li><strong>A clean JSON API</strong> under <code>/api/</code> with a stable error envelope, documented and generated from the router itself. See <a href="../api/index.html">HTTP API</a>.</li>
+</ul>
+<h3 id="running-it">Running it</h3>
+<ul>
+<li><strong><code>-base-path</code></strong> serves the whole application under a prefix such as <code>/browser</code>. See <a href="../subpath/index.html">Running under a subpath</a>.</li>
+<li><strong><code>-frontend-dir</code> and <code>-export-frontend</code></strong> serve an editable copy of the interface, and hand you exactly the copy the binary contains. See <a href="../customising/index.html">Customising the interface</a>.</li>
+<li><strong>A documentation website built in Go</strong> from the Markdown pages, with a search index — the site can be rebuilt and reviewed by anyone.</li>
+</ul>
+<h2 id="what-is-missing">What is missing</h2>
+<p>Each of these was in version 7 or was expected from it, and is <strong>not</strong> in
+version 8. The reason and the alternative follow, so none of it is a surprise
+after the upgrade.</p>
+<h3 id="storage-and-auth-adapters">Storage and auth adapters</h3>
+<p><strong>Not ported.</strong> Version 7 bound storage and authentication through PHP service
+adapters — classes, registered in <code>configuration.php</code>.
+Version 8 has no PHP runtime and no place to drop a class into. Every storage
+and auth backend it supports is built in:</p>
+<ul>
+<li>Storage: local, SFTP and S3, configured on <strong>Setup → Repository</strong>.</li>
+<li>Authentication: users file, LDAP, MySQL and PostgreSQL, configured on <strong>Setup → Auth</strong>.</li>
+</ul>
+<h3 id="frontend-customisation-from-configurationphp">Frontend customisation from <code>configuration.php</code></h3>
+<p><strong>Not ported.</strong> <code>add_to_head</code> and <code>add_to_body</code> injected arbitrary markup into
+the generated page. In version 8 the page is a file: put the tag in
+<code>index.html</code> in a <code>frontend_dir</code> folder. This is explained, with examples, in
+<a href="../customising/index.html#adding-to-head-or-body">Customising the interface</a>.</p>
+<p>The <strong>compiled</strong> frontend of version 7 (webpack output in <code>dist/</code>, Sass theme
+variables, translations that had to be registered in <code>shared.js</code>) is gone. In
+version 8 the interface is readable files, colours are CSS custom properties,
+and a translation is a <code>.json</code> file that is discovered automatically.</p>
+<h3 id="overwrite-on-upload"><code>overwrite_on_upload</code></h3>
+<p><strong>Not ported — there is no global default.</strong> Version 7 had one switch deciding
+up front whether an upload replaced an existing file or failed. Version 8 asks
+at the moment of the collision, every time, and nothing is replaced unless you
+say so. API clients state their intent with <code>on_collision</code>. Full explanation:
+<a href="#uploading-over-an-existing-file">Uploading over an existing file</a>.</p>
+<h3 id="pagination">Pagination</h3>
+<p><strong>Not ported.</strong> Version 7 had a page-size selector (5, 10 or 15 rows). Version 8
+renders a folder in full and relies on search to find something in a large one.
+The <code>pagination</code> key is gone from the configuration and from the public
+<code>/api/config</code>; an old <code>config.json</code> carrying it simply ignores it.</p>
+<h3 id="search-simultaneous"><code>search_simultaneous</code></h3>
+<p><strong>Kept in the configuration, but unused.</strong> It throttled version 7&#39;s browser-side
+search requests, which no longer exist: search is a server-side walk now. The key
+is still stored and still saved by the settings screen so an upgraded file keeps
+working, but nothing reads it.</p>
+<h3 id="public-share-links">Public share links</h3>
+<p><strong>Not implemented, and not in version 7 either.</strong> A per-row &#34;Copy link&#34; is
+deliberately absent: a link someone can paste for another person is a sharing
+feature, and sharing needs tokens, expiry and revocation designed first. Guest
+access publishes a folder; it does not create links. See
+<a href="../guest-access/index.html">Guest access</a>.</p>
+<h3 id="the-trash">The trash</h3>
+<p><strong>Nothing was lost.</strong> Version 7 had no trash either: deletion is permanent in
+both, after a confirmation.</p>
+<h3 id="smaller-differences">Smaller differences</h3>
+<div class="table-wrap">
+<table>
+<thead><tr><th>In version 7</th><th>In version 8</th></tr></thead>
+<tbody>
+<tr><td>The event log always went to <code>private/logs/app.log</code>.</td><td>JSON Lines to <strong>standard output</strong> by default, so the container&#39;s log driver collects it. To keep the old file, set <code>logging.file</code> to <code>private/logs/app.log</code> and <code>logging.max_size</code> to <code>10485760</code>.</td></tr>
+<tr><td>A <strong>permissions column</strong> showed the octal mode, toggling to <code>-rw-r--r--</code> on click.</td><td>No column. The mode is shown in the row&#39;s <strong>⋯</strong> menu as <code>Mode (644)</code>, next to the action that changes it. See <a href="../users/index.html">Users, roles and permissions</a>.</td></tr>
+<tr><td>A <strong>profile icon</strong> with a separate theme button and logout button.</td><td>One <strong>account menu</strong> with the user&#39;s name: theme, language, change password, log out.</td></tr>
+<tr><td>Uploading onto an existing name <strong>auto-renamed</strong> the file (<code>name (1).ext</code>).</td><td>Version 8 asks. <strong>Keep both</strong> does the same renaming, as an explicit choice.</td></tr>
+<tr><td>Batch download created a temporary archive and handed out a link from an archive list.</td><td>The zip is <strong>streamed</strong> straight to the browser. Nothing is left behind, and there is nothing to expire.</td></tr>
+<tr><td>Inline files were re-fetched in full on every open. Version 7 sent <code>no-cache, private</code> without a validator, so no <code>304</code> was possible.</td><td>Inline files <strong>revalidate</strong>: an unchanged file answers <code>304</code>, a replaced file is fetched again. Attachments and batch zips stay <code>no-store</code>. There is no cache TTL to configure.</td></tr>
+<tr><td>Navigating with the <strong>browser&#39;s Back button skipped folders</strong>.</td><td>Back and Forward walk the folder history.</td></tr>
+<tr><td>The <strong>timezone</strong> setting.</td><td>The browser&#39;s own clock is used; a <code>timezone</code> key in <code>config.json</code> is ignored. Times are formatted with <code>date_format</code>, in the same moment.js token syntax as version 7, so an old pattern keeps working.</td></tr>
+<tr><td><strong><code>config.php</code></strong> was the place to set the logo, title and language, and a hand edit was how it was done.</td><td>The same things are on <strong>Setup → UI</strong>, so they survive an upgrade. Do not patch files for them. Clearing both logo fields shows the title instead of falling back to the built-in artwork.</td></tr>
+<tr><td>The frontend arrived <strong>compiled</strong>.</td><td>The frontend is readable source, served from the binary, and can be replaced with a folder.</td></tr>
+<tr><td>A PHP <strong>web server setup</strong>: the files in a web root, with rewrite rules.</td><td>The binary listens on a socket; a reverse proxy in front of it is optional but recommended for HTTPS.</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="what-not-ported-means-for-a-bug-report">What &#34;not ported&#34; means for a bug report</h3>
+<p>If you used something in version 7 that this page does not mention and version 8
+does not have, that is a gap in the porting notes: report it. What is listed
+above was left out on purpose, with the reason.</p>
+<h2 id="uploading-over-an-existing-file">Uploading over an existing file</h2>
+<p>Version 7 had one switch, <code>overwrite_on_upload</code>, applied to every upload:
+either replacing was allowed silently, or every upload with a clashing name
+failed. Version 8 has <strong>no such setting</strong>, on purpose: the answer depends on the
+file, and answering once for everything is how the wrong file gets overwritten.</p>
+<p>Every upload whose name is already taken stops and asks what to do. With the
+default policy the refusal arrives on the <strong>first chunk</strong>, before anything is
+stored, so a doomed upload costs one request rather than the whole file:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Choice</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td><strong>Keep both</strong></td><td>The new file is stored under the next free name: <code>report.pdf</code> becomes <code>report (1).pdf</code>, and <code>archive.tar.gz</code> becomes <code>archive (1).tar.gz</code>. Version 7 produced <code>archive.tar (1).gz</code>, which most people consider a bug: the whole compound extension is kept now.</td></tr>
+<tr><td><strong>Replace</strong></td><td>The existing file is overwritten. Destructive, so it is never the default and never offered for folders.</td></tr>
+<tr><td><strong>Skip</strong></td><td>This file is not uploaded; the rest of the batch carries on.</td></tr>
+<tr><td><strong>Cancel</strong></td><td>The upload is abandoned.</td></tr>
+</tbody>
+</table>
+</div>
+<p>For a batch, the dialog also offers <strong>apply to the remaining files</strong>, so fifty
+clashing files do not mean fifty prompts. Folders never offer <strong>Replace</strong>:
+deleting a whole tree to create a directory of the same name is never what
+anyone meant.</p>
+<p>With <strong>Keep both</strong> or <strong>Replace</strong> the final name is settled when the last chunk
+arrives, not on the first: the conflicting file can appear or disappear while a
+long upload is still running, so the decision belongs to the moment the file is
+actually put in place.</p>
+<p>The default, when nobody is asked — an API client that sends no policy at all —
+is to <strong>refuse</strong> with <code>409 Conflict</code>. Nothing is overwritten without being
+asked, and an automated uploader must state its intent:</p>
+<pre><code class="language-json">{ &#34;parent&#34;: &#34;/&#34;, &#34;name&#34;: &#34;report.pdf&#34;, &#34;on_collision&#34;: &#34;upcount&#34; }
+</code></pre>
+<p><code>on_collision</code> accepts <code>refuse</code> (default), <code>upcount</code> or <code>replace</code> — the same
+policy applies to create, mkdir, rename, move and copy. See
+<a href="../api/index.html#name-collisions">HTTP API</a>. If an installation genuinely
+needs the old behaviour — always replace, never ask — that is an explicit
+<code>on_collision: &#34;replace&#34;</code> in the client, not a setting on the server.</p>
+<h2 id="migrating-a-customised-interface">Migrating a customised interface</h2>
+<p>A version 7 installation with a patched frontend, custom colours or an injected
+snippet keeps none of it. Do this instead:</p>
+<ol>
+<li>Keep your <code>private/users.json</code> and <code>repository/</code> — both are unchanged.</li>
+<li><strong>Colours</strong>: CSS custom properties in <code>css/site.css</code> served from a <code>frontend_dir</code> folder, not Sass variables in <code>App.vue</code>.</li>
+<li><strong>Snippets</strong> (<code>add_to_head</code>, <code>add_to_body</code>): tags in <code>index.html</code> in the same folder.</li>
+<li><strong>Translations</strong>: a <code>.json</code> file in <code>translations/</code>. No registration list.</li>
+<li><strong>Logo, app name and default language</strong>: set them on <strong>Setup → UI</strong> — a setting survives an upgrade, a patched file does not.</li>
+<li>A custom storage or auth adapter has no equivalent, as described under <a href="#storage-and-auth-adapters">Storage and auth adapters</a>.</li>
+</ol>
+<p>Full detail: <a href="../customising/index.html">Customising the interface</a>.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#the-short-version">The short version</a></li>
+<li><a href="#how-to-upgrade">How to upgrade</a></li>
+<li><a href="#what-is-new">What is new</a></li>
+<li><a href="#what-is-missing">What is missing</a></li>
+<li><a href="#uploading-over-an-existing-file">Uploading over an existing file</a></li>
+<li><a href="#migrating-a-customised-interface">Migrating a customised interface</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../license/index.html"><span>Previous</span>License and contributing</a>
+<a class="next" href="../install/index.html"><span>Next</span>Installation</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation — FileGator</title>
+<meta name="description" content="FileGator is a single Go binary. There are three ways to run it: as a container (filegator/filegator, see Docker), as a prebuilt binary from a [GitHub release](https://github.com/filegator/filegator/releases), or built from the repository.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a class="active" aria-current="page" href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator is a single Go binary. There are three ways to run it: as a
+<strong>container</strong> (<code>filegator/filegator</code>, see <a href="../docker/index.html">Docker</a>), as
+a <strong>prebuilt binary</strong> from a <a href="https://github.com/filegator/filegator/releases">GitHub
+release</a>, or built from the
+repository.</p>
+<h2 id="download-a-release">Download a release</h2>
+<p>Every release attaches one archive per platform. Unzip it and run the
+<code>filegator</code> executable inside:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Platform</th><th>For</th><th>Asset</th></tr></thead>
+<tbody>
+<tr><td><code>linux/386</code></td><td>32-bit x86</td><td><code>filegator_&lt;version&gt;_linux_386.tar.gz</code></td></tr>
+<tr><td><code>linux/amd64</code></td><td>64-bit x86</td><td><code>filegator_&lt;version&gt;_linux_amd64.tar.gz</code></td></tr>
+<tr><td><code>linux/arm/v6</code></td><td>ARMv6 boards, such as the first Raspberry Pi</td><td><code>filegator_&lt;version&gt;_linux_armv6.tar.gz</code></td></tr>
+<tr><td><code>linux/arm/v7</code></td><td>32-bit ARM, such as Raspberry Pi 2 and 3</td><td><code>filegator_&lt;version&gt;_linux_armv7.tar.gz</code></td></tr>
+<tr><td><code>linux/arm64</code></td><td>64-bit ARM, such as Raspberry Pi 4 and 5</td><td><code>filegator_&lt;version&gt;_linux_arm64.tar.gz</code></td></tr>
+<tr><td><code>darwin/amd64</code></td><td>Intel Macs</td><td><code>filegator_&lt;version&gt;_darwin_amd64.tar.gz</code></td></tr>
+<tr><td><code>darwin/arm64</code></td><td>Apple Silicon Macs</td><td><code>filegator_&lt;version&gt;_darwin_arm64.tar.gz</code></td></tr>
+<tr><td><code>windows/amd64</code></td><td>64-bit Windows</td><td><code>filegator_&lt;version&gt;_windows_amd64.zip</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The release also carries <code>SHA256SUMS</code>. Put the archives in one folder and
+verify them before running:</p>
+<pre><code class="language-sh">sha256sum -c SHA256SUMS              # Linux
+shasum -a 256 -c SHA256SUMS          # macOS
+tar -xzf filegator_&lt;version&gt;_linux_amd64.tar.gz
+./filegator
+</code></pre>
+<p>The binary is static and needs no runtime installed.</p>
+<p>The macOS binaries are not signed or notarised, so Gatekeeper may refuse the
+first run. After unzipping, remove the quarantine attribute once:</p>
+<pre><code class="language-sh">xattr -d com.apple.quarantine ./filegator
+</code></pre>
+<p>On Windows, unzip the archive and run <code>filegator.exe</code> from PowerShell or
+<code>cmd</code>. Filesystem permission bits are a Unix concept; the <strong>Permissions</strong>
+action has no useful effect on a local Windows drive.</p>
+<h2 id="build-from-source">Build from source</h2>
+<p>You need <strong>Go</strong> and nothing else — no Node, no PHP, no frontend
+build step. Dependencies are vendored, so the build works offline.</p>
+<pre><code class="language-sh">git clone https://github.com/filegator/filegator
+cd filegator
+make build
+</code></pre>
+<p>The binary is written to <code>bin/filegator</code>.</p>
+<p>The Makefile keeps Go&#39;s own state (<code>GOCACHE</code>, <code>GOMODCACHE</code>, <code>GOPATH</code>,
+telemetry) under <code>/tmp/filegator-*</code> instead of <code>$HOME</code>, so a build never writes
+into the checkout. Override <code>GOCACHE</code>, <code>GOMODCACHE</code>, <code>GOPATH</code>,
+<code>XDG_CACHE_HOME</code> or <code>XDG_CONFIG_HOME</code> if you want a shared cache.</p>
+<p>If you would rather not use make, <code>go build -mod=vendor -o bin/filegator .</code>
+does the same thing.</p>
+<h2 id="run-it">Run it</h2>
+<pre><code class="language-sh">./bin/filegator -addr 127.0.0.1:8080
+</code></pre>
+<p><code>./bin/filegator</code> with no flags does the same thing — serving is the default
+action. There are no subcommands: <code>./bin/filegator -h</code> prints the usage, the
+flag list and a few examples, and exits 0. A misspelled flag or a stray word
+(<code>filegator addr</code> instead of <code>filegator -addr …</code>) is refused rather than
+ignored, so the server never starts listening somewhere you did not ask for.</p>
+<p>Open <a href="http://127.0.0.1:8080">http://127.0.0.1:8080</a> and sign in as <code>admin</code> with the password
+<code>admin123</code>. <strong>Change it immediately</strong> — until you do, the server logs a warning
+at every start and the interface shows a banner.</p>
+<h3 id="set-the-admin-password-before-the-first-start">Set the admin password before the first start</h3>
+<p>The default password is published, so an instance reachable from the internet is
+only protected between the first start and your first sign-in — a window a
+scanner can find. Set the password in the environment instead:</p>
+<pre><code class="language-sh">FILEGATOR_ADMIN_PASSWORD=&#39;a long passphrase of your choosing&#39; ./bin/filegator
+</code></pre>
+<p>It applies <strong>only while an administrator still has the default password</strong>. That
+makes it safe to leave in a <code>docker-compose.yml</code> or a systemd unit: once the
+password has been changed — by this variable or by hand — the value is ignored
+and a warning in the log says so. It never resets a password you chose later.</p>
+<ul>
+<li>At least 8 characters. A shorter value, or one with leading or trailing spaces (almost always a quoting mistake), <strong>stops startup</strong> with the reason; it is never silently discarded.</li>
+<li>It applies to <strong>every administrator still using the default password</strong>, not just the account named <code>admin</code>.</li>
+<li>Only the password changes: name, role, home folder and permissions are left as they were, and a guest account is never touched.</li>
+<li>It needs the users file to be writable, which it is on a fresh install.</li>
+</ul>
+<p>If you would rather not put the password in the environment, read it from a
+file with your shell instead:</p>
+<pre><code class="language-sh">FILEGATOR_ADMIN_PASSWORD=&#34;$(cat /run/secrets/filegator_admin)&#34; ./bin/filegator
+</code></pre>
+<p>Running it with <code>-h</code> prints the version and the flags:</p>
+<pre><code>$ ./bin/filegator -h
+FileGator v8.x.x - a web file manager.
+...
+</code></pre>
+<p>Flags:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Flag</th><th>Default</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>-addr</code></td><td><code>127.0.0.1:8080</code></td><td>HTTP listen address. Use <code>:8080</code> to listen on every interface, or put a proxy in front</td></tr>
+<tr><td><code>-config</code></td><td><code>private/config.json</code></td><td>Path to the configuration file</td></tr>
+<tr><td><code>-base-path</code></td><td><em>(site root)</em></td><td>Serve under a URL prefix, e.g. <code>/browser</code> — see <a href="../subpath/index.html">Running under a subpath</a></td></tr>
+<tr><td><code>-frontend-dir</code></td><td><em>(built-in)</em></td><td>Serve the interface from a folder instead of the built-in copy — see <a href="../customising/index.html">Customising the interface</a></td></tr>
+<tr><td><code>-export-frontend</code></td><td>—</td><td>Write the built-in interface to a folder and exit</td></tr>
+<tr><td><code>-list-admins</code></td><td>—</td><td>Print the administrator accounts and exit — see below</td></tr>
+<tr><td><code>-reset-admin-password</code></td><td>—</td><td>Set an account&#39;s password and exit — see below</td></tr>
+<tr><td><code>-init</code></td><td>—</td><td>Create what a first start needs without asking — see below</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="the-first-start-asks-first">The first start asks first</h3>
+<p>A binary started in an empty folder has to create things: <code>private/</code>, a
+configuration file with a session key, the users file and the storage folder. It
+<strong>asks before it does</strong>, and lists every path:</p>
+<pre><code>FileGator needs to create the following, which do not exist yet:
+  - private/config.json (with a new session key)
+  - the folder private
+  - the storage folder repository
+Create them now? [y/N]
+</code></pre>
+<p>The default is <strong>no</strong>: answering no creates nothing <strong>and the server does not
+start</strong>, saying so. Nothing is half-configured and nothing is silently written.</p>
+<p>In a container, a service unit or a script there is no terminal to ask on, so
+the binary does not start and asks for <strong><code>-init</code></strong>, which creates what the prompt
+would have created. That is what a systemd unit passes, and what the published
+image passes in its default command — see <a href="../docker/index.html">Docker</a>.</p>
+<p>There is no flag for &#34;no&#34;: the answer is the terminal&#39;s, and an installation
+whose folders are prepared by hand (or mounted from elsewhere) simply never
+reaches the question, so nothing is created and nothing is asked.</p>
+<p>An installation that already has its configuration and storage folder never
+sees the question, so <code>-init</code> is only needed for the very first start.</p>
+<p>The users file is copied from <code>private/users.json.sample</code> when that file sits
+next to it — the answer covers both, so nobody is asked twice. Without a sample
+there is nothing to copy: a warning says the built-in accounts are in use for
+the run and that they are not saved to disk.</p>
+<h3 id="behind-a-proxy">Behind a proxy</h3>
+<p>Run the binary on loopback and let nginx, Caddy or Apache terminate TLS. Then:</p>
+<ul>
+<li>set <code>security.secure_cookies</code> to <code>true</code> so the session cookie is only sent over HTTPS (<code>-addr</code> alone does not know about TLS), and <strong>restart</strong> — the session and CSRF cookie flags are built at startup, unlike the settings that apply on the next request,</li>
+<li>set <code>security.trusted_ip_header</code> to the header your proxy fills in (<code>X-Real-IP</code>, <code>CF-Connecting-IP</code>, <code>X-Forwarded-For</code>), or the IP allow/deny lists and the login lockout will see the proxy&#39;s address for every visitor,</li>
+<li>make sure the server is <strong>not reachable except through that proxy</strong>: firewall the port, or use the proxy&#39;s authenticated origin feature (for example Cloudflare Authenticated Origin Pulls). The header is taken at face value, so a client that can reach the server directly can send it itself. Prefer a header the proxy overwrites (<code>CF-Connecting-IP</code>, <code>X-Real-IP</code>) over <code>X-Forwarded-For</code>, whose left-most value a client can prepend,</li>
+<li>pass the prefix through with <code>-base-path</code> if the app is not at the site root.</li>
+</ul>
+<p>All of these are on <strong>Admin → Security</strong>, and described in
+<a href="../configuration/index.html">Configuration</a>.</p>
+<h2 id="forgotten-admin-password">Forgotten admin password</h2>
+<p>If you are the only administrator and the password is lost, the instance is
+otherwise unreachable — there is no reset email and no recovery question. Reset
+it from a shell on the server.</p>
+<h3 id="first-find-the-username">First, find the username</h3>
+<p>The account may not be called <code>admin</code>: it can be renamed, or created by hand in
+<code>users.json</code>. List the administrators before resetting one:</p>
+<pre><code class="language-sh">./bin/filegator -config private/config.json -list-admins
+</code></pre>
+<pre><code>Administrators in private/config.json:
+
+  USERNAME  HOME   PASSWORD
+  admin     /      STILL THE DEFAULT
+  milena    /team  set
+
+To reset one: filegator -reset-admin-password &lt;username&gt;
+</code></pre>
+<p>It prints the username, home folder and whether an account still has the
+published default password — never a password or a hash. It reads <code>-config</code> to
+find the users file, and refuses an install whose accounts live in LDAP or a
+database, since there is nothing here to list.</p>
+<h3 id="then-reset-it">Then reset it</h3>
+<pre><code class="language-sh">./bin/filegator -config private/config.json -reset-admin-password milena
+</code></pre>
+<p>It asks for the new password twice, without showing it as you type.</p>
+<ul>
+<li><strong>Any account</strong> can be reset this way, not only an administrator — the point is to get back in. The guest is refused: it has no password.</li>
+<li><strong>Only the named account changes.</strong> Nothing else about it is touched, and no other account is affected.</li>
+<li><strong>Every session for that account ends</strong>, because the session fingerprint covers the password hash. Anyone already signed in is signed out.</li>
+<li><strong>Point <code>-config</code> at the file the server uses.</strong> The command reads <code>auth</code> from it to find <code>users.json</code>; with <code>-config</code> unset it uses <code>private/config.json</code>.</li>
+<li><strong>The server does not need to be running, and does not need restarting</strong>: the users file is read on each request, so the new password works immediately.</li>
+<li><strong>LDAP and SQL installations are refused</strong> with a message saying so: passwords live in the directory or the database, so reset them there.</li>
+</ul>
+<p>If the command is not available to you — for example a container you cannot get
+a shell into — the account cannot be recovered, so keep a second administrator
+account, or a copy of <code>private/users.json</code>. Do not delete the file to &#34;start
+over&#34;: with <code>-init</code> (or a &#34;y&#34; at the first-start question) the server recreates
+it from <code>users.json.sample</code>, which also discards every other account and their
+home folders. Without <code>-init</code> a missing users file is not recreated at all: the
+built-in accounts are used for the run and nothing is written.</p>
+<h2 id="upgrading">Upgrading</h2>
+<p>If you are moving from FileGator 7, read
+<a href="../upgrading/index.html">Upgrading and what&#39;s new</a> first: it covers the
+upgrade steps, what carries over untouched, what is new, and what is missing
+from version 8 with the reason for each.</p>
+<ul>
+<li><strong>Stop the old process before starting the new one.</strong> Both write <code>private/users.json</code>.</li>
+<li><strong>Back up <code>private/users.json</code> and your storage root.</strong></li>
+<li><strong>Start the binary in the same directory.</strong> The folder layout is unchanged, so an existing installation is read as it is.</li>
+<li><strong>Existing Docker volumes</strong> keep their files, but version 8 mounts them at <code>/data/private</code> and <code>/data/repository</code> and runs as UID 65532 — see <a href="../docker/index.html#coming-from-a-version-7-image">Coming from a version 7 image</a>.</li>
+</ul>
+<p>The paths, once running:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Path</th><th>Purpose</th><th>Committed?</th></tr></thead>
+<tbody>
+<tr><td><code>private/users.json</code></td><td>Users, roles, permissions and bcrypt hashes</td><td>no</td></tr>
+<tr><td><code>private/config.json</code></td><td>Configuration: created on the first start (with the session key) and rewritten on every save</td><td>no</td></tr>
+<tr><td><code>private/users.json.sample</code></td><td>Template, copied to <code>users.json</code> only when that file is absent</td><td>yes</td></tr>
+<tr><td><code>private/logs/</code></td><td>Optional event log, when <code>logging.file</code> names a path</td><td>no</td></tr>
+<tr><td><code>private/tmp/</code></td><td>Upload staging</td><td>no</td></tr>
+<tr><td><code>repository/</code></td><td>Default storage root</td><td>only the <code>.gitkeep</code> placeholder</td></tr>
+</tbody>
+</table>
+</div>
+<p>To keep the log file an old installation wrote to <code>private/logs/app.log</code>, set
+<code>logging.file</code> to that path and <code>logging.max_size</code> to <code>10485760</code>; the default is
+JSON Lines on standard output. See <a href="../logging/index.html">Event log</a>.</p>
+<h2 id="systemd">systemd</h2>
+<pre><code class="language-ini">[Unit]
+Description=FileGator
+After=network.target
+
+[Service]
+User=filegator
+WorkingDirectory=/srv/filegator
+ExecStart=/srv/filegator/bin/filegator -addr 127.0.0.1:8080
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+</code></pre>
+<p>Run as a dedicated user that owns <code>repository/</code> and <code>private/</code>. <code>private/</code>
+holds password hashes and the session key: keep it readable by that user only
+(<code>chmod 700 private</code>, <code>chmod 600 private/users.json</code>).</p>
+<h2 id="a-fresh-install">A fresh install</h2>
+<p>The repository ships with <code>repository/</code> containing only a <code>.gitkeep</code>
+placeholder, an <code>admin</code> account with the default password, and a <code>guest</code>
+account with <strong>no permissions</strong> — so nothing is published until you grant
+access (see <a href="../guest-access/index.html">Guest access</a>). The <code>.gitkeep</code> is an
+ordinary file: users can see and delete it.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#download-a-release">Download a release</a></li>
+<li><a href="#build-from-source">Build from source</a></li>
+<li><a href="#run-it">Run it</a></li>
+<li><a href="#forgotten-admin-password">Forgotten admin password</a></li>
+<li><a href="#upgrading">Upgrading</a></li>
+<li><a href="#systemd">systemd</a></li>
+<li><a href="#a-fresh-install">A fresh install</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../upgrading/index.html"><span>Previous</span>Upgrading and what&#39;s new</a>
+<a class="next" href="../first-steps/index.html"><span>Next</span>First five minutes</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

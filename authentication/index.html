@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authentication — FileGator</title>
+<meta name="description" content="FileGator can take accounts from four places. One is active at a time, chosen in Admin → Auth; switching is validated before it happens, and a failed switch leaves the previous provider running.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a class="active" aria-current="page" href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator can take accounts from four places. One is active at a time, chosen in
+<strong>Admin → Auth</strong>; switching is validated before it happens, and a failed
+switch leaves the previous provider running.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Provider</th><th><code>auth.type</code></th><th>Writable from the admin UI</th></tr></thead>
+<tbody>
+<tr><td>Users file</td><td><code>json</code> (default)</td><td>yes</td></tr>
+<tr><td>LDAP / Active Directory</td><td><code>ldap</code></td><td>no</td></tr>
+<tr><td>MySQL / MariaDB</td><td><code>mysql</code></td><td>yes</td></tr>
+<tr><td>PostgreSQL</td><td><code>postgres</code></td><td>yes</td></tr>
+</tbody>
+</table>
+</div>
+<p>Whatever the provider, users get the same <strong>roles</strong> (<code>guest</code>, <code>user</code>, <code>admin</code>)
+and <strong>permissions</strong> (<code>read</code>, <code>write</code>, <code>upload</code>, <code>download</code>, <code>batchdownload</code>,
+<code>zip</code>, <code>chmod</code>).</p>
+<h2 id="users-file">Users file</h2>
+<pre><code class="language-json">{ &#34;auth&#34;: { &#34;type&#34;: &#34;json&#34;, &#34;users_file&#34;: &#34;private/users.json&#34; } }
+</code></pre>
+<p>The default, and the simplest. On first start <code>private/users.json</code> is copied
+from <code>private/users.json.sample</code>, which contains <code>admin</code> / <code>admin123</code> and a
+disabled <code>guest</code>. <strong>Change the admin password immediately</strong>; the server logs a
+warning at every start until you do. Setting <code>FILEGATOR_ADMIN_PASSWORD</code> before
+the first start replaces that default without anyone signing in — see
+<a href="../install/index.html">Installation</a>.</p>
+<p>The file uses the same format FileGator has always used, so an existing one
+works unchanged. Passwords are bcrypt only — <code>$2y$</code>, <code>$2a$</code> or <code>$2b$</code>. A
+plain-text password never authenticates.</p>
+<p>Full key reference: <a href="../configuration/index.html">Configuration</a>.</p>
+<h2 id="ldap">LDAP</h2>
+<pre><code class="language-json">{
+  &#34;auth&#34;: {
+    &#34;type&#34;: &#34;ldap&#34;,
+    &#34;ldap&#34;: {
+      &#34;server&#34;: &#34;ldaps://dc1.example.com:636&#34;,
+      &#34;bind_dn&#34;: &#34;cn=filegator,ou=services,dc=example,dc=com&#34;,
+      &#34;bind_pass&#34;: &#34;…&#34;,
+      &#34;base_dn&#34;: &#34;ou=people,dc=example,dc=com&#34;,
+      &#34;filter&#34;: &#34;(uid=%s)&#34;,
+      &#34;attributes&#34;: [&#34;uid&#34;, &#34;cn&#34;, &#34;mail&#34;],
+      &#34;username_attribute&#34;: &#34;uid&#34;,
+      &#34;name_attribute&#34;: &#34;cn&#34;,
+      &#34;default_permissions&#34;: [&#34;read&#34;, &#34;write&#34;, &#34;upload&#34;, &#34;download&#34;],
+      &#34;admin_usernames&#34;: [&#34;jane.doe&#34;],
+      &#34;home_template&#34;: &#34;/users/%s&#34;,
+      &#34;user_cache_ttl&#34;: 60,
+      &#34;timeout&#34;: 10
+    }
+  }
+}
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>server</code></td><td>—</td><td><code>ldap://</code>, <code>ldaps://</code> or <code>ldapi://</code> URL. Required</td></tr>
+<tr><td><code>bind_dn</code>, <code>bind_pass</code></td><td>—</td><td>Service account used to search. It must be able to read <code>base_dn</code>. Searching anonymously is refused</td></tr>
+<tr><td><code>base_dn</code></td><td>—</td><td>Where to search. Required</td></tr>
+<tr><td><code>filter</code></td><td><code>&#34;&#34;</code></td><td>Extra search filter, e.g. <code>(objectClass=person)</code>. The username condition <code>(&lt;username_attribute&gt;=&lt;login&gt;)</code> is ANDed onto it, and the login is filter-escaped so a typed <code>*</code> cannot enumerate accounts. Empty means &#34;any entry with a username attribute&#34;</td></tr>
+<tr><td><code>attributes</code></td><td><code>username_attribute</code>, the name attribute, <code>dn</code></td><td>Attributes to request</td></tr>
+<tr><td><code>username_attribute</code></td><td>—</td><td>Which attribute is the login name. <strong>Required</strong></td></tr>
+<tr><td><code>name_attribute</code></td><td><code>&#34;&#34;</code> (falls back to the username)</td><td>Display name attribute</td></tr>
+<tr><td><code>add_domain</code></td><td><code>&#34;&#34;</code></td><td>Appended to a typed username that has no domain, e.g. <code>@example.com</code></td></tr>
+<tr><td><code>remove_domains</code></td><td><code>[]</code></td><td>Stripped from a typed username before searching, e.g. <code>[&#34;EXAMPLE\\&#34;]</code></td></tr>
+<tr><td><code>default_permissions</code></td><td><code>[]</code></td><td>Granted to every resolved user</td></tr>
+<tr><td><code>admin_usernames</code></td><td><code>[]</code></td><td>Promoted to administrators, with all permissions and home <code>/</code></td></tr>
+<tr><td><code>home_template</code></td><td><code>/</code></td><td>Home folder for each user; <code>%s</code> becomes the login name. Without it every LDAP user shares the storage root. Use <code>/%s</code> to give every user a private folder</td></tr>
+<tr><td><code>user_cache_ttl</code></td><td><code>60</code></td><td>Seconds a resolved user is cached. <code>0</code> means the default, not &#34;no cache&#34;</td></tr>
+<tr><td><code>timeout</code></td><td><code>10</code></td><td>Seconds per LDAP operation</td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="how-a-login-works">How a login works</h3>
+<ol>
+<li>Bind as the <strong>service account</strong> and search for the filter.</li>
+<li>Bind <strong>as the found DN</strong> with the supplied password. If that succeeds, the password is correct — the directory decides, FileGator never stores it.</li>
+<li>Map the entry to permissions and home folder, then cache the result.</li>
+</ol>
+<p><strong>An empty password is refused before any bind</strong>, because directories commonly
+treat an empty password as an anonymous bind that succeeds.</p>
+<h3 id="what-differs-from-the-users-file">What differs from the users file</h3>
+<ul>
+<li><strong>LDAP users are read-only here.</strong> The admin UI hides create, edit and delete, and password changes return <code>403</code> — change them in the directory.</li>
+<li>Users are <strong>cached</strong> for <code>user_cache_ttl</code> seconds instead of querying the directory per request. A directory outage therefore keeps existing sessions working until the cache expires.</li>
+<li>Startup performs one search, so a wrong server, bind account or base DN fails immediately with the reason rather than at the first login.</li>
+</ul>
+<h2 id="mysql--postgresql">MySQL / PostgreSQL</h2>
+<pre><code class="language-json">{
+  &#34;auth&#34;: {
+    &#34;type&#34;: &#34;mysql&#34;,
+    &#34;sql&#34;: {
+      &#34;dsn&#34;: &#34;filegator:secret@tcp(127.0.0.1:3306)/files?parseTime=true&#34;,
+      &#34;table&#34;: &#34;users&#34;,
+      &#34;max_open_conns&#34;: 10,
+      &#34;max_idle_conns&#34;: 2,
+      &#34;timeout&#34;: 30
+    }
+  }
+}
+</code></pre>
+<p><code>type</code> is <code>mysql</code> or <code>postgres</code>; <code>postgres</code> takes a libpq-style DSN
+(<code>postgres://user:pass@host/db</code>).</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>dsn</code></td><td>—</td><td>Connection string. Write-only: the API never returns it, and an empty value in the admin form keeps the stored one</td></tr>
+<tr><td><code>table</code></td><td><code>users</code></td><td>Users table name</td></tr>
+<tr><td><code>user_cache_ttl</code></td><td><code>0</code> (no cache)</td><td>Seconds a resolved user is cached</td></tr>
+<tr><td><code>max_open_conns</code>, <code>max_idle_conns</code></td><td>the driver&#39;s own</td><td>Connection pool bounds</td></tr>
+<tr><td><code>timeout</code></td><td>—</td><td>Seconds for individual queries</td></tr>
+</tbody>
+</table>
+</div>
+<p>The table layout is the same as <code>users.json</code> — see
+<a href="../database/index.html">Database users</a>, which covers the schema, creating
+rows and the password format.</p>
+<p><strong>FileGator never creates or migrates the table.</strong> Startup verifies it is
+readable and refuses to start with a message pointing at that page.</p>
+<p>The DSN is write-only: the API never returns it, and an empty value in the admin
+form keeps the stored one.</p>
+<h2 id="choosing-one">Choosing one</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th>Users file</th><th>LDAP</th><th>MySQL / Postgres</th></tr></thead>
+<tbody>
+<tr><td>Set up in the admin UI</td><td>yes</td><td>yes</td><td>yes</td></tr>
+<tr><td>Managed from FileGator</td><td>yes</td><td><strong>no</strong></td><td>yes</td></tr>
+<tr><td>Password changes here</td><td>yes</td><td><strong>no</strong></td><td>yes</td></tr>
+<tr><td>Best for</td><td>small installs</td><td>an existing directory</td><td>accounts already in an app database</td></tr>
+</tbody>
+</table>
+</div>
+<h2 id="security-notes">Security notes</h2>
+<ul>
+<li>All providers use the same signed-cookie sessions. Any change to a user&#39;s role, permissions, home folder or password invalidates their sessions immediately.</li>
+<li>Passwords are never logged, and API responses never include password material or connection strings.</li>
+<li>LDAP and SQL credentials sit in <code>config.json</code> in plain text: <code>chmod 600</code> it.</li>
+<li>Enable <code>security.secure_cookies</code> when serving over HTTPS, so session cookies are not sent in clear.</li>
+</ul>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#users-file">Users file</a></li>
+<li><a href="#ldap">LDAP</a></li>
+<li><a href="#mysql--postgresql">MySQL / PostgreSQL</a></li>
+<li><a href="#choosing-one">Choosing one</a></li>
+<li><a href="#security-notes">Security notes</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../users/index.html"><span>Previous</span>Users, roles and permissions</a>
+<a class="next" href="../database/index.html"><span>Next</span>Database users</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

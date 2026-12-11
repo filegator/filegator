@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Event log — FileGator</title>
+<meta name="description" content="FileGator writes an append-only event log of security-relevant activity. It is plain JSON Lines: one JSON object per line, so it can be read with tail, jq or a log shipper without a custom parser.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a class="active" aria-current="page" href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator writes an append-only event log of security-relevant activity. It is
+plain <a href="https://jsonlines.org/">JSON Lines</a>: one JSON object per line, so it can
+be read with <code>tail</code>, <code>jq</code> or a log shipper without a custom parser.</p>
+<h2 id="what-is-recorded">What is recorded</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Event</th><th>When</th></tr></thead>
+<tbody>
+<tr><td><code>auth.login</code></td><td>A successful sign-in</td></tr>
+<tr><td><code>auth.login_failed</code></td><td>An unknown username or wrong password</td></tr>
+<tr><td><code>auth.login_locked</code></td><td>An attempt while the address is locked out</td></tr>
+<tr><td><code>auth.logout</code></td><td>A sign-out</td></tr>
+<tr><td><code>auth.password_changed</code></td><td>A password was changed, or the change was refused</td></tr>
+<tr><td><code>auth.sso_login</code></td><td>A single-sign-on hand-off opened a session</td></tr>
+<tr><td><code>auth.sso_failed</code></td><td>A hand-off was refused (bad signature, expired, reused nonce, unknown application)</td></tr>
+<tr><td><code>security.csrf_failed</code></td><td>A state-changing request without a valid CSRF token</td></tr>
+<tr><td><code>security.ip_blocked</code></td><td>A request refused by the IP allow/deny lists</td></tr>
+<tr><td><code>security.permission_denied</code></td><td>A user tried an action they lack permission for</td></tr>
+<tr><td><code>file.create</code>, <code>file.delete</code>, <code>file.rename</code>, <code>file.copy</code></td><td>File and folder changes</td></tr>
+<tr><td><code>file.save</code></td><td>A file saved in the editor</td></tr>
+<tr><td><code>file.upload</code></td><td>An upload completed</td></tr>
+<tr><td><code>file.zip</code>, <code>file.unzip</code>, <code>file.batch_download</code></td><td>Archives and downloads</td></tr>
+<tr><td><code>file.chmod</code></td><td>Permission bits changed</td></tr>
+<tr><td><code>admin.user_created</code>, <code>admin.user_updated</code>, <code>admin.user_deleted</code></td><td>User management</td></tr>
+<tr><td><code>admin.settings_saved</code></td><td>Settings changed</td></tr>
+<tr><td><code>admin.storage_changed</code>, <code>admin.auth_changed</code></td><td>A backend was switched</td></tr>
+<tr><td><code>server.error</code></td><td>An unexpected server-side failure</td></tr>
+</tbody>
+</table>
+</div>
+<p>Plain folder listings and single-file downloads are <strong>not</strong> logged: they are
+the bulk of normal use and would bury the events that matter.
+<code>file.batch_download</code>, <code>file.zip</code> and <code>file.unzip</code> are logged because they take
+a whole selection at once.</p>
+<p>Passwords never appear in the log, and neither does file content.</p>
+<h2 id="record-format">Record format</h2>
+<pre><code class="language-json">{
+  &#34;time&#34;: &#34;2026-10-25T10:51:11.57245436Z&#34;,
+  &#34;level&#34;: &#34;INFO&#34;,
+  &#34;msg&#34;: &#34;user created&#34;,
+  &#34;event&#34;: &#34;admin.user_created&#34;,
+  &#34;user&#34;: &#34;admin&#34;,
+  &#34;target_user&#34;: &#34;eve&#34;,
+  &#34;ip&#34;: &#34;10.0.0.7&#34;,
+  &#34;method&#34;: &#34;POST&#34;,
+  &#34;path&#34;: &#34;/api/admin/users&#34;
+}
+</code></pre>
+<ul>
+<li><code>event</code> is a stable identifier; <code>msg</code> is the human-readable description. Archive and alert on <code>event</code>, not on <code>msg</code>.</li>
+<li><code>user</code> is the account that acted. For admin events the affected account is <code>target_user</code>, so the two are never confused.</li>
+<li><code>ip</code> is the connection&#39;s address. It deliberately ignores <code>trusted_ip_header</code>: an entry cannot be forged by sending a header. Behind a reverse proxy the address will therefore be the proxy&#39;s.</li>
+</ul>
+<h2 id="enabling-and-configuring">Enabling and configuring</h2>
+<p>The log is on by default and writes <strong>JSON Lines to standard output</strong>, so
+<code>docker logs</code> or <code>journalctl</code> collects it with no extra setup and no file to
+rotate. Point <code>logging.file</code> at a path to keep a file instead. Change it on
+<strong>Admin → Security</strong>:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Setting</th><th>Default</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Write an event log</td><td>on</td><td>Turn it off to log nothing</td></tr>
+<tr><td>Log file</td><td><code>-</code> (stdout)</td><td><code>-</code> for standard output; a path (relative to the working directory) for a file</td></tr>
+<tr><td>Log level</td><td><code>info</code></td><td><code>debug</code>, <code>info</code>, <code>warn</code> or <code>error</code></td></tr>
+<tr><td>Maximum log size</td><td>0</td><td>With a file: rotate past this size. The field takes <strong>megabytes</strong> and stores bytes, so <code>10</code> means 10 MB. <code>0</code> disables rotation, and must be <code>0</code> with <code>-</code></td></tr>
+</tbody>
+</table>
+</div>
+<h3 id="logging-to-stdout-the-default">Logging to stdout (the default)</h3>
+<pre><code class="language-json">{
+  &#34;logging&#34;: {
+    &#34;enabled&#34;: true,
+    &#34;file&#34;: &#34;-&#34;,
+    &#34;level&#34;: &#34;info&#34;,
+    &#34;max_size&#34;: 0
+  }
+}
+</code></pre>
+<p>Records go to <strong>standard output</strong>; startup messages stay on standard error, so
+<code>docker logs</code> shows both and either can be redirected separately:</p>
+<pre><code class="language-sh">./bin/filegator | jq -c &#39;{time, event, user}&#39;
+</code></pre>
+<p>Rotation is refused together with <code>-</code> because the supervisor (Docker, systemd,
+journald) owns that file and rotating it behind its back would lose records.
+A size above <code>0</code> with <code>-</code> is rejected at startup with that explanation.</p>
+<p>An <strong>empty</strong> log file is different from <code>-</code>: it means standard <strong>error</strong>, the
+fallback used when the configured file cannot be opened.</p>
+<p>To keep the event log in a file, set the log file to <code>private/logs/app.log</code> and
+the maximum size to <code>10</code> MB, matching the older layout.</p>
+<p>When logging to a file, it is created with mode <code>0600</code>. When it grows past the
+limit its contents move to <code>&lt;file&gt;.1</code> and the live file starts empty, so disk
+use is bounded at roughly twice the limit. Exactly one previous file is kept.</p>
+<p>The level applies immediately: switching to <code>debug</code> takes effect on the next
+request, with no restart.</p>
+<h2 id="if-the-file-cannot-be-written">If the file cannot be written</h2>
+<p>The server still starts. It prints a warning explaining that event logging is
+disabled and continues logging startup messages to stderr, which <code>docker logs</code>
+collects. This is deliberate: a read-only volume must not stop the server from
+serving files.</p>
+<p>The server still runs in that case; set the log file to <code>-</code> to send events to
+standard output instead. There is no syslog or network sink.</p>
+<h2 id="reading-it">Reading it</h2>
+<p>With the default stdout destination:</p>
+<pre><code class="language-sh"># Failed sign-ins this week, from journald
+journalctl -u filegator | grep &#39;&#34;event&#34;:&#34;auth.login_failed&#34;&#39;
+
+# Everything one user did
+docker logs filegator 2&gt;&amp;1 | grep &#39;&#34;user&#34;:&#34;alice&#34;&#39; | jq -c &#39;{time, event, path}&#39;
+
+# Who deleted something today
+journalctl -u filegator --since today | grep &#39;&#34;event&#34;:&#34;file.delete&#34;&#39;
+</code></pre>
+<p>With a log file, use the path instead of the service name.</p>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li>The log is <strong>append-only, not tamper-proof</strong>: anyone who can write the file can edit it. Ship it elsewhere if it must be evidence.</li>
+<li>There is no built-in search or viewer in the admin interface; use the tools above. The file is intentionally not served through the file browser.</li>
+<li>Nothing is entered in the log for read-only browsing — listing a folder or downloading a single file is not recorded. Bulk downloads (<code>file.batch_download</code>) and archive creation are, because they move more data at once.</li>
+</ul>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#what-is-recorded">What is recorded</a></li>
+<li><a href="#record-format">Record format</a></li>
+<li><a href="#enabling-and-configuring">Enabling and configuring</a></li>
+<li><a href="#if-the-file-cannot-be-written">If the file cannot be written</a></li>
+<li><a href="#reading-it">Reading it</a></li>
+<li><a href="#limitations">Limitations</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../database/index.html"><span>Previous</span>Database users</a>
+<a class="next" href="../guest-access/index.html"><span>Next</span>Guest access</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

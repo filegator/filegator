@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guest access — FileGator</title>
+<meta name="description" content="Guest access lets anonymous visitors browse and download without logging in. It is off by default: a fresh install never publishes anything until an administrator turns it on.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a class="active" aria-current="page" href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>Guest access lets anonymous visitors <strong>browse and download</strong> without logging
+in. It is <strong>off by default</strong>: a fresh install never publishes anything until an
+administrator turns it on.</p>
+<h2 id="turning-it-on">Turning it on</h2>
+<p>The rule: an anonymous visitor is served as the guest account whenever that
+account can <strong>read</strong>. To publish the repository, give the guest the <code>read</code>
+permission in <strong>Admin → Users</strong>, or in <code>private/users.json</code>.</p>
+<blockquote>
+<p><strong>A guest can hold only <code>read</code>, <code>download</code> and <code>batchdownload</code>.</strong> Every other
+permission is refused by the server and hidden from the admin form, which
+follows the role. Removing <code>read</code> switches guest access off: anonymous
+visitors then get the login screen.</p>
+</blockquote>
+<p>The <strong>role</strong>, not the name, makes an account the anonymous visitor. Changing the
+guest account to <code>user</code> or <code>admin</code>, or renaming it so no <code>guest</code>-role record is
+left, therefore <strong>switches guest access off</strong> instead of promoting anonymous
+visitors: they get the login screen. Create a separate account for people who
+should sign in, with their own home folder and permissions.</p>
+<p>The guest account is an ordinary entry in <code>private/users.json</code> with the <code>guest</code>
+role, and the only permissions the server accepts for it are the read ones:</p>
+<pre><code class="language-json">{
+  &#34;2&#34;: {
+    &#34;username&#34;: &#34;guest&#34;,
+    &#34;name&#34;: &#34;Guest&#34;,
+    &#34;role&#34;: &#34;guest&#34;,
+    &#34;homedir&#34;: &#34;/&#34;,
+    &#34;permissions&#34;: &#34;read|download&#34;,
+    &#34;password&#34;: &#34;&#34;
+  }
+}
+</code></pre>
+<p>The guest row is listed <strong>last</strong> and marked <strong>Public</strong> while it can read,
+because that row publishes the repository.</p>
+<blockquote>
+<p>Permissions use the pipe format (<code>read|download</code>). A comma-separated value is
+not a valid record and the users file will refuse to load.</p>
+</blockquote>
+<p>With a <strong>database auth provider</strong>, the guest is a row in the users table
+instead. Nothing creates it for you, and anonymous access stays off until a row
+named <code>guest</code> with the <code>guest</code> role can <code>read</code>; see
+<a href="../database/index.html#guest-account">Database users</a>.</p>
+<h2 id="what-guests-can-do">What guests can do</h2>
+<p><strong>Reads only.</strong> This is enforced in code, not just by the stored permissions, so
+editing <code>users.json</code> cannot grant more:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Action</th><th>Guest</th></tr></thead>
+<tbody>
+<tr><td>Browse and search</td><td>allowed with <code>read</code></td></tr>
+<tr><td>Open the gallery</td><td>needs <code>read</code> <strong>and</strong> <code>download</code></td></tr>
+<tr><td>Download a file</td><td>allowed with <code>download</code></td></tr>
+<tr><td>Download several as a zip</td><td>allowed with <code>batchdownload</code> (plus <code>read</code> and <code>download</code>)</td></tr>
+<tr><td>Upload, create, rename, move, copy, delete</td><td><strong>always refused</strong></td></tr>
+<tr><td>Zip, unzip, chmod, admin area</td><td><strong>always refused</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>Even if someone edits <code>users.json</code> to give the guest <code>write</code> or <code>upload</code>,
+those permissions are ignored.</p>
+<h3 id="why-guests-cannot-write">Why guests cannot write</h3>
+<p>There is no login behind a guest session, so a CSRF token proves nothing — an
+attacker can simply fetch one, exactly like any other visitor. Anonymous write
+access would therefore be <strong>unauthenticated write access</strong> to your server&#39;s
+disk.</p>
+<p>If you want visitors to send you files, that is a different feature with a
+different design (a token in the URL, expiry, revocation). Do not reach for
+guest write permissions.</p>
+<h2 id="scope">Scope</h2>
+<p>The guest has a <strong>home folder</strong> like any user, set on its row. It is confined
+to that folder: <code>..</code>, absolute paths and symlinks cannot escape it. Point it at
+a subfolder to publish only part of the repository.</p>
+<h2 id="signing-in">Signing in</h2>
+<p>A visitor browsing as a guest sees <strong>Log in</strong> as the label on the account menu
+in the header. The menu then offers only the theme and <strong>Log in</strong> — there is no
+password to change and no session to end, so it does not pretend to offer them.
+Signing in switches to their own account, and <strong>Setup</strong> stays hidden throughout.</p>
+<p>A visitor who was logged in and whose session expired is <strong>not</strong> demoted to
+guest — they are asked to log in again.</p>
+<h2 id="deleting-the-guest">Deleting the guest</h2>
+<p>To stop guest access, clear the guest&#39;s permissions (or uncheck <code>read</code>) in
+<strong>Admin → Users</strong>; anonymous visitors then get the login screen.</p>
+<p>The guest account itself cannot be deleted: that would silently unpublish the
+repository and lose its home folder setting.</p>
+<h2 id="which-files-does-the-guest-see">Which files does the guest see?</h2>
+<p>The guest&#39;s <strong>home folder</strong>, which starts as <code>/</code> — the whole storage root. Before
+enabling guest access, point it at a subfolder so only that folder is published:</p>
+<ol>
+<li><strong>Admin → Users → Guest → Edit</strong></li>
+<li>change <strong>Home</strong>, then <strong>Save</strong></li>
+<li>now click <strong>Enable</strong></li>
+</ol>
+<p>The guest is confined to that folder exactly like any user.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#turning-it-on">Turning it on</a></li>
+<li><a href="#what-guests-can-do">What guests can do</a></li>
+<li><a href="#scope">Scope</a></li>
+<li><a href="#signing-in">Signing in</a></li>
+<li><a href="#deleting-the-guest">Deleting the guest</a></li>
+<li><a href="#which-files-does-the-guest-see">Which files does the guest see?</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../logging/index.html"><span>Previous</span>Event log</a>
+<a class="next" href="../sso/index.html"><span>Next</span>Single sign-on from other apps</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

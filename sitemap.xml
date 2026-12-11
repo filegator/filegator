@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>/license/</loc></url>
+  <url><loc>/upgrading/</loc></url>
+  <url><loc>/install/</loc></url>
+  <url><loc>/first-steps/</loc></url>
+  <url><loc>/configuration/</loc></url>
+  <url><loc>/docker/</loc></url>
+  <url><loc>/api/</loc></url>
+  <url><loc>/storage/</loc></url>
+  <url><loc>/users/</loc></url>
+  <url><loc>/authentication/</loc></url>
+  <url><loc>/database/</loc></url>
+  <url><loc>/logging/</loc></url>
+  <url><loc>/guest-access/</loc></url>
+  <url><loc>/sso/</loc></url>
+  <url><loc>/subpath/</loc></url>
+  <url><loc>/customising/</loc></url>
+  <url><loc>/development/</loc></url>
+  <url><loc>//</loc></url>
+</urlset>

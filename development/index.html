@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Development — FileGator</title>
+<meta name="description" content="Nothing else: no Node, no PHP, no build step for the frontend bundle.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a class="active" aria-current="page" href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<h2 id="requirements">Requirements</h2>
+<ul>
+<li><strong>Go</strong> — the version in <code>go.mod</code>, which CI reads directly. Nothing else: no Node, no PHP, no build step for the frontend bundle.</li>
+<li>Dependencies are <strong>vendored</strong> (about 9 MB), so the build works offline.</li>
+</ul>
+<h2 id="layout">Layout</h2>
+<pre><code>main.go                     flags, config load, start
+internal/
+  router/                   custom HTTP router with a base path
+  config/                   config.json load/save/validate
+  security/                 sessions, CSRF, IP lists, headers
+  auth/                     shared user types; jsonfile/, ldap/, sql/
+  storage/                  shared FS types; local/, sftp/, s3/
+  api/                      user endpoints
+    httpx/                  response envelope, error codes, session helper
+    admin/                  /api/admin endpoints
+  archiver/                 zip create/extract, zip-slip protection
+  search/                   depth-first name search
+  logger/                   JSON Lines event log
+  app/                      wiring, routing, embedded frontend
+    frontend/               HTML, CSS, ES modules, translations
+  apidoc/                   generates the endpoint tables in api.md
+  docsite/                  builds this documentation website
+docs/
+  content/                  the pages (Markdown)
+  static/                   the bundled Liberation Sans font
+repository/                 default storage root (runtime data)
+</code></pre>
+<p>The page directory follows the <code>internal/&lt;feature&gt;/&lt;feature&gt;.go</code> convention,
+with a <code>_test.go</code> beside it. Backends that can be swapped live in a subpackage and
+implement a shared interface, so handlers never import a concrete one.</p>
+<h2 id="commands">Commands</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Command</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>make build</code></td><td>Build <code>bin/filegator</code></td></tr>
+<tr><td><code>make run</code></td><td>Build and run (<code>ADDR=</code>, <code>CONFIG=</code>, <code>BASE_PATH=</code>)</td></tr>
+<tr><td><code>make watch</code></td><td>Rebuild and restart on change</td></tr>
+<tr><td><code>make test</code></td><td><code>go test ./...</code></td></tr>
+<tr><td><code>make lint</code></td><td><code>gofmt</code> check plus <code>go vet</code></td></tr>
+<tr><td><code>make fmt</code></td><td>Format everything</td></tr>
+<tr><td><code>make docs</code></td><td>Regenerate the endpoint tables, then build the documentation website into <code>docs-site/</code></td></tr>
+<tr><td><code>make docs-check</code></td><td>Fail on a stale endpoint table or a broken docs link</td></tr>
+<tr><td><code>make clean</code></td><td>Remove <code>bin/</code></td></tr>
+</tbody>
+</table>
+</div>
+<p>The Makefile pins Go&#39;s cache, module cache, GOPATH and telemetry under
+<code>/tmp/filegator-*</code>, so a build never writes into the checkout even when <code>HOME</code>
+points at it. Running <code>go</code> <strong>directly</strong> can still create <code>./.cache</code>,
+<code>./.config</code> and <code>./go</code>; all three are git-ignored.</p>
+<h2 id="running-locally">Running locally</h2>
+<pre><code class="language-sh">make run
+</code></pre>
+<p>Then open <a href="http://127.0.0.1:8080">http://127.0.0.1:8080</a> and sign in as <code>admin</code> / <code>admin123</code>.</p>
+<p>The first start creates <code>private/users.json</code> from the sample. Change the
+password, or the server logs a warning at every start.</p>
+<p><code>make watch</code> starts the server as a background job, so it passes <code>-init</code>: bash
+gives a background job no terminal on stdin, and the first-start question would
+otherwise refuse to start on a fresh checkout. <code>make run</code> still asks, because it
+runs in the foreground.</p>
+<p>Under a subpath:</p>
+<pre><code class="language-sh">make run BASE_PATH=/browser
+</code></pre>
+<h2 id="working-on-the-container">Working on the container</h2>
+<p>The image is built with <code>docker buildx</code> directly — there is no <code>make</code> target for
+it:</p>
+<pre><code class="language-sh">docker buildx build --load -t filegator/filegator:v8.x.x .
+docker run --rm -p 127.0.0.1:8080:8080 -v filegator-data:/data filegator/filegator:v8.x.x
+</code></pre>
+<p>The <code>Dockerfile</code> is deliberately small: a <code>golang</code> builder with the <strong>vendored</strong>
+modules and <code>GOPROXY=off</code>, then a pinned <code>alpine</code> that runs as an unprivileged
+user (UID 65532). Things worth knowing while writing code:</p>
+<ul>
+<li><strong>The image has a shell</strong>, so nothing is forbidden by it any more. Keep the server free of shelling out anyway: a command that is missing on a slim image fails only in production, and the binary should not depend on the base having it. Password reset runs <code>stty</code> when there is a terminal and reads stdin when there is not.</li>
+<li><strong>The installation is <code>/data</code></strong>, so its paths are <code>/data/private/...</code>.</li>
+<li><strong>The image runs as UID/GID 65532</strong> — a bare numeric ID, no <code>passwd</code> entry, and cannot chown a mount from inside.</li>
+<li><strong>Sources are copied by name, never <code>COPY . .</code></strong>, so runtime state cannot reach a layer. A new top-level build input has to be added to that list.</li>
+<li><strong>The builder is <code>FROM --platform=$BUILDPLATFORM</code></strong> and cross-compiles with <code>GOOS</code>/<code>GOARCH</code> from <code>TARGETOS</code>/<code>TARGETARCH</code>, and the runtime stage has no <code>RUN</code> at all — only <code>COPY</code>. Either of those wrong means buildx runs a foreign-architecture command and fails with <code>exec /bin/sh: exec format error</code> on a host without qemu. No emulation is needed: Go cross-compiles, and the runtime just unpacks files.</li>
+</ul>
+<p>A release is published by <code>.github/workflows/ci-dockerhub.yml</code> on every <code>v8*</code>
+tag: one buildx job builds all five platforms and pushes
+<code>filegator/filegator:&lt;tag&gt;</code> and the moving <code>filegator/filegator:v8</code>, plus
+<code>filegator/filegator:latest</code> for a final release (a tag without <code>-</code>). The job
+repeats <code>make lint</code>, <code>go test</code>, <code>make docs-check</code> and <code>make build</code> before
+logging in, because a tag push does not run the Tests workflow and <code>needs</code>
+cannot cross workflow files; a red tag publishes nothing.
+The workflow has no QEMU setup step for the reason above; if
+the Dockerfile ever gains a foreign-architecture <code>RUN</code>, that absence turns into
+a real failure instead of being masked by emulation.</p>
+<p><code>.github/workflows/release.yml</code> runs on the same tags and publishes the
+binaries themselves: one archive per target named
+<code>filegator_&lt;tag&gt;_&lt;os&gt;_&lt;platform&gt;.tar.gz</code> (<code>.zip</code> on Windows) plus
+<code>SHA256SUMS</code>, attached to the GitHub release. It covers the five Linux
+platforms, macOS on amd64 and arm64, and Windows on amd64. It uses the tag trigger for the same reasons as the
+Docker job, and because GitHub only runs <code>release</code>-triggered workflows from the
+default branch. It runs the same lint, test and docs checks before building,
+and waits for the release to exist before uploading, so publishing the tag and
+the release in either order works.</p>
+<p>Both release workflows write the pushed tag into <code>internal/version.Version</code>
+before any check or build, then confirm it with
+<code>TestVersionMatchesReleaseTag</code> and <code>FILEGATOR_RELEASE_TAG</code> set to the tag.
+<code>version.go</code> is the development default (<code>dev</code>); it is not bumped for a release,
+and a local build reports <code>dev</code>. The Docker build takes the same value as
+<code>--build-arg VERSION</code>; omit it and the image reports <code>dev</code>.</p>
+<p><code>docs/content/docker.md</code> is the operator&#39;s page: volumes, ownership, a proxy in
+front, and upgrading. Change it in the same commit as the <code>Dockerfile</code>.</p>
+<h2 id="tests">Tests</h2>
+<pre><code class="language-sh">make test
+</code></pre>
+<p>Every package has <code>_test.go</code> files. API tests build a real server with
+<code>httptest</code> and a temporary storage root, so they exercise routing, permissions,
+CSRF and confinement together rather than in isolation.</p>
+<p>The frontend has <strong>no test runner and no Node</strong>. It is covered by Go tests
+only — the asset and module checks in <code>internal/app/app_test.go</code> and
+<code>internal/app/modules_test.go</code>:</p>
+<ul>
+<li>Tests that fetch the page and assert every asset it references is actually served</li>
+<li>Assertions on the <strong>served</strong> JavaScript: each module responds, and the text it must contain (an <code>export function</code>, a class name) is present</li>
+<li><code>TestModuleImportsResolve</code>, which walks every <code>.js</code> import and fails on a missing target or a bare specifier — the two mistakes no bundler is present to catch</li>
+<li>Checks that missing assets answer with the right content type, that <code>HEAD</code> works, and that the 404 body never repeats the requested path — the content type is chosen from that path, so echoing it would make an <code>.html</code> or <code>.svg</code> request a document written by the caller</li>
+</ul>
+<p>Logic that deserves real tests is kept out of the DOM (see below) so it stays
+reviewable, but it is exercised by reading the module rather than executing it.
+Nothing in the toolchain runs JavaScript; the browser is the only runtime.</p>
+<p>If a piece of logic genuinely needs to be executed in a test, the answer is to
+make the Go side responsible for it, or to assert on its observable output over
+HTTP — not to introduce a JavaScript runtime.</p>
+<p>A nightly <code>govulncheck</code> scan (<code>.github/workflows/vuln.yml</code>, 04:17 UTC, plus
+manual dispatch) checks the module graph against the Go vulnerability database
+and fails on a vulnerability a call path can reach. Advisories appear against
+code that is already committed, which is why it runs on a schedule rather than
+on a pull request. It is the one CI job that reaches the network: govulncheck
+resolves its own tool and the module graph, so <code>GOFLAGS</code> is cleared and
+<code>GOPROXY</code> points at the public proxy for that job only.</p>
+<p>Dependabot (<code>.github/dependabot.yml</code>) opens one grouped Go dependency pull
+request per day. It updates <code>go.mod</code>, <code>go.sum</code> and <code>vendor/</code> together, so the
+pull request builds offline like any other, and the Tests workflow runs on it.
+A second grouped pull request covers the <code>golang</code> and <code>alpine</code> base images in
+the <code>Dockerfile</code>; it proposes pinned versions, never <code>latest</code>. It never merges:
+review it like a hand-written change. Security updates are turned on in the
+repository&#39;s code security settings and are separate from the version updates
+configured there.</p>
+<h2 id="frontend-conventions">Frontend conventions</h2>
+<ul>
+<li><strong>ES modules only</strong>, no framework, no bundler. <code>js/app.js</code> is the entry point.</li>
+<li><code>js/modules/</code> holds reusable logic, <code>js/views/</code> one file per screen.</li>
+<li><strong>Keep logic out of the DOM</strong> where you can. <code>upload.js</code> is a queue with no DOM access and <code>upload_panel.js</code> renders it; that split is why upload behaviour can be tested at all.</li>
+<li><strong>Every URL goes through <code>api.url()</code>.</strong> Never write <code>/api/...</code> directly: the app can be mounted under a prefix, and <code>url()</code> is the only place that knows.</li>
+<li>Dialogs are built from <code>dialogRoot()</code> / <code>openDialog()</code> so they behave the same way everywhere: × button, Escape, and backdrop tap all dismiss.</li>
+<li>The layout is <strong>mobile-first</strong>. The file table becomes cards below 560px, touch targets are at least 44px, and inputs are 16px so iOS does not zoom.</li>
+<li><strong>The administration area is English only</strong> (decision 2026-10-27): its labels are plain English strings in <code>views/admin.js</code>, not <code>t()</code> keys, and it has no entries in <code>translations/</code>. The file browser and the login screen are translated.</li>
+<li><strong>Translations are words, not layout.</strong> Every visible string a user sees goes through <code>t(&#34;...&#34;)</code>, and <code>english.json</code> is the key set: a new string is added there and translated in every language file in the same change. Do not put arrows or other directional punctuation in a translated string — the back arrow in the administration area is a <code>&lt;span&gt;</code> beside <code>t(&#34;Back&#34;)</code>, because a left arrow is wrong in a right-to-left language. <code>internal/app/translations_test.go</code> fails when a file&#39;s keys differ from English, when a <code>t(&#34;...&#34;)</code> call names a key English does not have, or when a translation drops a <code>{0}</code> placeholder.</li>
+</ul>
+<h2 id="configuration-and-first-start">Configuration and first start</h2>
+<p><code>config.json</code> is optional: a missing file means built-in defaults. On a
+writable folder it is created on the first start, because it carries the session
+key, and it is replaced atomically on every save. A folder that does not exist
+yet counts as writable when it can be created, so a binary started in an empty
+directory works on the first run. A save that cannot be persisted is <strong>refused</strong>
+(<code>409</code>, code <code>read_only_config</code>): the change applies to the running server, but
+the caller is told it will not survive a restart, and <code>Store.Why()</code> names the
+cause instead of only saying &#34;read-only&#34;.</p>
+<p><strong>The local free-space guard is a filesystem limit, not a per-user quota.</strong>
+<code>storage.min_free_percent</code> (default <code>10</code>, <code>0</code> disables) refuses uploads, new
+files, saves, copies, zip and unzip while the disk holding the local storage
+root is below that percentage. The size of an upload, save, zip or unzip is
+reserved before it starts where known; copy enforces the allowance during its
+own tree walk rather than measuring the tree first. A write budget stops an
+unknown size from crossing the reserve; rename, move, delete, chmod and mkdir
+stay available for recovery. A probe failure allows the write, because the
+operating system still refuses a genuinely full disk and a broken probe must not
+make the file manager read-only. The setting is on <strong>Admin → Files</strong>.</p>
+<p><strong>Inline downloads revalidate; attachments are never cached.</strong>
+<code>/api/files/batch</code> and non-inline <code>/api/files/download</code> responses send
+<code>Cache-Control: no-store</code>; a file replaced at the same path must be fetched
+again rather than shown from a cache. An inline response — a PDF, image, video,
+or anything listed in <code>download_inline</code> — sends <code>private, no-cache</code> with a weak
+<code>ETag</code> and <code>Last-Modified</code>. The browser may keep the body, but it must ask
+before every reuse: an unchanged file answers <code>304</code>, and a replaced file answers
+<code>200</code> with the new bytes. <code>private</code> keeps an authenticated body out of shared
+proxies, and <code>Vary: Cookie</code> keeps a private cache from reusing one session&#39;s
+copy for another. There is no cache lifetime to configure: a <code>max-age</code> window
+would show stale content for its duration. The validator is metadata-based
+(S3&#39;s object ETag, otherwise size and modification time) and scoped to the
+authenticated user and storage backend, because the URL is the same for every
+user and a browser&#39;s private cache is not keyed by session. It is deliberately
+not a content hash: that would read the whole file on every request.</p>
+<p><strong>There is no <code>config.json.sample</code></strong>, though there is a <code>users.json.sample</code>.
+A sample would carry a session key identical on every install, or become a
+second description of the defaults that drifts. The reference is the
+<strong>Complete example</strong> block in <code>docs/content/configuration.md</code>, and
+<code>internal/config/example_test.go</code> keeps it equal to <code>config.Default()</code> in both
+directions — a new default must be added there in the same change. The options
+inside <code>sftp</code>, <code>s3</code>, <code>ldap</code> and <code>sql</code> are exempt from that check because their
+own pages document them; the example still has to name each backend.</p>
+<p>A first start records what it created as <strong>startup notes</strong> — the configuration
+file, the storage folder, the users file copied from the sample — and the
+cases it could not resolve: a read-only configuration, a users file that cannot
+be created. They appear in the notice bar for administrators and are empty on a
+warm start. Because they travel in <code>/api/config</code>, a note must never name a
+configured users file.</p>
+<p>The first start is a <strong>decision</strong>: the binary asks before creating anything, and
+<code>-init</code> creates without asking. Answering no, or having no terminal and no
+<code>-init</code>, means it does not start at all. <code>app.ResolveInit</code> holds the rule and is
+tested without a terminal.</p>
+<h2 id="adding-a-storage-backend">Adding a storage backend</h2>
+<p>Implement <code>storage.Storage</code> (<code>Scope</code>, <code>EnsureDir</code>, <code>Description</code>,
+<code>Capabilities</code>) and the <code>storage.FS</code> it returns. Map the backend&#39;s errors onto
+the shared sentinels (<code>ErrNotFound</code>, <code>ErrPermission</code>, <code>ErrExists</code>, …) so
+handlers respond identically. Confinement must be enforced <strong>in the backend</strong>,
+not in the HTTP layer.</p>
+<p><code>Capabilities</code> decides what the UI hides: no <code>Chmod</code> means no permission action,
+no <code>ServerBrowse</code> means no host folder picker. A backend with a filesystem can
+implement <code>storage.SpaceReporter</code> and report <code>FreeSpace: true</code>; the local
+backend does, and the free-space guard applies only to a backend that reports
+it. SFTP and S3 do not report free space in this release.</p>
+<h2 id="adding-an-auth-provider">Adding an auth provider</h2>
+<p>Implement <code>auth.Provider</code>. Unsupported operations return <code>auth.ErrUnsupported</code>,
+and <code>Capabilities</code> tells the admin UI which actions to hide — that is how LDAP
+disables user management without a special case in the handlers.</p>
+<p><code>SessionFingerprint</code> must change whenever something that matters to
+authorisation changes, so existing sessions are invalidated.</p>
+<h2 id="working-rules-and-history">Working rules and history</h2>
+<p>The rules for working on the code — guidelines, conventions and the reasons
+behind them — live in <code>AGENTS.md</code> for contributors. It holds the rules in force
+only: a decision is folded into the section it governs rather than kept in a
+log, so there is nothing to read past.</p>
+<p><strong>Everything that differs from FileGator 7 — what carries over, what is new and
+what is deliberately missing — lives on one page,
+<a href="../upgrading/index.html">Upgrading and what&#39;s new</a>.</strong> A behaviour that
+changes in a later release updates that page too, in the same change, so there
+is exactly one place where a reader can compare versions.</p>
+<p>The feature pages elsewhere in these docs describe FileGator 8 as it is, without
+history: how a setting works today, not what it replaced.</p>
+<h2 id="documentation">Documentation</h2>
+<p>Docs are Markdown in <code>docs/content/</code>; <code>.md</code> files are the source of truth and
+the site is generated, never edited by hand.</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Command</th><th>Does</th></tr></thead>
+<tbody>
+<tr><td><code>make docs</code></td><td>Regenerate the endpoint tables in <code>api.md</code>, then build the site into <code>docs-site/</code></td></tr>
+<tr><td><code>make docs-serve</code></td><td>Build the site and serve it on <a href="http://127.0.0.1:8099">http://127.0.0.1:8099</a></td></tr>
+<tr><td><code>make docs-check</code></td><td>Fail on a stale endpoint table, a broken link or a missing anchor</td></tr>
+</tbody>
+</table>
+</div>
+<p>These are three intentions, not four: <strong>preview</strong> (<code>docs-serve</code>), <strong>publish</strong>
+(<code>docs</code>), and <strong>verify</strong> (<code>docs-check</code>, which is what CI runs). <code>docs</code> is the
+one that regenerates the endpoint tables first, so a built site never shows a
+table belonging to a previous version of the router.</p>
+<p><code>docs-serve</code> builds once and then serves <code>docs-site/</code>; it does not watch. After
+editing a page, stop it and run it again.</p>
+<p>The site is built by <strong><code>internal/docsite</code></strong>, in Go: no Hugo, no Node, no theme
+to install. A page starts with a small front matter block (<code>title</code>, <code>weight</code>)
+and the body is the Markdown subset in <code>internal/docsite/markdown.go</code> —
+headings, paragraphs, fenced code, tables, quotes, nested lists, links, bold and
+italics. A construct it does not know is printed as written rather than
+dropped, and <code>docs-check</code> is what catches that before a reader does.</p>
+<p>Two rules keep the docs honest:</p>
+<ul>
+<li><strong>the endpoint tables in <code>api.md</code> are generated</strong> from the router (<code>internal/apidoc</code>), so a new endpoint cannot be missing from the page;</li>
+<li><strong>every link and anchor is checked</strong> by <code>docs-check</code>, this includes links between pages and links to a section on the same page. The checker is <code>internal/docsite</code>&#39;s <code>verify</code>, and it has its own tests: an earlier version resolved same-page anchors against the home page and reported nothing.</li>
+</ul>
+<p>The site is published by <code>.github/workflows/docs.yml</code> on every push to <code>main</code>.
+It runs <code>docs-check</code>, builds with <code>make docs</code>, adds <code>.nojekyll</code> and a <code>CNAME</code>
+for <code>docs.filegator.io</code>, then force-pushes the result to the <code>gh-pages</code> branch,
+which GitHub Pages serves (Settings → Pages → Deploy from a branch). The branch
+holds exactly the built site, so a page deleted from <code>docs/content/</code> does not
+linger there. An unchanged build adds no commit. Publishing is a plain
+<code>git push</code> with the workflow token: no third-party action is involved, and the
+job needs <code>contents: write</code>.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#requirements">Requirements</a></li>
+<li><a href="#layout">Layout</a></li>
+<li><a href="#commands">Commands</a></li>
+<li><a href="#running-locally">Running locally</a></li>
+<li><a href="#working-on-the-container">Working on the container</a></li>
+<li><a href="#tests">Tests</a></li>
+<li><a href="#frontend-conventions">Frontend conventions</a></li>
+<li><a href="#configuration-and-first-start">Configuration and first start</a></li>
+<li><a href="#adding-a-storage-backend">Adding a storage backend</a></li>
+<li><a href="#adding-an-auth-provider">Adding an auth provider</a></li>
+<li><a href="#working-rules-and-history">Working rules and history</a></li>
+<li><a href="#documentation">Documentation</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../customising/index.html"><span>Previous</span>Customising the interface</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>

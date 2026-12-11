@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FileGator — Documentation for FileGator v8</title>
+<meta name="description" content="FileGator is a self-hosted web file manager: one binary, no runtime dependencies, and a browser interface for browsing, uploading and editing files on your own server.">
+<link rel="icon" href="img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="index.html">
+      <img class="brand-logo" data-light="img/filegator-logo.svg"
+           data-dark="img/filegator-logo-dark.svg"
+           src="img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a class="active" aria-current="page" href="index.html">FileGator</a></li>
+<li><a href="license/index.html">License and contributing</a></li>
+<li><a href="upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="install/index.html">Installation</a></li>
+<li><a href="first-steps/index.html">First five minutes</a></li>
+<li><a href="configuration/index.html">Configuration</a></li>
+<li><a href="docker/index.html">Docker</a></li>
+<li><a href="api/index.html">HTTP API</a></li>
+<li><a href="storage/index.html">Storage backends</a></li>
+<li><a href="users/index.html">Users, roles and permissions</a></li>
+<li><a href="authentication/index.html">Authentication</a></li>
+<li><a href="database/index.html">Database users</a></li>
+<li><a href="logging/index.html">Event log</a></li>
+<li><a href="guest-access/index.html">Guest access</a></li>
+<li><a href="sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="subpath/index.html">Running under a subpath</a></li>
+<li><a href="customising/index.html">Customising the interface</a></li>
+<li><a href="development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator is a self-hosted web file manager: one binary, no runtime
+dependencies, and a browser interface for browsing, uploading and editing files
+on your own server.</p>
+<ul>
+<li><strong>Single binary.</strong> Go, standard library plus four vendored dependencies, one file to deploy and one process to run.</li>
+<li><strong>No build step for the frontend.</strong> Plain HTML, CSS and ES modules served from the binary itself.</li>
+<li><strong>Your files stay ordinary files.</strong> Any existing folder can be managed; the app writes no index, no metadata and no hidden files into it.</li>
+<li><strong>Accounts and files are ordinary data.</strong> <code>private/users.json</code> holds the accounts, any folder on the server can be the storage root, and nothing FileGator-specific is written into it.</li>
+<li><strong>Mobile-friendly.</strong> The listing becomes one-line rows on a phone, dialogs become bottom sheets, and every control is at least 44px tall.</li>
+</ul>
+<h2 id="start-here">Start here</h2>
+<ul>
+<li><a href="upgrading/index.html">Upgrading and what&#39;s new</a> — coming from FileGator 7: how to upgrade, what carries over, what is new and what is missing</li>
+<li><a href="first-steps/index.html">First five minutes</a> — password, storage root, a user, and HTTPS, in that order</li>
+<li><a href="install/index.html">Installation</a> — build, run, the folder layout, and running it as a service</li>
+<li><a href="docker/index.html">Docker</a> — the container image: volumes, ownership, a proxy in front, and upgrading it</li>
+<li><a href="configuration/index.html">Configuration</a> — every setting in <code>config.json</code>, including the ones with no admin screen</li>
+<li><a href="users/index.html">Users, roles and permissions</a> — accounts, home folders and confinement</li>
+</ul>
+<h2 id="setting-it-up">Setting it up</h2>
+<ul>
+<li><a href="storage/index.html">Storage backends</a> — local, SFTP or S3</li>
+<li><a href="authentication/index.html">Authentication</a> — users file, LDAP, MySQL, PostgreSQL</li>
+<li><a href="database/index.html">Database users</a> — the SQL schema</li>
+<li><a href="guest-access/index.html">Guest access</a> — publish a folder without a login</li>
+<li><a href="subpath/index.html">Running under a subpath</a> — serving from <code>example.com/browser/</code></li>
+<li><a href="sso/index.html">Single sign-on from other apps</a> — let a CMS or panel log users in</li>
+<li><a href="customising/index.html">Customising the interface</a> — logo, title, colours, and serving an edited copy without rebuilding</li>
+</ul>
+<h2 id="operating-it">Operating it</h2>
+<ul>
+<li><a href="logging/index.html">Event log</a> — sign-ins, changes and refusals, in JSON Lines</li>
+<li><a href="api/index.html">HTTP API</a> — the JSON endpoints</li>
+<li><a href="development/index.html">Development</a> — layout, tests and conventions</li>
+</ul>
+<h2 id="project">Project</h2>
+<ul>
+<li><a href="license/index.html">License and contributing</a> — MIT, and signing off your commits</li>
+</ul>
+<h2 id="what-it-does">What it does</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th></th><th></th></tr></thead>
+<tbody>
+<tr><td>Browsing</td><td>Folders, breadcrumbs, folder tree, search across the whole home folder, column sorting</td></tr>
+<tr><td>Files</td><td>Upload (resumable, pausable), download, rename, move, copy, delete, permissions</td></tr>
+<tr><td>Archives</td><td>Zip a selection, extract an archive, download many files as one zip</td></tr>
+<tr><td>Preview</td><td>Image gallery with keyboard and swipe navigation; PDFs inline</td></tr>
+<tr><td>Editing</td><td>Text editor for the extensions you allow, with Ctrl/Cmd+S</td></tr>
+<tr><td>Admin</td><td>Users, interface, file handling, security, repository and auth, all from the browser</td></tr>
+<tr><td>Security</td><td>Signed-cookie sessions, CSRF protection, IP allow/deny lists, lockout, event log</td></tr>
+</tbody>
+</table>
+</div>
+<p>Deletion is permanent — there is no trash — and nothing is ever overwritten
+without being asked first.</p>
+<h2 id="access-without-accounts">Access without accounts</h2>
+<p>Two ways to reach files without signing in, both <strong>off until you turn them on</strong>:</p>
+<ul>
+<li><a href="guest-access/index.html">Guest access</a> — anonymous visitors browse and download as the <code>guest</code> account, read-only.</li>
+<li><a href="sso/index.html">Single sign-on</a> — another application signs a ticket and FileGator opens a session for that user.</li>
+</ul>
+<p>Public share links are <strong>not implemented</strong>.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#start-here">Start here</a></li>
+<li><a href="#setting-it-up">Setting it up</a></li>
+<li><a href="#operating-it">Operating it</a></li>
+<li><a href="#project">Project</a></li>
+<li><a href="#what-it-does">What it does</a></li>
+<li><a href="#access-without-accounts">Access without accounts</a></li>
+</ul>
+</nav>
+
+</main>
+</div>
+<script src="search.js"></script>
+</body>
+</html>
