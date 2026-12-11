@@ -15,11 +15,14 @@
 package s3
 
 import (
-	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"io/fs"
+	"os"
 	"path"
 	"sort"
 	"strings"
@@ -494,32 +497,79 @@ func (s *Scope) Exists(p string) bool {
 	return err == nil
 }
 
-// writer buffers a file and uploads it on Close.
+// writer spools a file to a temporary file and uploads it on Close.
+//
+// A buffer in memory would hold a whole object, and a single PUT may be up to
+// 5 GiB, so one large file could exhaust the heap. The spool keeps memory
+// bounded; it is removed after the upload or after a failed write.
 type writer struct {
 	client *client
 	key    string
-	buf    bytes.Buffer
+	file   *os.File
+	hash   hash.Hash
+	size   int64
+	failed bool
 	closed bool
 }
 
-// Write appends to the buffer.
+// Write appends to the spool.
 func (w *writer) Write(p []byte) (int, error) {
 	if w.closed {
 		return 0, errors.New("s3: writer is closed")
 	}
-	if int64(w.buf.Len()+len(p)) > maxSinglePut {
+	if w.failed {
+		return 0, errors.New("s3: writer has failed")
+	}
+	if w.size+int64(len(p)) > maxSinglePut {
+		w.failed = true
 		return 0, fmt.Errorf("s3: object exceeds the %d GiB single-upload limit", maxSinglePut>>30)
 	}
-	return w.buf.Write(p)
+	if w.file == nil {
+		f, err := os.CreateTemp("", "filegator-s3-*")
+		if err != nil {
+			w.failed = true
+			return 0, fmt.Errorf("s3: create spool: %w", err)
+		}
+		w.file = f
+		w.hash = sha256.New()
+	}
+	n, err := w.file.Write(p)
+	if n > 0 {
+		w.hash.Write(p[:n])
+		w.size += int64(n)
+	}
+	if err != nil {
+		w.failed = true
+	}
+	return n, err
 }
 
-// Close uploads the object.
+// Close uploads the spooled object. A failed write leaves the object
+// unpublished and only discards the spool.
 func (w *writer) Close() error {
 	if w.closed {
 		return nil
 	}
 	w.closed = true
-	return w.client.putObject(w.key, w.buf.Bytes(), "")
+	if w.failed {
+		if w.file != nil {
+			w.file.Close()
+			os.Remove(w.file.Name())
+		}
+		return nil
+	}
+	if w.file == nil {
+		return w.client.putObject(w.key, nil, "")
+	}
+	name := w.file.Name()
+	defer func() {
+		w.file.Close()
+		os.Remove(name)
+	}()
+	if _, err := w.file.Seek(0, io.SeekStart); err != nil {
+		return fmt.Errorf("s3: rewind spool: %w", err)
+	}
+	return w.client.putObjectStream(w.key, w.file, w.size, hex.EncodeToString(w.hash.Sum(nil)))
 }
 
 // baseName returns the last segment of a virtual path.

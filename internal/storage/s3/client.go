@@ -81,6 +81,17 @@ func newClient(cfg config.S3) (*client, error) {
 // part of the signature: a request that adds one afterwards is rejected with
 // SignatureDoesNotMatch.
 func (c *client) request(method, key string, query url.Values, body []byte, contentType string, extra map[string]string) (*http.Request, error) {
+	if body == nil {
+		return c.requestWithBody(method, key, query, nil, 0, sha256Empty, contentType, extra)
+	}
+	return c.requestWithBody(method, key, query, bytes.NewReader(body), int64(len(body)), hashHex(body), contentType, extra)
+}
+
+// requestWithBody builds a signed request whose payload is read from body. size
+// is its length (0 when body is nil) and payloadHash is its SHA-256, which SigV4
+// signs. A known size is set as Content-Length, so a spooled file is sent
+// without buffering it in memory.
+func (c *client) requestWithBody(method, key string, query url.Values, body io.Reader, size int64, payloadHash, contentType string, extra map[string]string) (*http.Request, error) {
 	u := *c.endpoint
 	if c.pathStyle {
 		u.Path = "/" + c.bucket
@@ -95,15 +106,12 @@ func (c *client) request(method, key string, query url.Values, body []byte, cont
 	}
 	u.RawQuery = encodeQuery(query)
 
-	var reader io.Reader
-	payloadHash := sha256Empty
-	if body != nil {
-		reader = bytes.NewReader(body)
-		payloadHash = hashHex(body)
-	}
-	req, err := http.NewRequest(method, u.String(), reader)
+	req, err := http.NewRequest(method, u.String(), body)
 	if err != nil {
 		return nil, err
+	}
+	if body != nil {
+		req.ContentLength = size
 	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
@@ -169,6 +177,21 @@ func (c *client) putObject(key string, body []byte, contentType string) error {
 		return fmt.Errorf("s3: object is larger than the %d GiB single-upload limit", maxSinglePut>>30)
 	}
 	req, err := c.request(http.MethodPut, key, nil, body, contentType, nil)
+	if err != nil {
+		return err
+	}
+	_, _, err = c.do(req)
+	return err
+}
+
+// putObjectStream stores one object read from r. size and payloadHash describe
+// the content; the writer uses this for a spooled file so an object never has
+// to fit in memory.
+func (c *client) putObjectStream(key string, r io.Reader, size int64, payloadHash string) error {
+	if size > maxSinglePut {
+		return fmt.Errorf("s3: object is larger than the %d GiB single-upload limit", maxSinglePut>>30)
+	}
+	req, err := c.requestWithBody(http.MethodPut, key, nil, r, size, payloadHash, "", nil)
 	if err != nil {
 		return err
 	}

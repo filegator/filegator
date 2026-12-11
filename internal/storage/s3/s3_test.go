@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
 	"sync"
@@ -626,9 +627,18 @@ func TestS3Description(t *testing.T) {
 
 func TestS3WriterLimit(t *testing.T) {
 	w := &writer{client: &client{}}
-	// Simulate a buffer near the limit without allocating it.
-	w.buf.WriteString(strings.Repeat("a", 1))
-	if _, err := w.Write(make([]byte, 1024)); err != nil {
-		t.Errorf("small write failed: %v", err)
+	if _, err := w.Write([]byte("a")); err != nil {
+		t.Fatalf("small write failed: %v", err)
+	}
+	t.Cleanup(func() {
+		if w.file != nil {
+			w.file.Close()
+			os.Remove(w.file.Name())
+		}
+	})
+	// Simulate a spool at the limit without allocating 5 GiB.
+	w.size = maxSinglePut
+	if _, err := w.Write([]byte("b")); err == nil {
+		t.Error("write past the single-upload limit was accepted")
 	}
 }

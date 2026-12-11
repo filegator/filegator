@@ -270,6 +270,73 @@ func TestUploadExceedsMaxSize(t *testing.T) {
 	}
 }
 
+// TestUploadRejectsLyingTotalSize covers the declared size being a hint: the
+// server must enforce the limit on the bytes actually staged, not on what the
+// client says the file will be.
+func TestUploadRejectsLyingTotalSize(t *testing.T) {
+	w := uploadEnv(t)
+	if err := w.srv.Config.Update(func(c *config.Config) error {
+		c.Frontend.UploadMaxSize = 10
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := w.uploadChunk(map[string]string{
+		"resumableFilename":     "big.txt",
+		"resumableRelativePath": "/",
+		"resumableIdentifier":   "liar",
+		"resumableChunkNumber":  "1",
+		"resumableTotalChunks":  "1",
+		"resumableTotalSize":    "1",
+	}, []byte("this is definitely longer than ten bytes"))
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status %d, want 413 (body %s)", rec.Code, rec.Body)
+	}
+	if w.exists("/big.txt") {
+		t.Error("oversized file was stored")
+	}
+	if got := w.stagingParts("liar"); got != 0 {
+		t.Errorf("staged parts = %d, want the rejected chunk removed", got)
+	}
+}
+
+// TestUploadRejectsCumulativeChunksOverLimit is the multi-chunk form: each
+// chunk looks small against the declared total, but together they cross the
+// limit and the staged bytes are what count.
+func TestUploadRejectsCumulativeChunksOverLimit(t *testing.T) {
+	w := uploadEnv(t)
+	if err := w.srv.Config.Update(func(c *config.Config) error {
+		c.Frontend.UploadMaxSize = 10
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	fields := func(chunk string) map[string]string {
+		return map[string]string{
+			"resumableFilename":     "two.txt",
+			"resumableRelativePath": "/",
+			"resumableIdentifier":   "cumulative",
+			"resumableChunkNumber":  chunk,
+			"resumableTotalChunks":  "2",
+			"resumableTotalSize":    "1",
+		}
+	}
+	if rec := w.uploadChunk(fields("1"), []byte("12345678")); rec.Code != http.StatusOK {
+		t.Fatalf("first chunk: status %d body %s", rec.Code, rec.Body)
+	}
+	if rec := w.uploadChunk(fields("2"), []byte("12345678")); rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("second chunk: status %d, want 413 (body %s)", rec.Code, rec.Body)
+	}
+	if w.exists("/two.txt") {
+		t.Error("oversized file was stored")
+	}
+	if got := w.stagingParts("cumulative"); got != 1 {
+		t.Errorf("staged parts = %d, want the first chunk only", got)
+	}
+}
+
 func TestUploadInvalidMetadata(t *testing.T) {
 	w := uploadEnv(t)
 	base := map[string]string{

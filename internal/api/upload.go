@@ -123,19 +123,30 @@ func (s *Server) Upload(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest, "chunk file is missing"))
 		return
 	}
-	written, err := s.stageChunk(meta, file)
+	if _, err := s.stageChunk(meta, file); err != nil {
+		file.Close()
+		WriteError(w, err)
+		return
+	}
 	file.Close()
+
+	// The declared total size is only a hint: a client may omit it or lie.
+	// Enforce the limit on the bytes actually staged, and keep the staging
+	// area below the free-space reserve rather than discovering the overflow
+	// when the file is assembled.
+	received, stagedBytes, complete, err := s.chunkProgress(meta)
 	if err != nil {
 		WriteError(w, err)
 		return
 	}
-	if cfg.UploadChunkSize > 0 && written > int64(maxChunkBytes) {
-		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest, "chunk is too large"))
+	if cfg.UploadMaxSize > 0 && stagedBytes > cfg.UploadMaxSize {
+		s.removeStagedChunk(meta)
+		WriteError(w, Errorf(http.StatusRequestEntityTooLarge, CodeBadRequest,
+			fmt.Sprintf("file is too large, the limit is %d bytes", cfg.UploadMaxSize)))
 		return
 	}
-
-	received, complete, err := s.chunkProgress(meta)
-	if err != nil {
+	if _, _, err := s.checkFreeSpace(stagedBytes); err != nil {
+		s.removeStagedChunk(meta)
 		WriteError(w, err)
 		return
 	}
@@ -175,7 +186,7 @@ func (s *Server) UploadStatus(w http.ResponseWriter, r *http.Request, u *auth.Us
 		return
 	}
 	meta.username = safeUserKey(u.Username)
-	received, _, err := s.chunkProgress(meta)
+	received, _, _, err := s.chunkProgress(meta)
 	if err != nil {
 		WriteError(w, err)
 		return
@@ -335,6 +346,17 @@ func (s *Server) stagingDir() string {
 	return filepath.Join(base, filepath.FromSlash(uploadStagingDirName))
 }
 
+// partPath names one staged chunk inside a staging folder.
+func partPath(dir string, chunk int) string {
+	return filepath.Join(dir, fmt.Sprintf("%06d.part", chunk))
+}
+
+// removeStagedChunk drops the chunk this request wrote, so a refusal does not
+// leave an over-limit part behind.
+func (s *Server) removeStagedChunk(meta chunkMeta) {
+	os.Remove(partPath(s.uploadDir(meta), meta.chunk))
+}
+
 // stageChunk writes one chunk to the staging directory.
 func (s *Server) stageChunk(meta chunkMeta, src multipart.File) (int64, error) {
 	dir := s.uploadDir(meta)
@@ -350,7 +372,7 @@ func (s *Server) stageChunk(meta chunkMeta, src multipart.File) (int64, error) {
 		DestDir:    meta.destDir,
 		Total:      meta.total,
 	})
-	part := filepath.Join(dir, fmt.Sprintf("%06d.part", meta.chunk))
+	part := partPath(dir, meta.chunk)
 
 	out, err := os.OpenFile(part, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
 	if err != nil {
@@ -403,19 +425,26 @@ func readUploadIndex(dir string) (uploadIndex, bool) {
 	return index, true
 }
 
-// chunkProgress counts staged chunks and reports whether all are present.
+// chunkProgress counts staged chunks, reports how many bytes this upload's
+// own staging folder holds, and reports whether all chunks are present.
 //
 // A resumed upload may have been staged under a slightly different name in an
 // earlier attempt, so the folders the identifier matches are searched rather
 // than only the one this request computes. Only chunks within the declared
 // total count: a restart with a smaller chunk size leaves stale parts behind,
 // and counting them would make "received" larger than "total".
-func (s *Server) chunkProgress(meta chunkMeta) (int, bool, error) {
+//
+// ownBytes covers only the folder assemble will read, because that is the file
+// the upload will produce; other folders matching the identifier are separate
+// attempts and are cleaned up by the staging sweep.
+func (s *Server) chunkProgress(meta chunkMeta) (int, int64, bool, error) {
+	own := s.uploadDir(meta)
 	dirs := s.uploadDirs(meta.username, meta.identifier)
-	if own := s.uploadDir(meta); !slices.Contains(dirs, own) {
+	if !slices.Contains(dirs, own) {
 		dirs = append(dirs, own)
 	}
 	seen := make(map[int]bool, meta.total)
+	var ownBytes int64
 	for _, dir := range dirs {
 		entries, err := os.ReadDir(dir)
 		if err != nil {
@@ -430,10 +459,15 @@ func (s *Server) chunkProgress(meta chunkMeta) (int, bool, error) {
 				continue
 			}
 			seen[index] = true
+			if dir == own {
+				if info, err := e.Info(); err == nil {
+					ownBytes += info.Size()
+				}
+			}
 		}
 	}
 	received := len(seen)
-	return received, received >= meta.total, nil
+	return received, ownBytes, received >= meta.total, nil
 }
 
 // assemble joins all chunks into the target file and cleans up.
@@ -462,7 +496,7 @@ func (s *Server) assemble(meta chunkMeta, fsys storage.FS) (*Entry, error) {
 	assembled := out.Name()
 	defer os.Remove(assembled)
 	for i := 1; i <= meta.total; i++ {
-		part := filepath.Join(dir, fmt.Sprintf("%06d.part", i))
+		part := partPath(dir, i)
 		in, err := os.Open(part)
 		if err != nil {
 			out.Close()
@@ -485,6 +519,13 @@ func (s *Server) assemble(meta chunkMeta, fsys storage.FS) (*Entry, error) {
 	if err != nil {
 		os.Remove(assembled)
 		return nil, Errorf(http.StatusInternalServerError, CodeInternal, "cannot assemble the upload")
+	}
+	// The per-chunk accounting above already refuses an over-limit upload; this
+	// is the final guard for chunks staged before a limit change, or by an
+	// older version.
+	if max := s.Config.Get().Frontend.UploadMaxSize; max > 0 && info.Size() > max {
+		return nil, Errorf(http.StatusRequestEntityTooLarge, CodeBadRequest,
+			fmt.Sprintf("file is too large, the limit is %d bytes", max))
 	}
 	allowance, guarded, err := s.checkFreeSpace(info.Size())
 	if err != nil {
