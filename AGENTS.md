@@ -62,12 +62,13 @@ These are the project rules. Treat them as constraints, not preferences.
 - **Dependabot opens dependency pull requests; it never merges them.**
   `.github/dependabot.yml` groups every Go module update into one daily pull
   request that carries `go.mod`, `go.sum` and `vendor/` together, so the
-  offline build stays valid without a manual `go mod vendor`. A dependency
-  change is still a decision: review the PR, run `make lint`, `make test` and
-  `make docs-check`, and merge only when approved. Security updates come from
-  the repository's code security settings, not this file, and the workflows'
-  action versions are not updated automatically — bump them by hand when a
-  reason appears, such as GitHub retiring an action's Node runtime.
+  offline build stays valid without a manual `go mod vendor`, and opens a second
+  grouped pull request for the `golang` and `alpine` Docker base images. A
+  dependency change is still a decision: review the PR, run `make lint`,
+  `make test` and `make docs-check`, and merge only when approved. Security
+  updates come from the repository's code security settings, not this file, and
+  the workflows' action versions are not updated automatically — bump them by
+  hand when a reason appears, such as GitHub retiring an action's Node runtime.
 
 ### Working process
 
@@ -258,9 +259,10 @@ Follow the surrounding style. These are patterns already used throughout:
 ## Containers
 
 - **Keep the `Dockerfile` small.** Two stages: `golang` with the vendored modules
-  and `GOPROXY=off`, then a pinned `alpine` (`3.22`, bumped deliberately — never
-  `latest`). `CGO_ENABLED=0` for a static binary, so Alpine's musl is never
-  loaded; `TARGETOS`/`TARGETARCH`/`TARGETVARIANT` for multi-platform builds, and
+  and `GOPROXY=off`, then a pinned `alpine` tag — a version, bumped deliberately
+  by a reviewed Dependabot pull request, never `latest`. `CGO_ENABLED=0` for a
+  static binary, so Alpine's musl is never loaded;
+  `TARGETOS`/`TARGETARCH`/`TARGETVARIANT` for multi-platform builds, and
   `VERSION` written into `internal/version/version.go` in the builder stage
   (default `dev`; the release workflow passes the tag). No entrypoint script,
   no `.dockerignore`, no compose file, no image tests, and nothing in the

@@ -1,13 +1,18 @@
-# Keep the vendored Go module graph current.
+# Keep the vendored Go module graph and the container base images current.
 #
 # Dependabot updates go.mod, go.sum and the committed vendor tree together, so
 # every pull request it opens builds in the repository's normal mode
 # (`GOPROXY=off`, `-mod=vendor`) without a manual `go mod vendor`. CI still runs
 # the full suite on it — see `.github/workflows/tests.yml`.
 #
-# One grouped pull request per daily run keeps review noise down: a single PR
-# covers every Go dependency that moved, rather than one PR per module. The
-# limit leaves room for a security update to open alongside it.
+# One grouped pull request per daily run and ecosystem keeps review noise down:
+# a single PR covers every Go dependency that moved, and another covers both
+# Docker base images. The limit leaves room for a security update to open
+# alongside them.
+#
+# The Docker entry follows the Dockerfile's pinned tags: it proposes a newer
+# `golang` or `alpine` version, never `latest`, so a base-image change stays a
+# reviewed commit rather than something that moves under a published release.
 #
 # Security updates are separate and are enabled in the repository's code
 # security settings, not here; this file controls version updates only.
@@ -29,5 +34,19 @@ updates:
       - "dependencies"
     groups:
       go-dependencies:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "deps"
+    labels:
+      - "dependencies"
+    groups:
+      docker-images:
         patterns:
           - "*"
