@@ -43,8 +43,8 @@ key, and the storage folder. Everything it writes lives in the container, so
 that form is for a quick look, not for keeping: add `-v` as above for an
 installation that survives.
 
-Titled `v8.x.x`, `v8`, and `latest` once a final release is made. Pre-releases
-are never tagged `latest`.
+Titled `v8.x.x`, `v8`, and `latest`. Pre-releases such as `v8.0.0-rc5` never
+move `latest`.
 
 ## The volume
 
@@ -309,7 +309,8 @@ docker buildx build \
 ```
 
 `.github/workflows/ci-dockerhub.yml` runs this on every `v8*` tag and pushes
-`filegator/filegator:<tag>` and `filegator/filegator:v8` to Docker Hub.
+`filegator/filegator:<tag>` and the moving `filegator/filegator:v8`, plus
+`filegator/filegator:latest` for a final release (a tag without `-`).
 
 `arm/v7` and `arm64` are unrelated builds: the first is 32-bit ARM, the second
 64-bit. Both are published because neither runs on the other's hardware.
