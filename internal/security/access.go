@@ -130,8 +130,11 @@ func ClientIP(r *http.Request) (netip.Addr, bool) {
 // header always uses RemoteAddr.
 //
 // For X-Forwarded-For the left-most address is used, since proxies append to
-// the list. Only the value is read when the admin has explicitly configured a
-// trusted header, so a client cannot spoof it on a direct connection.
+// the list. The header is trusted whenever the administrator configures one:
+// the deployment must therefore make the server unreachable except through
+// that proxy (a firewall, or authenticated origin pulls), or a client that
+// reaches the port directly can send the header itself. A header the proxy
+// overwrites (CF-Connecting-IP, X-Real-IP) is preferable to one it appends to.
 func ClientIPFromHeader(r *http.Request, header string) (netip.Addr, bool) {
 	if header != "" {
 		if raw := r.Header.Get(header); raw != "" {

@@ -182,6 +182,12 @@ Run the binary on loopback and let nginx, Caddy or Apache terminate TLS. Then:
 - set `security.trusted_ip_header` to the header your proxy fills in
   (`X-Real-IP`, `CF-Connecting-IP`, `X-Forwarded-For`), or the IP allow/deny
   lists and the login lockout will see the proxy's address for every visitor,
+- make sure the server is **not reachable except through that proxy**: firewall
+  the port, or use the proxy's authenticated origin feature (for example
+  Cloudflare Authenticated Origin Pulls). The header is taken at face value, so
+  a client that can reach the server directly can send it itself. Prefer a
+  header the proxy overwrites (`CF-Connecting-IP`, `X-Real-IP`) over
+  `X-Forwarded-For`, whose left-most value a client can prepend,
 - pass the prefix through with `-base-path` if the app is not at the site root.
 
 All of these are on **Admin → Security**, and described in

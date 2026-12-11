@@ -96,9 +96,14 @@ The container listens on `0.0.0.0:8080`, which is why the example publishes it o
 - set **Security → `secure_cookies`** to `true` and restart the container — the
   cookie flags are built at startup,
 - set **Security → `trusted_ip_header`** to the header your proxy fills in, or the
-  allow/deny lists and the login lockout see the proxy's address for every visitor.
+  allow/deny lists and the login lockout see the proxy's address for every visitor,
+- make sure only the proxy can reach the port. The header is taken at face value,
+  so a client that can publish directly can send it itself; use a firewall or the
+  proxy's authenticated origin feature (for example Cloudflare Authenticated
+  Origin Pulls).
 
-To reach it without a proxy, publish `8080:8080` and put TLS elsewhere.
+To reach it without a proxy, publish `8080:8080` and put TLS elsewhere — but do
+not set `trusted_ip_header` in that case.
 
 ## Flags
 

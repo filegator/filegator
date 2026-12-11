@@ -260,7 +260,7 @@ may browse, they never see the login screen at all.
 | `secure_cookies` | `false` | Mark cookies `Secure`. Set to `true` behind HTTPS. **Needs a restart** — the cookie flags are built at startup |
 | `ip_allowlist` | `[]` | If non-empty, only these addresses may connect. IPs or CIDR |
 | `ip_denylist` | `[]` | Always refused. **Deny wins over allow** |
-| `trusted_ip_header` | `""` | Header carrying the real client IP behind a proxy (`CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`). Empty uses the socket address |
+| `trusted_ip_header` | `""` | Header carrying the real client IP behind a proxy (`CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`). Empty uses the socket address. **Only trustworthy when the server cannot be reached except through that proxy** — the header is taken at face value, so a direct client can send it itself. Prefer a header the proxy overwrites over `X-Forwarded-For` |
 | `headers` | `{}` | Extra response headers. An empty value removes a built-in one |
 | `allow_password_change` | `true` | Whether users may change their own password. When `false` the **Change password** item is absent from the account menu **and** the endpoint answers `403`. Administrators can still set any password from **Admin → Users**. **Admin → UI** |
 | `allow_logout` | `true` | Whether **Log out** is offered in the account menu and `POST /api/auth/logout` is accepted. Turn it off for an SSO deployment, where the identity provider holds the session and a local logout only looks broken. The session still expires at `session_ttl`. **Admin → UI** |
