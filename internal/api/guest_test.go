@@ -60,6 +60,48 @@ func TestGuestBrowsesWhenItCanRead(t *testing.T) {
 	}
 }
 
+// TestPromotedGuestIsNotTheAnonymousIdentity pins the rule that only a
+// guest-role account publishes the repository. Changing the built-in "guest"
+// account to user or admin must switch anonymous access off, not hand every
+// anonymous visitor those permissions.
+func TestPromotedGuestIsNotTheAnonymousIdentity(t *testing.T) {
+	cases := []struct {
+		name  string
+		role  auth.Role
+		perms []auth.Permission
+	}{
+		{"user with write", auth.RoleUser,
+			[]auth.Permission{auth.PermRead, auth.PermWrite, auth.PermUpload}},
+		{"admin", auth.RoleAdmin, auth.AllPermissions},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := newEnv(t)
+			guest, err := e.srv.Users.Find("guest")
+			if err != nil {
+				t.Fatalf("no guest in the sample: %v", err)
+			}
+			guest.Role = tc.role
+			guest.HomeDir = "/alice"
+			guest.Permissions = tc.perms
+			if _, err := e.srv.Users.Update("guest", guest, ""); err != nil {
+				t.Fatalf("promote guest: %v", err)
+			}
+
+			// The file API must not see the account, and the anonymous
+			// session resolver must not return it to any other endpoint
+			// (the admin area checks the same user).
+			if rec := e.anon(http.MethodGet, "/api/files", ""); rec.Code != http.StatusUnauthorized {
+				t.Errorf("/api/files: status %d, want 401 (body %s)", rec.Code, rec.Body)
+			}
+			req := httptest.NewRequest(http.MethodGet, "/", nil)
+			if u, err := e.srv.CurrentUser(req); err == nil {
+				t.Errorf("anonymous request resolved to %q (role %q)", u.Username, u.Role)
+			}
+		})
+	}
+}
+
 func TestGuestMeReportsGuestFlag(t *testing.T) {
 	e := guestEnv(t, auth.PermRead)
 

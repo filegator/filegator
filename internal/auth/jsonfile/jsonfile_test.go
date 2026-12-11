@@ -222,6 +222,33 @@ func TestReadsV7File(t *testing.T) {
 	}
 }
 
+func TestGuestIsIdentifiedByRoleNotName(t *testing.T) {
+	dir := t.TempDir()
+
+	// A record merely named "guest" with an ordinary role is not the
+	// anonymous identity; it is an account somebody signs in to.
+	path := filepath.Join(dir, "named-guest.json")
+	data := `{"1":{"username":"guest","name":"Guest","role":"user","homedir":"/","permissions":"read|write","password":""}}`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if g := NewUsersFile(path).Guest(); g != nil {
+		t.Fatalf("Guest() used a username-only record: %+v", g)
+	}
+
+	// The role is what makes an account the anonymous visitor, whatever its
+	// name is.
+	path = filepath.Join(dir, "anonymous.json")
+	data = `{"1":{"username":"anonymous","name":"Anonymous","role":"guest","homedir":"/","permissions":"read","password":""}}`
+	if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	g := NewUsersFile(path).Guest()
+	if g == nil || g.Username != "anonymous" || !g.IsGuest() {
+		t.Fatalf("guest-role account not found: %+v", g)
+	}
+}
+
 func TestAuthenticateUnknownUser(t *testing.T) {
 	f := newTestFile(t)
 	if _, err := f.Authenticate("nobody", "x"); !errors.Is(err, auth.ErrUserNotFound) {

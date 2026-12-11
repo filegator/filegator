@@ -15,9 +15,14 @@ permission in **Admin → Users**, or in `private/users.json`.
 
 > **A guest can hold only `read`, `download` and `batchdownload`.** Every other
 > permission is refused by the server and hidden from the admin form, which
-> follows the role: promote the account to `user` and the full list returns.
-> Removing `read` switches guest access off: anonymous visitors then get the
-> login screen.
+> follows the role. Removing `read` switches guest access off: anonymous
+> visitors then get the login screen.
+
+The **role**, not the name, makes an account the anonymous visitor. Changing the
+guest account to `user` or `admin`, or renaming it so no `guest`-role record is
+left, therefore **switches guest access off** instead of promoting anonymous
+visitors: they get the login screen. Create a separate account for people who
+should sign in, with their own home folder and permissions.
 
 The guest account is an ordinary entry in `private/users.json` with the `guest`
 role, and the only permissions the server accepts for it are the read ones:

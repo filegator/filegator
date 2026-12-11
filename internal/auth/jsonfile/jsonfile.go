@@ -326,7 +326,12 @@ func (f *UsersFile) Authenticate(username, password string) (*auth.User, error) 
 	return nil, auth.ErrUserNotFound
 }
 
-// Guest returns the guest account, or nil if none is defined.
+// Guest returns the account with the guest role, or nil if none is defined.
+//
+// The role, not the username, makes an account the anonymous identity. A
+// record that is merely named "guest" but holds another role is an ordinary
+// account: treating it as the guest would let a role change turn an anonymous
+// visit into a write-capable (or administrative) one.
 func (f *UsersFile) Guest() *auth.User {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
@@ -335,7 +340,7 @@ func (f *UsersFile) Guest() *auth.User {
 		return nil
 	}
 	for id, r := range recs {
-		if r.Role == string(auth.RoleGuest) || r.Username == "guest" {
+		if r.Role == string(auth.RoleGuest) {
 			u, err := toUser(id, r)
 			if err != nil {
 				return nil

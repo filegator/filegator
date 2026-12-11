@@ -90,9 +90,12 @@ func claimsUser(username string, c security.Claims) *auth.User {
 // repository could be published by giving that account permissions. The same
 // rule applies here: no usable session and a guest with read access means the
 // caller is the guest, and every endpoint then applies its normal permission
-// checks. Guests are read-only (see auth.User.has).
+// checks. Guests are read-only (see auth.User.has), so the role check here is
+// what keeps anonymous access read-only: a provider that returned an ordinary
+// account would otherwise hand every anonymous visitor that account's
+// permissions.
 func (s *Sessions) guest(reason string) (*auth.User, error) {
-	if g := s.Store.Guest(); g != nil && g.Can(auth.PermRead) {
+	if g := s.Store.Guest(); g != nil && g.IsGuest() && g.Can(auth.PermRead) {
 		return g, nil
 	}
 	return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, reason)
