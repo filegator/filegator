@@ -59,7 +59,7 @@ FileGator is a free, open-source project. It's an independent project with its o
 - manage s3 or other 3rd party cloud storage
 - use to quickly zip and download remote files
 
-# Documentation
+## Documentation
 Check out the official [Documentation](https://docs.filegator.io/) on how to download, install, and use FileGator.
 
 ## Features & Goals
@@ -69,7 +69,7 @@ Check out the official [Documentation](https://docs.filegator.io/) on how to dow
 - Zip and bulk download support
 - No database required
 
-# Try it out with docker
+## Try it out with docker
 ```
 docker run --rm -p 8080:8080 filegator/filegator
 ```
@@ -83,7 +83,7 @@ Sponsored or community-contributed installation methods for various platforms:
 
 Please note that this section may contain affiliate links. We may earn a commission at no extra cost to you, which helps support FileGator and its development.
 
-# Version 8 highlights
+## Version 8 highlights
 
 - **Why the rewrite:** keep the project simple and easy to maintain for the long term, after the PHP/Vue setup had grown harder to evolve and harder to deploy.
 - **Simpler:** one binary, one runtime, one deployment target instead of a PHP runtime, Apache2 and a JavaScript toolchain.
