@@ -316,8 +316,8 @@ Follow the surrounding style. These are patterns already used throughout:
   `SHA256SUMS`, waits for the GitHub release for the tag, and attaches
   everything with `gh release upload --clobber`. The trigger is the tag, not
   `release: published`, because GitHub runs release-triggered workflows from
-  the default branch (`master`), where a `v8`-only workflow would not exist
-  yet.
+  the default branch (`main`), where a workflow kept only on a version branch
+  would not exist.
 - **The release tag is written into `internal/version.Version` by the release
   workflows.** Both workflows run a `Set release version` step before any
   check or build, replacing the constant with `github.ref_name`, and

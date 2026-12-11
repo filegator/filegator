@@ -5,8 +5,8 @@
 # and macOS get `.tar.gz`, Windows gets `.zip` — the same convention Go uses
 # for its own releases, and the one each platform handles natively. This is
 # triggered by the tag rather than by `release: published` on purpose: GitHub
-# runs release-triggered workflows from the default branch (currently `master`),
-# so a workflow that lives on `v8` would not run until it reached `master`. A
+# runs release-triggered workflows from the default branch (`main`), so a
+# workflow kept on a version branch would not run until it reached `main`. A
 # tag runs the workflow from the tagged commit, exactly like the Docker Hub job.
 #
 # Publishing a release in the web interface creates the tag and the release

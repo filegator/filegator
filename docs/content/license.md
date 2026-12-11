@@ -6,7 +6,7 @@ title: "License and contributing"
 
 FileGator is licensed under the **MIT License**. Copyright (c) 2026 Milos
 Stojanovic and contributors. The full text is in
-[LICENSE](https://github.com/filegator/filegator/blob/master/LICENSE) in the
+[LICENSE](https://github.com/filegator/filegator/blob/main/LICENSE) in the
 repository.
 
 ### What that means

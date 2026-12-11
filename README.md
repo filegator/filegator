@@ -1,10 +1,10 @@
 <p align="center">
-<img src="https://raw.githubusercontent.com/filegator/filegator/master/dist/img/logo.svg">
+<img src="https://raw.githubusercontent.com/filegator/filegator/main/docs/static/img/filegator-logo.svg">
 </p>
 
 <p align="center">
 <a href="https://opensource.org/licenses/MIT"><img src="https://img.shields.io/badge/License-MIT-green.svg" alt="License"></a>
-<a href="https://github.com/filegator/filegator/actions/workflows/tests.yml?query=branch%3Av8"><img src="https://github.com/filegator/filegator/actions/workflows/tests.yml/badge.svg?branch=v8" alt="Tests v8"></a>
+<a href="https://github.com/filegator/filegator/actions/workflows/tests.yml?query=branch%3Amain"><img src="https://github.com/filegator/filegator/actions/workflows/tests.yml/badge.svg?branch=main" alt="Tests"></a>
 </p>
 
 
