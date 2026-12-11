@@ -10,7 +10,7 @@
 
 # FileGator v8
 
-FileGator version 8 was rewritten from the ground up, replacing the PHP/Vue stack with Go only — a single self-contained binary serving static HTML, CSS and modern JavaScript, with no build step and no frontend framework.
+FileGator is a free, open-source, self-hosted web application for managing files and folders. It provides a browser-based file manager over local disk, SFTP or S3 storage, with multiple users, roles, home folders and per-folder permissions.
 
 > Looking for the old v7 version? Check the [`v7` branch](https://github.com/filegator/filegator/tree/v7).
 
