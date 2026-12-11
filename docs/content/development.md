@@ -332,3 +332,12 @@ Two rules keep the docs honest:
   between pages and links to a section on the same page. The checker is
   `internal/docsite`'s `verify`, and it has its own tests: an earlier version
   resolved same-page anchors against the home page and reported nothing.
+
+The site is published by `.github/workflows/docs.yml` on every push to `main`.
+It runs `docs-check`, builds with `make docs`, adds `.nojekyll` and a `CNAME`
+for `docs.filegator.io`, then force-pushes the result to the `gh-pages` branch,
+which GitHub Pages serves (Settings → Pages → Deploy from a branch). The branch
+holds exactly the built site, so a page deleted from `docs/content/` does not
+linger there. An unchanged build adds no commit. Publishing is a plain
+`git push` with the workflow token: no third-party action is involved, and the
+job needs `contents: write`.

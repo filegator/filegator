@@ -1,0 +1,96 @@
+# Build the documentation website and publish it on the `gh-pages` branch.
+#
+# GitHub Pages serves that branch (Settings → Pages → Deploy from a branch →
+# gh-pages / root). A force push replaces the branch with exactly what the
+# builder produced, so the branch never carries a stale page that was deleted
+# from `docs/content/`.
+#
+# Two files are added to the output because Pages needs them and the builder
+# does not emit them: `.nojekyll`, so Jekyll does not filter the generated
+# folders, and `CNAME`, so the custom domain survives every deployment. Both
+# live here rather than in `docs/static/`: they describe the deployment, not the
+# documentation, and `docs-check` verifies the output as a site, not as a
+# hosted one.
+#
+# The documentation is rebuilt on every push to `main` rather than only when
+# `docs/` changes, because `api.md` is generated from the router: a new route or
+# a changed description is a docs change even though no Markdown file moved.
+# The commit step is skipped when the output did not change, so an unrelated
+# push does not add an empty commit to the branch.
+#
+# No third-party actions: publishing is a plain `git push` with the workflow's
+# own token, which is why the job needs `contents: write`.
+
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+  # Let a maintainer republish without a code change, for example after fixing
+  # the Pages configuration.
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two deployments racing would force-push two different builds; the last run for
+# a branch wins, and a superseded run is cancelled before it pushes.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    env:
+      GOPROXY: "off"
+      GOFLAGS: "-mod=vendor"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The same gate the Tests workflow applies: no deployment of a site with
+      # a stale endpoint table, a broken link or a missing anchor.
+      - name: Documentation checks
+        run: make docs-check
+
+      - name: Build documentation
+        run: make docs
+
+      - name: Publish to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # Pages must serve the generated tree as-is; Jekyll would drop paths
+          # beginning with an underscore and translate Markdown it finds.
+          touch docs-site/.nojekyll
+
+          # Keep the custom domain on the branch. Without it Pages forgets the
+          # domain on the next deployment.
+          printf 'docs.filegator.io\n' > docs-site/CNAME
+
+          cd docs-site
+          git init --quiet
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --quiet -b gh-pages
+          git add --all
+
+          # An unchanged site is not worth a commit. The first run always has
+          # changes, because the branch still holds the previous site.
+          if git diff --cached --quiet; then
+            echo "Documentation is unchanged; nothing to publish."
+            exit 0
+          fi
+
+          git commit --quiet -m "Publish documentation from ${GITHUB_SHA}"
+          git push --force \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            gh-pages

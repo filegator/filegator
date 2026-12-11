@@ -425,6 +425,13 @@ an arrow returns to a label.
   upgrade path). Any behaviour change or breaking change updates it in the same
   change.
 - The rest of the docs describe version 8 as it is, without history.
+- **The documentation is published by `.github/workflows/docs.yml` on every
+  push to `main`.** It runs `make docs-check`, builds with `make docs`, adds
+  `.nojekyll` and a `CNAME` for `docs.filegator.io`, and force-pushes the
+  output to `gh-pages`, which GitHub Pages serves (Settings → Pages → Deploy
+  from a branch). The branch holds exactly the built site; an unchanged build
+  adds no commit. Publishing is a plain `git push` with the workflow token, so
+  there is no third-party action, and the job needs `contents: write`.
 - `docs/content/development.md` must stay in sync with this file.
 
 ## Open decisions (do not decide alone)
