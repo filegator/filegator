@@ -80,6 +80,28 @@ func TestMissingAssetKeepsContentType(t *testing.T) {
 	}
 }
 
+// TestMissingAssetDoesNotReflectPath guards the unauthenticated 404 branch.
+// It answers before the router and chooses the content type from the path, so
+// echoing the requested name made the body an HTML or SVG document written by
+// the requester.
+func TestMissingAssetDoesNotReflectPath(t *testing.T) {
+	app := newTestApp(t)
+	for _, p := range []string{
+		"/js/%3Cimg%20src=x%20onerror=alert(1)%3E.html",
+		"/css/%3Cscript%3Ealert(1)%3C%2Fscript%3E.svg",
+		"/img/%3Csvg%20onload=alert(1)%3E.svg",
+	} {
+		rec := get(app, p)
+		if rec.Code != http.StatusNotFound {
+			t.Errorf("%s: status %d, want 404", p, rec.Code)
+			continue
+		}
+		if body := rec.Body.String(); body != "404 asset not found" {
+			t.Errorf("%s: body = %q, want the fixed 404 text", p, body)
+		}
+	}
+}
+
 // TestHeadAsset works because browsers and proxies may use HEAD.
 func TestHeadAsset(t *testing.T) {
 	app := newTestApp(t)

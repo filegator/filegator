@@ -245,36 +245,6 @@ func (a *App) routes() {
 			next(w, r, p)
 		}
 	})
-
-	// The IP allow and deny lists are enforced before anything else, so a
-	// blocked address cannot reach a handler, an asset or the login form.
-	a.router.Use(func(next router.Handler) router.Handler {
-		return func(w http.ResponseWriter, r *http.Request, p router.Params) {
-			if !a.api.IPFilter.Allow(r) {
-				a.api.Log.Warn(logger.EventIPBlocked, "blocked by the IP allow/deny lists",
-					logger.Fields{
-						"ip":     a.api.IPFilter.Address(r),
-						"path":   r.URL.Path,
-						"method": r.Method,
-					})
-				http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
-				return
-			}
-			next(w, r, p)
-		}
-	})
-
-	// Security headers apply to every response.
-	a.router.Use(func(next router.Handler) router.Handler {
-		return func(w http.ResponseWriter, r *http.Request, p router.Params) {
-			for name, value := range security.MergeHeaders(security.DefaultHeaders(), a.config.Get().Security.Headers) {
-				if value != "" {
-					w.Header().Set(name, value)
-				}
-			}
-			next(w, r, p)
-		}
-	})
 }
 
 // serveIndex writes the embedded index.html.
@@ -308,6 +278,31 @@ func (a *App) apiBase() string { return a.router.BasePath() }
 // ServeHTTP implements http.Handler. Requests for embedded assets are served
 // directly; everything else goes through the router.
 func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	// The IP allow and deny lists and the response headers belong to the whole
+	// application, not to the router: assets are served before the router runs,
+	// so a blocked address must be refused and every response must carry the
+	// headers here as well.
+	if !a.api.IPFilter.Allow(r) {
+		a.api.Log.Warn(logger.EventIPBlocked, "blocked by the IP allow/deny lists",
+			logger.Fields{
+				"ip":     a.api.IPFilter.Address(r),
+				"path":   r.URL.Path,
+				"method": r.Method,
+			})
+		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+		return
+	}
+	for name, value := range security.MergeHeaders(security.DefaultHeaders(), a.config.Get().Security.Headers) {
+		if value != "" {
+			w.Header().Set(name, value)
+		}
+	}
+	a.serveHTTP(w, r)
+}
+
+// serveHTTP dispatches a request after the application-wide filters and
+// headers have been applied.
+func (a *App) serveHTTP(w http.ResponseWriter, r *http.Request) {
 	original := r
 	// Assets are served before the router runs, so the mount prefix has to be
 	// stripped here too: the router does it for API routes only.
@@ -336,11 +331,15 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			// text/plain 404 body instead of a plain 404. Answer directly with
 			// the expected content type so the real problem (a missing file or
 			// a broken import) is obvious.
+			//
+			// The body is fixed: echoing the requested name would make this an
+			// HTML or SVG document written by the requester, and the asset
+			// branch runs before the router and its CSRF-protected API.
 			w.Header().Set("Content-Type", contentTypeForAsset(name))
 			w.Header().Set("X-Content-Type-Options", "nosniff")
 			w.WriteHeader(http.StatusNotFound)
 			if r.Method != http.MethodHead {
-				w.Write([]byte("404 asset not found: " + name))
+				w.Write([]byte("404 asset not found"))
 			}
 			return
 		}

@@ -175,6 +175,13 @@ Follow the surrounding style. These are patterns already used throughout:
   `internal/app/routes.go` is the single list; the docs generator uses the same
   list. A new endpoint **must** get a description in `internal/apidoc/main.go`
   or `make docs-check` fails — that is intentional.
+- **The IP lists and response headers wrap the whole application.** Embedded
+  assets are served before the router, so both live in `App.ServeHTTP` rather
+  than in router middleware: a blocked address cannot reach an asset, and every
+  response carries the headers. A missing asset answers with a fixed 404 body
+  and never repeats the requested path, because the content type is chosen from
+  that path and `.html` or `.svg` would make the reply a document the requester
+  wrote.
 - **Capabilities:** backends/providers report what they support; the UI hides
   what is unsupported. Do not special-case a provider in a handler.
 - **Comments:** explain *why*, not *what*. Existing code does this consistently;

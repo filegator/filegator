@@ -217,6 +217,13 @@ func TestEmbeddedFilesExist(t *testing.T) {
 // newAppWithBase builds an app mounted under a URL prefix.
 func newAppWithBase(t *testing.T, base string) *App {
 	t.Helper()
+	return newAppWithConfig(t, base, nil)
+}
+
+// newAppWithConfig builds an app whose configuration is adjusted before New,
+// which matters for settings read once at construction, such as the IP lists.
+func newAppWithConfig(t *testing.T, base string, configure func(*config.Config)) *App {
+	t.Helper()
 	dir := t.TempDir()
 	store, err := config.Load(filepath.Join(dir, "config.json"))
 	if err != nil {
@@ -227,6 +234,9 @@ func newAppWithBase(t *testing.T, base string) *App {
 		c.Storage.Root = filepath.Join(dir, "repository")
 		c.Security.CSRFProtection = false
 		c.Logging.Enabled = false
+		if configure != nil {
+			configure(c)
+		}
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -237,6 +247,32 @@ func newAppWithBase(t *testing.T, base string) *App {
 	}
 	t.Cleanup(func() { a.Close() })
 	return a
+}
+
+func TestAssetsAreBehindTheIPFilter(t *testing.T) {
+	a := newAppWithConfig(t, "", func(c *config.Config) {
+		c.Security.IPDenylist = []string{"192.0.2.1"}
+	})
+	for _, path := range []string{"/", "/api/ping", "/js/app.js", "/css/app.css", "/js/missing.js"} {
+		if got := get(a, path).Code; got != http.StatusForbidden {
+			t.Errorf("%s: status %d, want 403 from a blocked address", path, got)
+		}
+	}
+}
+
+func TestSecurityHeadersOnAssetResponses(t *testing.T) {
+	a := newAppWithConfig(t, "", func(c *config.Config) {
+		c.Security.Headers = map[string]string{"X-Test": "yes"}
+	})
+	for _, path := range []string{"/", "/js/app.js", "/js/missing.js"} {
+		rec := get(a, path)
+		if got := rec.Header().Get("X-Frame-Options"); got != "SAMEORIGIN" {
+			t.Errorf("%s: X-Frame-Options = %q, want the default", path, got)
+		}
+		if got := rec.Header().Get("X-Test"); got != "yes" {
+			t.Errorf("%s: configured header missing, got %q", path, got)
+		}
+	}
 }
 
 func TestBasePathServesEverythingUnderThePrefix(t *testing.T) {

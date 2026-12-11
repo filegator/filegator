@@ -163,8 +163,10 @@ only — the asset and module checks in `internal/app/app_test.go` and
 - `TestModuleImportsResolve`, which walks every `.js` import and fails on a
   missing target or a bare specifier — the two mistakes no bundler is present
   to catch
-- Checks that missing assets answer with the right content type and that `HEAD`
-  works
+- Checks that missing assets answer with the right content type, that `HEAD`
+  works, and that the 404 body never repeats the requested path — the content
+  type is chosen from that path, so echoing it would make an `.html` or `.svg`
+  request a document written by the caller
 
 Logic that deserves real tests is kept out of the DOM (see below) so it stays
 reviewable, but it is exercised by reading the module rather than executing it.
