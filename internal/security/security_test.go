@@ -9,9 +9,13 @@ import (
 	"time"
 )
 
+// testSessionKey is a valid (33-byte) key for the tests that do not care
+// about the key itself.
+const testSessionKey = "test-session-key-0123456789abcdef"
+
 func newTestSessions(t *testing.T) *Sessions {
 	t.Helper()
-	s, err := NewSessions([]byte("test-key-that-is-long-enough"), time.Hour, false)
+	s, err := NewSessions([]byte(testSessionKey), time.Hour, false)
 	if err != nil {
 		t.Fatalf("NewSessions: %v", err)
 	}
@@ -52,7 +56,7 @@ func TestIssueAndParse(t *testing.T) {
 }
 
 func TestSecureFlag(t *testing.T) {
-	s, err := NewSessions([]byte("k"), time.Hour, true)
+	s, err := NewSessions([]byte(testSessionKey), time.Hour, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +104,7 @@ func flipHex(c byte) string {
 
 func TestDifferentKeyRejected(t *testing.T) {
 	a := newTestSessions(t)
-	b, err := NewSessions([]byte("another-key"), time.Hour, false)
+	b, err := NewSessions([]byte(testSessionKey+"-different"), time.Hour, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +114,7 @@ func TestDifferentKeyRejected(t *testing.T) {
 }
 
 func TestExpiredSession(t *testing.T) {
-	s, err := NewSessions([]byte("k"), time.Nanosecond, false)
+	s, err := NewSessions([]byte(testSessionKey), time.Nanosecond, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -189,7 +193,10 @@ func TestNewSessionsValidation(t *testing.T) {
 	if _, err := NewSessions(nil, time.Hour, false); err == nil {
 		t.Error("empty key accepted")
 	}
-	if _, err := NewSessions([]byte("k"), 0, false); err == nil {
+	if _, err := NewSessions([]byte("short-key"), time.Hour, false); err == nil {
+		t.Error("short key accepted")
+	}
+	if _, err := NewSessions([]byte(testSessionKey), 0, false); err == nil {
 		t.Error("zero ttl accepted")
 	}
 }

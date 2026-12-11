@@ -6,7 +6,9 @@ weight: 15
 FileGator reads `private/config.json`. A missing file means built-in defaults;
 on a writable folder the file is created on the first start, with a new session
 key, and rewritten on every save. Every key can also be edited by hand;
-**changes need a restart** unless the admin interface says otherwise.
+**changes need a restart** unless the admin interface says otherwise. The file
+is validated when the server starts: an invalid value stops it and names the
+setting to fix.
 
 Most of it is editable in the admin area, which is reached from the **Setup**
 button and split into **UI**, **Users**, **Files**, **Security**,
@@ -76,6 +78,8 @@ first start with a session key unique to the installation, so a shipped sample
 would either carry a key shared by every install or be a second description of
 the defaults that goes stale unnoticed. Copy the block above only to start from
 an explicit file; leave `session_key` empty and the first start generates one.
+The generated key is 32 bytes; a hand-written one must be at least that long
+(64 hex characters), or the server refuses to start.
 
 `config.json` is a strict JSON document, so the block carries no comments. The
 options inside `sftp`, `s3`, `ldap` and `sql` are shown as `{}` here and
@@ -251,7 +255,7 @@ may browse, they never see the login screen at all.
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `csrf_protection` | `true` | Double-submit token on state-changing requests. Turn off only for debugging |
-| `session_key` | generated | HMAC key for session cookies. **Generated on first start**; changing it logs everyone out |
+| `session_key` | generated | HMAC key for session cookies. **Generated on first start**; changing it logs everyone out. At least 32 bytes (64 hex characters); a shorter key is refused at startup |
 | `session_ttl` | `28800` (8 h) | Session lifetime in seconds |
 | `secure_cookies` | `false` | Mark cookies `Secure`. Set to `true` behind HTTPS. **Needs a restart** — the cookie flags are built at startup |
 | `ip_allowlist` | `[]` | If non-empty, only these addresses may connect. IPs or CIDR |

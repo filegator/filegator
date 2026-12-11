@@ -32,7 +32,7 @@ the interface behaves.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `root` | `repository` | Folder on this machine. Relative to the working directory, or absolute |
+| `root` | `repository` | Folder on this machine. Relative to the working directory, or absolute. Must not be empty; an empty root is refused at startup instead of serving the working directory |
 | `min_free_percent` | `10` | Refuse content-growing writes while less than this percentage of the disk is free. `0` disables the check |
 
 The admin can point it at **any folder on the server** with a folder picker, and

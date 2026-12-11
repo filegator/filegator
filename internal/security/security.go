@@ -30,6 +30,11 @@ import (
 // CookieName is the name of the session cookie.
 const CookieName = "filegator_session"
 
+// MinKeyBytes is the smallest session key accepted. HMAC-SHA256 uses a 256-bit
+// key, and a shorter one is cheap to brute-force offline if a cookie is
+// captured; the generated key is 32 bytes.
+const MinKeyBytes = 32
+
 // Errors returned by this package.
 var (
 	ErrNoSession       = errors.New("security: no session")
@@ -82,12 +87,12 @@ type Sessions struct {
 	path string
 }
 
-// NewSessions returns a session manager. key must be a non-empty secret; ttl
+// NewSessions returns a session manager. key must be at least MinKeyBytes; ttl
 // is the session lifetime. When secure is true the cookie is marked
 // Secure, which requires HTTPS.
 func NewSessions(key []byte, ttl time.Duration, secure bool) (*Sessions, error) {
-	if len(key) == 0 {
-		return nil, errors.New("security: session key must not be empty")
+	if len(key) < MinKeyBytes {
+		return nil, fmt.Errorf("security: session key must be at least %d bytes", MinKeyBytes)
 	}
 	if ttl <= 0 {
 		return nil, errors.New("security: session ttl must be positive")
@@ -209,8 +214,8 @@ func ParseKeyHex(s string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("security: decode session key: %w", err)
 	}
-	if len(k) == 0 {
-		return nil, errors.New("security: session key must not be empty")
+	if len(k) < MinKeyBytes {
+		return nil, fmt.Errorf("security: session key must be at least %d bytes", MinKeyBytes)
 	}
 	return k, nil
 }

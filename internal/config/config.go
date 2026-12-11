@@ -420,6 +420,11 @@ type Store struct {
 // Load reads the config file at path. A missing file yields defaults and is
 // not treated as an error.
 //
+// Load only parses the file and applies defaults; the server validates the
+// result in app.New. That split keeps the password-reset and list-admins
+// commands working on a file the server would refuse, while a hand-edited
+// value still cannot start the server.
+//
 // When the directory cannot be written, Load still succeeds and the store is
 // marked read-only, so the server can start on in-memory settings instead of
 // refusing to boot on a read-only volume.
@@ -757,8 +762,13 @@ func (c *Config) Validate() error {
 		return errors.New("config: security.session_ttl must be positive")
 	}
 	if c.Security.SessionKey != "" {
-		if _, err := hex.DecodeString(c.Security.SessionKey); err != nil {
+		key, err := hex.DecodeString(c.Security.SessionKey)
+		if err != nil {
 			return errors.New("config: security.session_key must be a hex string")
+		}
+		if len(key) < security.MinKeyBytes {
+			return fmt.Errorf("config: security.session_key must be at least %d bytes (%d hex characters)",
+				security.MinKeyBytes, security.MinKeyBytes*2)
 		}
 	}
 	if h := c.Security.TrustedIPHeader; h != "" {

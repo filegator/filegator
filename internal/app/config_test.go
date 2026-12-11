@@ -89,7 +89,7 @@ func TestPublicConfigCarriesDateFormat(t *testing.T) {
 func TestPublicConfigOmitsSecrets(t *testing.T) {
 	app := newTestApp(t)
 	if err := app.config.Update(func(c *config.Config) error {
-		c.Security.SessionKey = "deadbeef"
+		c.Security.SessionKey = strings.Repeat("deadbeef", 8)
 		c.Security.IPAllowlist = []string{"10.0.0.1"}
 		c.Auth.UsersFile = "/secret/users.json"
 		return nil

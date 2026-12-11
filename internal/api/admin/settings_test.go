@@ -238,8 +238,9 @@ func TestSettingsChangeAffectsPublicConfig(t *testing.T) {
 
 func TestSettingsPreserveSessionKey(t *testing.T) {
 	w := adminEnv(t)
+	key := strings.Repeat("deadbeef", 8)
 	if err := w.srv.Config.Update(func(c *config.Config) error {
-		c.Security.SessionKey = "deadbeefdeadbeef"
+		c.Security.SessionKey = key
 		return nil
 	}); err != nil {
 		t.Fatal(err)
@@ -248,7 +249,7 @@ func TestSettingsPreserveSessionKey(t *testing.T) {
 	if rec := w.submit("/api/admin/settings", w.settingsBody(nil)); rec.Code != http.StatusOK {
 		t.Fatalf("status %d", rec.Code)
 	}
-	if got := w.srv.Config.Get().Security.SessionKey; got != "deadbeefdeadbeef" {
+	if got := w.srv.Config.Get().Security.SessionKey; got != key {
 		t.Errorf("session key changed to %q", got)
 	}
 }

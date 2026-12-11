@@ -117,9 +117,13 @@ func TestSessionDefaults(t *testing.T) {
 
 func TestSessionKeyValidation(t *testing.T) {
 	c := Default()
-	c.Security.SessionKey = "deadbeef"
+	c.Security.SessionKey = strings.Repeat("ab", 32) // 32 bytes
 	if err := c.Validate(); err != nil {
 		t.Errorf("valid hex key rejected: %v", err)
+	}
+	c.Security.SessionKey = "deadbeef" // 4 bytes
+	if err := c.Validate(); err == nil {
+		t.Error("short session key accepted")
 	}
 	c.Security.SessionKey = "not-hex!"
 	if err := c.Validate(); err == nil {

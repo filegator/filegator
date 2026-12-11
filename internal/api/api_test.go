@@ -51,7 +51,7 @@ func newEnv(t *testing.T) *env {
 		t.Fatal(err)
 	}
 
-	sessions, err := security.NewSessions([]byte("test-session-key"), time.Hour, false)
+	sessions, err := security.NewSessions([]byte("test-session-key-0123456789abcdef"), time.Hour, false)
 	if err != nil {
 		t.Fatal(err)
 	}

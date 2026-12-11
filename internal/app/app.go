@@ -56,6 +56,16 @@ type App struct {
 // configuration because it describes how the process was started, not how the
 // application is set up.
 func New(cfg *config.Store, basePath string) (*App, error) {
+	// Refuse a configuration the admin API would not save. Load only parses
+	// the file, so without this check a hand-edited empty storage root would
+	// make the working directory the repository and a short session key could
+	// be brute-forced. The reset and list-admins commands deliberately do not
+	// go through New, so they still work on a file the server rejects.
+	current := cfg.Get()
+	if err := current.Validate(); err != nil {
+		return nil, err
+	}
+
 	ctx, cancel := context.WithCancel(context.Background())
 	frontend, source, staleVersion, err := resolveFrontend(cfg)
 	if err != nil {

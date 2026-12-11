@@ -50,6 +50,34 @@ func TestConfigStockLoadIsNotAStart(t *testing.T) {
 	}
 }
 
+// TestNewRejectsInvalidConfig covers the startup gate. Load only parses, so New
+// must refuse the values that would otherwise be unsafe: an empty storage root
+// would make the working directory the repository, and a short session key
+// could be brute-forced.
+func TestNewRejectsInvalidConfig(t *testing.T) {
+	cases := map[string]string{
+		"empty storage root": `{"storage":{"root":""}}`,
+		"short session key":  `{"security":{"session_key":"deadbeef"}}`,
+		"invalid IP entry":   `{"security":{"ip_allowlist":["not-an-ip"]}}`,
+		"invalid SSO app":    `{"sso":{"applications":[{"name":"panel","secret":"short","mode":"existing"}]}}`,
+	}
+	for name, data := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "config.json")
+			if err := os.WriteFile(path, []byte(data), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			store, err := config.Load(path)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if _, err := New(store, ""); err == nil {
+				t.Fatalf("New accepted an invalid configuration: %s", data)
+			}
+		})
+	}
+}
+
 // TestSessionKeyIsWrittenWithoutAnEarlierUpdate is the real first start of a
 // binary: Load reads a missing file and New() writes it, session key included.
 // No Update may be needed beforehand — that is what made the file appear on a
