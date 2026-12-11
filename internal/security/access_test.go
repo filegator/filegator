@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
+	"sync"
 	"testing"
 	"time"
 )
@@ -261,4 +262,53 @@ func TestLockoutSweep(t *testing.T) {
 	if len(l.entries) > 2 {
 		t.Errorf("expired entries were not swept: %d remain", len(l.entries))
 	}
+}
+
+// TestLockoutConcurrent exercises the shared state from many goroutines at
+// once. Login handlers do exactly this: every request reads the lockout and a
+// failed one writes it. The test is meaningful under -race, and it also fails
+// (often with a runtime map panic) if the locking is removed.
+func TestLockoutConcurrent(t *testing.T) {
+	const (
+		goroutines   = 16
+		perGoroutine = 200
+		keys         = 4
+	)
+	l := NewLockout(goroutines*perGoroutine+1, time.Minute)
+
+	var wg sync.WaitGroup
+	for i := 0; i < goroutines; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < perGoroutine; j++ {
+				key := fmt.Sprintf("ip-%d", (i+j)%keys)
+				l.Fail(key)
+				l.Blocked(key)
+			}
+		}(i)
+	}
+	wg.Wait()
+
+	total := 0
+	for _, e := range l.entries {
+		total += e.failures
+	}
+	if want := goroutines * perGoroutine; total != want {
+		t.Errorf("total failures = %d, want %d", total, want)
+	}
+
+	// A successful login resets the key while other requests still read it.
+	for i := 0; i < goroutines; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			for j := 0; j < perGoroutine; j++ {
+				key := fmt.Sprintf("ip-%d", (i+j)%keys)
+				l.Reset(key)
+				l.Blocked(key)
+			}
+		}(i)
+	}
+	wg.Wait()
 }

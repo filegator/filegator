@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -149,6 +150,10 @@ func ClientIPFromHeader(r *http.Request, header string) (netip.Addr, bool) {
 // attempts once a threshold is reached, mirroring v7's lockout_attempts and
 // lockout_timeout settings.
 type Lockout struct {
+	// mu guards entries and lastSweep. Login handlers run on many
+	// goroutines at once, and a map must not be read and written without
+	// synchronisation: the runtime turns that into a fatal error.
+	mu        sync.Mutex
 	attempts  int
 	timeout   time.Duration
 	now       func() time.Time
@@ -178,6 +183,9 @@ func (l *Lockout) Blocked(key string) bool {
 	if l == nil || l.attempts <= 0 {
 		return false
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
 	e, ok := l.entries[key]
 	if !ok {
 		return false
@@ -195,7 +203,10 @@ func (l *Lockout) Fail(key string) bool {
 	if l == nil || l.attempts <= 0 {
 		return false
 	}
-	l.maybeSweep()
+	l.mu.Lock()
+	defer l.mu.Unlock()
+
+	l.maybeSweepLocked()
 
 	e, ok := l.entries[key]
 	if !ok || l.now().After(e.expires) {
@@ -212,11 +223,14 @@ func (l *Lockout) Reset(key string) {
 	if l == nil {
 		return
 	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
 	delete(l.entries, key)
 }
 
-// maybeSweep removes expired entries to bound memory growth.
-func (l *Lockout) maybeSweep() {
+// maybeSweepLocked removes expired entries to bound memory growth. Callers must
+// hold l.mu.
+func (l *Lockout) maybeSweepLocked() {
 	if len(l.entries) < l.sweepEach {
 		return
 	}
