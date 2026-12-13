@@ -14,6 +14,11 @@ FileGator is a free, open-source, self-hosted web application for managing files
 
 > Looking for the old v7 version? Check the [`v7` branch](https://github.com/filegator/filegator/tree/v7).
 
+<p align="center">
+<a href="https://filegator.io/?ref=github.com%2Ffilegator%2Ffilegator"><img src="https://filegator.io/img/preview.png" alt="Screenshot"></a>
+</p>
+
+
 ## Sponsors & Backers
 FileGator is a free, open-source project. It's an independent project with its ongoing development made possible entirely thanks to the support by these awesome sponsors:
 
