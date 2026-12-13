@@ -114,8 +114,8 @@ The remaining top-level keys:
 | `language` | `english` | Default interface language |
 | `language_selection` | `true` | Whether users may switch languages. When `true`, the account menu offers **Language** (a dialog with a dropdown of every available language); when `false` the item is absent and the interface stays in `language`. **Admin → UI** |
 | `date_format` | `YYYY/MM/DD HH:mm:ss` | How the **Modified** column is written. See below |
-| `upload_max_size` | 100 MB | Largest accepted file, in bytes. **Admin → Files** |
-| `upload_chunk_size` | 1 MB | Chunk size; larger means fewer requests, more memory per upload. **Admin → Files** |
+| `upload_max_size` | 100 MB | Largest accepted file, in bytes. `0` means no limit. **Admin → Files** |
+| `upload_chunk_size` | 1 MB | Chunk size; larger means fewer requests, more memory per upload. `0` uses the 1 MB default. **Admin → Files** |
 | `upload_simultaneous` | `3` | Files uploaded at once. **Admin → Files** |
 | `default_archive_name` | `archive.zip` | Name offered when zipping. **Admin → Files** |
 | `editable` | `[".txt", ".css", …]` | Extensions the editor may open. **Admin → Files** |

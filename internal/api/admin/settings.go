@@ -393,11 +393,13 @@ func validateSettings(req *SettingsIn) error {
 				logo.field+" "+err.Error()+"; leave it empty to show the title instead")
 		}
 	}
-	if req.set("upload_max_size") && *req.UploadMaxSize <= 0 {
-		return httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest, "upload max size must be positive")
+	if req.set("upload_max_size") && *req.UploadMaxSize < 0 {
+		return httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,
+			"upload max size must be 0 (no limit) or a positive number of bytes")
 	}
-	if req.set("upload_chunk_size") && *req.UploadChunkSize <= 0 {
-		return httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest, "upload chunk size must be positive")
+	if req.set("upload_chunk_size") && *req.UploadChunkSize < 0 {
+		return httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,
+			"upload chunk size must be 0 (use the default) or a positive number of bytes")
 	}
 	if req.set("min_free_percent") && (*req.MinFreePercent < 0 || *req.MinFreePercent > 100) {
 		return httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,

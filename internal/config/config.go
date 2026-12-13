@@ -635,11 +635,11 @@ func (c *Config) Validate() error {
 	if !ValidLanguage(c.Frontend.Language) {
 		return fmt.Errorf("config: frontend_config.language %q is not a valid language code", c.Frontend.Language)
 	}
-	if c.Frontend.UploadMaxSize <= 0 {
-		return errors.New("config: upload_max_size must be positive")
+	if c.Frontend.UploadMaxSize < 0 {
+		return errors.New("config: upload_max_size must be 0 (no limit) or a positive number of bytes")
 	}
-	if c.Frontend.UploadChunkSize <= 0 {
-		return errors.New("config: upload_chunk_size must be positive")
+	if c.Frontend.UploadChunkSize < 0 {
+		return errors.New("config: upload_chunk_size must be 0 (use the default) or a positive number of bytes")
 	}
 	if err := ValidateDateFormat(c.Frontend.DateFormat); err != nil {
 		return err

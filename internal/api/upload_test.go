@@ -270,6 +270,26 @@ func TestUploadExceedsMaxSize(t *testing.T) {
 	}
 }
 
+// TestUploadMaxSizeZeroMeansNoLimit pins the documented meaning of 0: a naive
+// "size > 0" reading would refuse every non-empty file.
+func TestUploadMaxSizeZeroMeansNoLimit(t *testing.T) {
+	w := uploadEnv(t)
+	if err := w.srv.Config.Update(func(c *config.Config) error {
+		c.Frontend.UploadMaxSize = 0
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	rec := w.singleShot("big.bin", "/", []byte("this is definitely longer than ten bytes"))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status %d, want 201 (body %s)", rec.Code, rec.Body)
+	}
+	if !w.exists("/big.bin") {
+		t.Error("file was not stored")
+	}
+}
+
 // TestUploadRejectsLyingTotalSize covers the declared size being a hint: the
 // server must enforce the limit on the bytes actually staged, not on what the
 // client says the file will be.

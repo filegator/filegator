@@ -1188,12 +1188,12 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     const simultaneous = field(form, "Simultaneous uploads", "number", settings.upload_simultaneous);
     simultaneous.min = "0";
     simultaneous.placeholder = "0";
-    // 0 is "no limit" for the two sizes but not for the other two, so the hint
-    // sits directly under the pair it describes rather than at the bottom.
+    // Both sizes accept 0: no limit for the maximum, and the default chunk
+    // size, so the hint sits directly under the pair it describes.
     form.append(
       create("p", {
         className: "admin-hint",
-        text: "0 in either size removes the limit. The other two must be at least 1.",
+        text: "0 removes the upload size limit. A chunk size of 0 uses the 1 MB default.",
       })
     );
 
@@ -1293,8 +1293,8 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
       event.preventDefault();
       error.classList.add("hidden");
 
-      // The sizes and the concurrency are validated by the server as positive
-      // numbers, so a 0 here is reported back rather than silently saved.
+      // The server accepts 0 for both sizes: no limit for the maximum, and
+      // the default chunk size. Negative numbers are refused.
       const payload = {
         upload_max_size: toBytes(maxSize.value, 1024 * 1024),
         upload_chunk_size: toBytes(chunkSize.value, 1024),

@@ -129,13 +129,42 @@ func TestUpdateSettings(t *testing.T) {
 	}
 }
 
+// TestUpdateSettingsAcceptsZeroUploadSizes pins the documented meaning of the
+// two zero values: 0 is no limit for the maximum and the default chunk size.
+func TestUpdateSettingsAcceptsZeroUploadSizes(t *testing.T) {
+	w := adminEnv(t)
+	body := w.settingsBody(func(s *SettingsView) {
+		s.UploadMaxSize = 0
+		s.UploadChunkSize = 0
+	})
+
+	rec := w.submit("/api/admin/settings", body)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body)
+	}
+	cfg := w.srv.Config.Get()
+	if cfg.Frontend.UploadMaxSize != 0 || cfg.Frontend.UploadChunkSize != 0 {
+		t.Errorf("saved max/chunk = %d/%d, want 0/0",
+			cfg.Frontend.UploadMaxSize, cfg.Frontend.UploadChunkSize)
+	}
+
+	// A config file carrying 0 must load on the next start.
+	reloaded, err := config.Load(w.srv.Config.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := reloaded.Get().Frontend; got.UploadMaxSize != 0 || got.UploadChunkSize != 0 {
+		t.Errorf("reloaded max/chunk = %d/%d, want 0/0", got.UploadMaxSize, got.UploadChunkSize)
+	}
+}
+
 func TestUpdateSettingsValidation(t *testing.T) {
 	w := adminEnv(t)
 	cases := map[string]func(*SettingsView){
 		"empty app name":     func(s *SettingsView) { s.AppName = "  " },
 		"bad language":       func(s *SettingsView) { s.Language = "German!" },
-		"zero max size":      func(s *SettingsView) { s.UploadMaxSize = 0 },
-		"zero chunk size":    func(s *SettingsView) { s.UploadChunkSize = 0 },
+		"negative max size":  func(s *SettingsView) { s.UploadMaxSize = -1 },
+		"negative chunk":     func(s *SettingsView) { s.UploadChunkSize = -1 },
 		"zero session ttl":   func(s *SettingsView) { s.SessionTTL = 0 },
 		"negative lockout":   func(s *SettingsView) { s.LockoutAttempts = -1 },
 		"negative min free":  func(s *SettingsView) { s.MinFreePercent = -1 },

@@ -105,6 +105,27 @@ func TestDefaultIsValid(t *testing.T) {
 	}
 }
 
+func TestUploadSizeValidation(t *testing.T) {
+	c := Default()
+	c.Frontend.UploadMaxSize = 0
+	c.Frontend.UploadChunkSize = 0
+	if err := c.Validate(); err != nil {
+		t.Errorf("zero upload sizes rejected: %v", err)
+	}
+
+	c = Default()
+	c.Frontend.UploadMaxSize = -1
+	if err := c.Validate(); err == nil {
+		t.Error("negative upload_max_size accepted")
+	}
+
+	c = Default()
+	c.Frontend.UploadChunkSize = -1
+	if err := c.Validate(); err == nil {
+		t.Error("negative upload_chunk_size accepted")
+	}
+}
+
 func TestSessionDefaults(t *testing.T) {
 	c := Default()
 	if c.Security.SessionTTL != 8*60*60 {

@@ -177,7 +177,8 @@ The final chunk returns `201` with the stored entry:
   keep sending the same destination and file name to find them.
 - `POST /api/files/upload/cancel` with `{"identifier"}` discards the staged
   chunks. Adding `"filename"` discards only that file's upload.
-- Files larger than `frontend_config.upload_max_size` are refused with `413`.
+- Files larger than `frontend_config.upload_max_size` are refused with `413`; a
+  value of `0` means there is no size limit.
 - Existing files are never overwritten (`409`).
 
 ### Read for editing
