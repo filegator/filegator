@@ -172,6 +172,63 @@ func TestScopeSymlinkInsideHomeAllowed(t *testing.T) {
 	}
 }
 
+func TestScopeCopyNestedSymlinkEscapeRejected(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		target func(root string) string
+	}{
+		{"file", func(root string) string { return filepath.Join(root, "bob", "secret.txt") }},
+		{"directory", func(root string) string { return filepath.Join(root, "bob") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := newRoot(t)
+			writeFile(t, r.Dir(), "alice/docs/note.txt", "mine")
+			writeFile(t, r.Dir(), "bob/secret.txt", "bob secret")
+			link := filepath.Join(r.Dir(), "alice", "docs", "shortcut")
+			if err := os.Symlink(tc.target(r.Dir()), link); err != nil {
+				t.Skipf("symlinks unavailable: %v", err)
+			}
+
+			s, err := r.Scope("/alice")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := s.Copy("/docs", "/copies"); !errors.Is(err, storage.ErrOutsideScope) {
+				t.Fatalf("Copy err = %v, want storage.ErrOutsideScope", err)
+			}
+			if s.Exists("/copies/shortcut") {
+				t.Error("the linked target was copied into the home")
+			}
+		})
+	}
+}
+
+func TestScopeCopyNestedSymlinkInsideHomeAllowed(t *testing.T) {
+	r := newRoot(t)
+	writeFile(t, r.Dir(), "alice/docs/note.txt", "mine")
+	writeFile(t, r.Dir(), "alice/real/data.txt", "data")
+	link := filepath.Join(r.Dir(), "alice", "docs", "alias.txt")
+	if err := os.Symlink(filepath.Join("..", "real", "data.txt"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	s, err := r.Scope("/alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Copy("/docs", "/copies"); err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	f, err := s.Open("/copies/alias.txt")
+	if err != nil {
+		t.Fatalf("Open copy: %v", err)
+	}
+	defer f.Close()
+	if got := readAll(t, f); got != "data" {
+		t.Errorf("content = %q", got)
+	}
+}
+
 func TestScopeHomeMustNotEscapeRoot(t *testing.T) {
 	r := newRoot(t)
 	outside := filepath.Join(t.TempDir(), "outside")

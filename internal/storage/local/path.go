@@ -291,7 +291,7 @@ func (v view) copy(src, dst string, budget *int64) error {
 	if withinRoot(absSrc, absDst) {
 		return storage.ErrInvalidPath
 	}
-	return copyTree(absSrc, absDst, budget)
+	return v.copyTree(absSrc, absDst, budget)
 }
 
 // Remove deletes p, recursively for directories.
@@ -338,7 +338,15 @@ func (v view) Chmod(p string, mode fs.FileMode) error {
 
 // copyTree copies a file or directory recursively. A non-nil budget is the
 // number of bytes the whole copy may still write.
-func copyTree(src, dst string, budget *int64) error {
+func (v view) copyTree(src, dst string, budget *int64) error {
+	// Every node is checked, not only the top-level source: a symlink inside
+	// the tree would otherwise be followed by the opens and reads below,
+	// copying a file from outside the view into it.
+	if v.real != "" {
+		if _, err := v.realWithin(src); err != nil {
+			return err
+		}
+	}
 	info, err := os.Lstat(src)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
@@ -357,7 +365,7 @@ func copyTree(src, dst string, budget *int64) error {
 		return err
 	}
 	for _, item := range items {
-		if err := copyTree(filepath.Join(src, item.Name()), filepath.Join(dst, item.Name()), budget); err != nil {
+		if err := v.copyTree(filepath.Join(src, item.Name()), filepath.Join(dst, item.Name()), budget); err != nil {
 			return err
 		}
 	}
