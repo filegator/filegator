@@ -14,6 +14,9 @@ import (
 
 // within reports whether abs is root itself or a descendant of it.
 func within(root, abs string) bool {
+	if root == "/" {
+		return strings.HasPrefix(abs, "/")
+	}
 	if abs == root {
 		return true
 	}

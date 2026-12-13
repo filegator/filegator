@@ -3,6 +3,7 @@ package sftp
 import (
 	"crypto/rand"
 	"crypto/rsa"
+	"errors"
 	"io"
 	"net"
 	"os"
@@ -316,6 +317,147 @@ func TestSFTPScopeConfinement(t *testing.T) {
 	}
 	if err := alice.Remove("/../bob/secret.txt"); err == nil {
 		t.Error("alice removed bob's file")
+	}
+}
+
+// TestSFTPScopeSymlinkEscapeRejected mirrors the local backend's test: a link
+// inside the home must not reach another folder through any operation.
+func TestSFTPScopeSymlinkEscapeRejected(t *testing.T) {
+	b, root := newTestBackend(t)
+	aliceDir := filepath.Join(root, "alice")
+	bobDir := filepath.Join(root, "bob")
+	for _, dir := range []string{aliceDir, bobDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+	}
+	secret := filepath.Join(bobDir, "secret.txt")
+	if err := os.WriteFile(secret, []byte("bob private data"), 0o644); err != nil {
+		t.Fatalf("write secret: %v", err)
+	}
+	if err := os.Symlink(bobDir, filepath.Join(aliceDir, "abs")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink("../bob", filepath.Join(aliceDir, "rel")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	alice, err := b.Scope("/alice")
+	if err != nil {
+		t.Fatalf("Scope: %v", err)
+	}
+
+	for _, link := range []string{"/abs", "/rel"} {
+		if _, err := alice.ReadDir(link); !errors.Is(err, storage.ErrOutsideScope) {
+			t.Errorf("ReadDir(%s) err = %v, want ErrOutsideScope", link, err)
+		}
+		if _, err := alice.Open(link + "/secret.txt"); !errors.Is(err, storage.ErrOutsideScope) {
+			t.Errorf("Open(%s) err = %v, want ErrOutsideScope", link, err)
+		}
+		if _, err := alice.OpenWrite(link + "/secret.txt"); !errors.Is(err, storage.ErrOutsideScope) {
+			t.Errorf("OpenWrite(%s) err = %v, want ErrOutsideScope", link, err)
+		}
+		if _, err := alice.Create(link + "/new.txt"); !errors.Is(err, storage.ErrOutsideScope) {
+			t.Errorf("Create(%s) err = %v, want ErrOutsideScope", link, err)
+		}
+		if err := alice.Remove(link + "/secret.txt"); !errors.Is(err, storage.ErrOutsideScope) {
+			t.Errorf("Remove(%s) err = %v, want ErrOutsideScope", link, err)
+		}
+		if err := alice.Rename(link+"/secret.txt", "/stolen.txt"); !errors.Is(err, storage.ErrOutsideScope) {
+			t.Errorf("Rename(%s) err = %v, want ErrOutsideScope", link, err)
+		}
+	}
+
+	data, err := os.ReadFile(secret)
+	if err != nil {
+		t.Fatalf("read secret: %v", err)
+	}
+	if string(data) != "bob private data" {
+		t.Errorf("bob's file changed to %q", data)
+	}
+	if _, err := os.Stat(filepath.Join(bobDir, "new.txt")); !os.IsNotExist(err) {
+		t.Error("a file was created in bob's folder")
+	}
+}
+
+// TestSFTPScopeSymlinkInsideHomeAllowed keeps the confinement from breaking
+// links that point at another place inside the same home.
+func TestSFTPScopeSymlinkInsideHomeAllowed(t *testing.T) {
+	b, root := newTestBackend(t)
+	aliceDir := filepath.Join(root, "alice")
+	realDir := filepath.Join(aliceDir, "real")
+	if err := os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(realDir, "f.txt"), []byte("ok"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := os.Symlink("real", filepath.Join(aliceDir, "rel")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink(realDir, filepath.Join(aliceDir, "abs")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	alice, err := b.Scope("/alice")
+	if err != nil {
+		t.Fatalf("Scope: %v", err)
+	}
+
+	for _, link := range []string{"/rel", "/abs"} {
+		if err := os.WriteFile(filepath.Join(realDir, "f.txt"), []byte("ok"), 0o644); err != nil {
+			t.Fatalf("reset: %v", err)
+		}
+		entries, err := alice.ReadDir(link)
+		if err != nil {
+			t.Fatalf("ReadDir(%s): %v", link, err)
+		}
+		if len(entries) != 1 || entries[0].Name != "f.txt" {
+			t.Errorf("ReadDir(%s) = %v", link, entries)
+		}
+		r, err := alice.Open(link + "/f.txt")
+		if err != nil {
+			t.Fatalf("Open(%s): %v", link, err)
+		}
+		data, err := io.ReadAll(r)
+		r.Close()
+		if err != nil || string(data) != "ok" {
+			t.Errorf("read %s = %q, %v", link, data, err)
+		}
+		w, err := alice.OpenWrite(link + "/f.txt")
+		if err != nil {
+			t.Fatalf("OpenWrite(%s): %v", link, err)
+		}
+		if _, err := w.Write([]byte("changed")); err != nil {
+			t.Fatalf("write %s: %v", link, err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatalf("close %s: %v", link, err)
+		}
+	}
+	data, err := os.ReadFile(filepath.Join(realDir, "f.txt"))
+	if err != nil || string(data) != "changed" {
+		t.Errorf("target file = %q, %v", data, err)
+	}
+}
+
+// TestSFTPScopeSymlinkLoopRejected bounds a chain that never reaches a file.
+func TestSFTPScopeSymlinkLoopRejected(t *testing.T) {
+	b, root := newTestBackend(t)
+	aliceDir := filepath.Join(root, "alice")
+	if err := os.MkdirAll(aliceDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.Symlink("loop", filepath.Join(aliceDir, "loop")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	alice, err := b.Scope("/alice")
+	if err != nil {
+		t.Fatalf("Scope: %v", err)
+	}
+	if _, err := alice.Open("/loop"); !errors.Is(err, storage.ErrInvalidPath) {
+		t.Errorf("Open(loop) err = %v, want ErrInvalidPath", err)
 	}
 }
 

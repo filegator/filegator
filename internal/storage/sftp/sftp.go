@@ -178,7 +178,13 @@ func (b *Backend) Scope(home string) (storage.FS, error) {
 	if !info.IsDir() {
 		return nil, storage.ErrNotDir
 	}
-	return &Scope{backend: b, home: clean}, nil
+	// Resolve the home once, so later checks compare against the place the
+	// server actually reads, not a path that may itself be a link.
+	real, err := b.realPath(abs)
+	if err != nil {
+		return nil, err
+	}
+	return &Scope{backend: b, home: clean, realHome: real}, nil
 }
 
 // EnsureDir creates a directory and its parents on the remote server.
@@ -212,6 +218,9 @@ func (b *Backend) abs(clean string) string {
 type Scope struct {
 	backend *Backend
 	home    string
+	// realHome is the symlink-resolved form of the home folder, used to stop
+	// a link inside the home from reaching outside it.
+	realHome string
 }
 
 // Home returns the home folder path relative to the storage root.
@@ -463,6 +472,11 @@ func (s *Scope) Exists(p string) bool {
 }
 
 // resolve returns the cleaned virtual path and the absolute remote path.
+//
+// The path is checked twice: lexically against the home, and again after
+// following every symlink the server would follow. The SFTP server resolves
+// links on its own, so the second check is what keeps a link in the home from
+// reaching another user's folder.
 func (s *Scope) resolve(p string) (string, string, error) {
 	clean, err := storage.CleanPath(p)
 	if err != nil {
@@ -471,6 +485,13 @@ func (s *Scope) resolve(p string) (string, string, error) {
 	abs, err := s.abs(clean)
 	if err != nil {
 		return "", "", err
+	}
+	real, err := s.backend.realPathFrom(s.realHome, strings.TrimPrefix(clean, "/"))
+	if err != nil {
+		return "", "", err
+	}
+	if !within(s.realHome, real) {
+		return "", "", storage.ErrOutsideScope
 	}
 	return clean, abs, nil
 }
