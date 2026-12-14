@@ -263,7 +263,10 @@ func (s *Server) DownloadShare(w http.ResponseWriter, r *http.Request, p router.
 	// The link id keeps one share's validator apart from another's, so a
 	// browser that cached a file cannot answer for a different link to it.
 	scope := "share|" + grant.ID + "|" + s.StorageDescription()
-	s.serveFile(w, r, fsys, entry, grant.Path, scope)
+	// "View" and "Download" both point here; ?download=1 turns a PDF or image
+	// into a saved file for the separate button on the landing page.
+	forceDownload := r.URL.Query().Get("download") != ""
+	s.serveFile(w, r, fsys, entry, grant.Path, scope, forceDownload)
 }
 
 // shareFS returns a view over the whole storage root. The token path is fixed

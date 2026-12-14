@@ -234,8 +234,9 @@ export const api = {
   /** Returns the public URL of a share link. */
   shareUrl: (token) => url(`/s/${encodeURIComponent(token)}`),
 
-  /** Returns the download URL behind a share link. */
-  shareDownloadUrl: (token) => url(`/s/${encodeURIComponent(token)}/download`),
+  /** Returns the download URL behind a share link; force saves an inline type. */
+  shareDownloadUrl: (token, forceDownload = false) =>
+    url(`/s/${encodeURIComponent(token)}/download${forceDownload ? "?download=1" : ""}`),
 
   /**
    * Opens a download URL in a new tab, leaving the file manager where it is.

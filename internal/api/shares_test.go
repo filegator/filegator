@@ -159,6 +159,42 @@ func TestShareCreateRejectsDirectoryAndOutsideHome(t *testing.T) {
 	}
 }
 
+func TestShareForcedDownload(t *testing.T) {
+	e := newEnv(t)
+	e.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead, auth.PermDownload)
+	e.write("alice/docs/pic.png", "png bytes")
+	enableSharing(t, e, true)
+	session := e.login("alice", "pw-alice")
+	token := createLink(t, e, session, "/docs/pic.png")
+
+	// An image is inline by default: opening the link shows it in the tab.
+	rec := e.do(http.MethodGet, "/s/"+token+"/download", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("view: status %d body %s", rec.Code, rec.Body)
+	}
+	if got := rec.Header().Get("Content-Disposition"); !strings.Contains(got, "inline") {
+		t.Errorf("view disposition = %q", got)
+	}
+	if got := rec.Header().Get("Content-Type"); got != "image/png" {
+		t.Errorf("view content type = %q", got)
+	}
+
+	// ?download=1 is the separate button: the same file is saved.
+	rec = e.do(http.MethodGet, "/s/"+token+"/download?download=1", "", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("download: status %d body %s", rec.Code, rec.Body)
+	}
+	if got := rec.Header().Get("Content-Disposition"); !strings.Contains(got, "attachment") {
+		t.Errorf("download disposition = %q", got)
+	}
+	if got := rec.Header().Get("Cache-Control"); got != "no-store" {
+		t.Errorf("download cache-control = %q", got)
+	}
+	if rec.Body.String() != "png bytes" {
+		t.Errorf("body = %q", rec.Body)
+	}
+}
+
 func TestShareDisabledStopsCreationAndUse(t *testing.T) {
 	e := newEnv(t)
 	e.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead, auth.PermDownload)
