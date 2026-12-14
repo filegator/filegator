@@ -79,6 +79,8 @@ func TestAdminSharingTabIsWired(t *testing.T) {
 	for _, want := range []string{
 		`["sharing", "Sharing"]`,
 		"renderSharing",
+		"syncOptions",
+		"deletes the sharing key",
 		"api.adminSharing()",
 		"api.adminSaveSharing(",
 		"api.adminRotateSharing()",

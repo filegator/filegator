@@ -1346,6 +1346,11 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
       return;
     }
 
+    // What is stored, as opposed to what the checkbox currently says. The
+    // warning and the confirmation appear only when a stored "on" is about to
+    // become "off"; re-checking the box before saving cancels both.
+    let savedEnabled = current.enabled;
+
     // Declared before the save handler, which updates it after every save.
     const fingerprint = create("p", { className: "admin-hint" });
     const renderFingerprint = (view) => {
@@ -1359,7 +1364,18 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     const error = create("p", { className: "form-error hidden" });
 
     const enabled = checkbox(current.enabled);
-    form.append(labelWrap("Enable file sharing", enabled, "inline"));
+    // Disabling is destructive in a way the checkbox alone does not show: the
+    // key is cleared, and without it no existing link can ever be opened again.
+    const disableWarning = create("p", {
+      className: "admin-hint is-warning hidden",
+      text: "Disabling file sharing deletes the sharing key. Every existing link stops working and cannot be restored.",
+    });
+    form.append(labelWrap("Enable file sharing", enabled, "inline"), disableWarning);
+
+    // The policy only means something while sharing is on. Showing it beside
+    // an unchecked box suggests the settings matter when they do not, and the
+    // key section is empty and unusable in that state too.
+    const options = create("div", {}, []);
 
     const allow = create("select", { className: "select" });
     for (const [value, label] of [
@@ -1374,17 +1390,17 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
         })
       );
     }
-    form.append(labelWrap("Who can create sharing links", allow));
+    options.append(labelWrap("Who can create sharing links", allow));
 
     const days = field(
-      form,
+      options,
       "Link lifetime (days)",
       "number",
       Math.max(1, Math.round((current.lifetime || 604800) / 86400))
     );
     days.min = "1";
     days.step = "1";
-    form.append(
+    options.append(
       create("p", {
         className: "admin-hint",
         text: "Applies to new links only. Existing links keep the expiry they were created with; rotate the key to end them now.",
@@ -1392,6 +1408,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     );
 
     form.append(
+      options,
       error,
       create("div", { className: "dialog-actions" }, [
         button("Save", null, "primary", "submit"),
@@ -1401,6 +1418,18 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       error.classList.add("hidden");
+      if (savedEnabled && !enabled.checked) {
+        const confirmed = await confirmAction({
+          title: "Disable file sharing?",
+          message:
+            "The sharing key is deleted and every existing link stops working immediately. Users stay signed in.",
+          confirmText: "Disable",
+          danger: true,
+        });
+        if (!confirmed) {
+          return;
+        }
+      }
       const lifetime = Math.max(1, Math.round(Number(days.value) || 1)) * 86400;
       try {
         const saved = await api.adminSaveSharing({
@@ -1408,10 +1437,12 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
           allow_users: allow.value === "users",
           lifetime,
         });
+        savedEnabled = saved.enabled;
         enabled.checked = saved.enabled;
         allow.value = saved.allow_users ? "users" : "admin";
         days.value = Math.max(1, Math.round(saved.lifetime / 86400));
         renderFingerprint(saved);
+        syncOptions();
         showToast("Done", "info");
         if (onSettingsChange) {
           onSettingsChange(saved);
@@ -1446,12 +1477,26 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
       "danger"
     );
 
+    const keySection = create("div", {}, [
+      create("h3", { className: "admin-heading", text: "Key" }),
+      fingerprint,
+      rotate,
+    ]);
+
+    // The policy and the key are only meaningful while sharing is enabled.
+    const syncOptions = () => {
+      const on = enabled.checked;
+      options.classList.toggle("hidden", !on);
+      keySection.classList.toggle("hidden", !on);
+      disableWarning.classList.toggle("hidden", !(savedEnabled && !on));
+    };
+    enabled.addEventListener("change", syncOptions);
+    syncOptions();
+
     panel.append(
       create("h2", { className: "admin-heading", text: "Sharing" }),
       form,
-      create("h3", { className: "admin-heading", text: "Key" }),
-      fingerprint,
-      rotate
+      keySection
     );
   }
 

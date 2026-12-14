@@ -23,6 +23,13 @@
   background: var(--surface);
 }
 
+/* The administration "Done" toast sits in the header band, above the tab
+   strip, so it cannot cover the panel being configured. The file browser
+   keeps the shared position: its header has the search field there. */
+.admin-view .toast {
+  top: calc(env(safe-area-inset-top) + 0.75rem);
+}
+
 /* The section navigation sits in a strip below the header, where the file
    browser puts its pathbar: the header keeps its one line of branding, and the
    sections get a row of their own instead of squeezing into the middle.
