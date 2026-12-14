@@ -18,6 +18,8 @@ const (
 	CodeNotAllowed          = httpx.CodeNotAllowed
 	CodeReadOnlyConfig      = httpx.CodeReadOnlyConfig
 	CodeInsufficientStorage = httpx.CodeInsufficientStorage
+	CodeShareExpired        = httpx.CodeShareExpired
+	CodeShareGone           = httpx.CodeShareGone
 )
 
 // APICodeError is a client-safe error carrying an HTTP status and code.

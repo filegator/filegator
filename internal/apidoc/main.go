@@ -75,6 +75,10 @@ var description = map[string]string{
 	"GET /api/files/upload":         "Which chunks are already stored (resume)",
 	"POST /api/files/upload":        "Send one chunk",
 	"POST /api/files/upload/cancel": "Discard a staged upload and free its chunks",
+	"POST /api/shares":              "Create a share link for a file",
+	"GET /api/share/{token}":        "Public details of a share link",
+	"GET /s/{token}":                "Share landing page",
+	"GET /s/{token}/download":       "Download the shared file",
 
 	// Administrators.
 	"GET /api/admin/status":                     "Configuration warnings",
@@ -94,6 +98,10 @@ var description = map[string]string{
 	"POST /api/admin/storage":                   "Switch or configure the storage backend",
 	"GET /api/admin/auth":                       "Read the auth provider settings",
 	"POST /api/admin/auth":                      "Switch or configure the auth provider",
+	"GET /api/admin/sharing":                    "Read the sharing settings",
+	"POST /api/admin/sharing":                   "Save the sharing settings",
+	"POST /api/admin/sharing/rotate":            "Replace the sharing key and revoke every link",
+	"POST /api/admin/sharing/inspect":           "Decode a link and show its owner and expiry",
 
 	// Language files.
 	"GET /api/i18n":        "Available languages, and the configured default",
@@ -120,6 +128,10 @@ var groups = []group{
 	{name: "Administration", key: "admin", match: func(p string) bool {
 		return strings.HasPrefix(p, "/api/admin")
 	}},
+	{name: "Sharing", key: "sharing", match: func(p string) bool {
+		return p == "/api/shares" || strings.HasPrefix(p, "/api/share/") ||
+			strings.HasPrefix(p, "/s/")
+	}},
 	{name: "Configuration and languages", key: "config", match: func(p string) bool {
 		return p == "/api/config" || p == "/api/capabilities" ||
 			strings.HasPrefix(p, "/api/i18n")
@@ -142,6 +154,7 @@ func registeredRoutes() []router.Route {
 	rt.Get("/api/i18n/{lang}", deadHandler)
 	rt.Get("/api/i18n", deadHandler)
 	rt.Get("/api/config", deadHandler)
+	rt.Get("/s/{token}", deadHandler)
 	return rt.Routes()
 }
 

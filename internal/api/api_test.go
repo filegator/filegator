@@ -82,6 +82,7 @@ func newEnv(t *testing.T) *env {
 	srv.SearchRoutes(rt)
 	srv.SSOAuthRoutes(rt)
 	srv.CapabilitiesRoutes(rt)
+	srv.ShareRoutes(rt)
 
 	e := &env{t: t, srv: srv, router: rt, root: root}
 	// The shipped users.json enables guest access by default. Most tests are

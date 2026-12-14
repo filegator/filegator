@@ -50,6 +50,12 @@ const (
 	EventZip                 = "file.zip"
 	EventUnzip               = "file.unzip"
 	EventBatchDownload       = "file.batch_download"
+	EventShareCreated        = "share.created"
+	EventShareAccessed       = "share.accessed"
+	EventShareSettings       = "share.settings_saved"
+	EventShareRotated        = "share.rotated"
+	EventShareDisabled       = "share.disabled"
+	EventShareInspected      = "share.inspected"
 	EventAdminUserCreated    = "admin.user_created"
 	EventAdminUserUpdated    = "admin.user_updated"
 	EventAdminUserDeleted    = "admin.user_deleted"
@@ -236,6 +242,19 @@ func RequestFields(r *http.Request) Fields {
 		"ip":     remoteIP(r),
 		"method": r.Method,
 		"path":   r.URL.Path,
+	}
+}
+
+// RequestFieldsAt is RequestFields with the path replaced.
+//
+// It exists for URLs whose path is a credential: a share token is as good as a
+// password, so an access log must record that a link was used without copying
+// the link itself. Callers pass a redacted path such as "/s/[redacted]".
+func RequestFieldsAt(r *http.Request, path string) Fields {
+	return Fields{
+		"ip":     remoteIP(r),
+		"method": r.Method,
+		"path":   path,
 	}
 }
 

@@ -105,6 +105,7 @@ func newTestEnv(t *testing.T) *testEnv {
 	srv.SearchRoutes(rt)
 	srv.SSOAuthRoutes(rt)
 	srv.CapabilitiesRoutes(rt)
+	srv.ShareRoutes(rt)
 
 	handle := New(srv)
 	handle.Routes(rt)

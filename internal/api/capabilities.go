@@ -22,12 +22,18 @@ type Capabilities struct {
 	StorageChmod bool `json:"storage_chmod"`
 	// StorageServerBrowse reports whether the admin can pick a local folder.
 	StorageServerBrowse bool `json:"storage_server_browse"`
+	// SharingEnabled reports whether the administrator turned share links on.
+	SharingEnabled bool `json:"sharing_enabled"`
+	// SharingAllowUsers reports whether ordinary users, not just
+	// administrators, may create a link.
+	SharingAllowUsers bool `json:"sharing_allow_users"`
 }
 
 // GetCapabilities handles GET /api/capabilities.
 func (s *Server) GetCapabilities(w http.ResponseWriter, r *http.Request, _ router.Params) {
 	authCaps := s.Users.Capabilities()
 	storageCaps := s.ActiveStorage().Capabilities()
+	cfg := s.Config.Get()
 	WriteJSON(w, http.StatusOK, Capabilities{
 		AuthManageUsers: authCaps.ManageUsers,
 		// Both conditions must hold: the provider must support it and the
@@ -36,6 +42,8 @@ func (s *Server) GetCapabilities(w http.ResponseWriter, r *http.Request, _ route
 		AuthLogout:          s.LogoutAllowed(),
 		StorageChmod:        storageCaps.Chmod,
 		StorageServerBrowse: storageCaps.ServerBrowse,
+		SharingEnabled:      cfg.Sharing.Enabled,
+		SharingAllowUsers:   cfg.Sharing.AllowUsers,
 	})
 }
 
