@@ -65,7 +65,13 @@ a JSON `null` is treated as absent.
   "storage": { "type": "local", "root": "repository", "min_free_percent": 10, "sftp": { }, "s3": { } },
   "auth": { "type": "json", "users_file": "private/users.json", "ldap": { }, "sql": { } },
   "logging": { "enabled": true, "file": "-", "level": "info", "max_size": 0 },
-  "sso": { "applications": [] }
+  "sso": { "applications": [] },
+  "sharing": {
+    "enabled": false,
+    "allow_users": true,
+    "lifetime": 604800,
+    "key": ""
+  }
 }
 ```
 
@@ -404,6 +410,21 @@ Applications allowed to hand users in with a signed URL. See
 
 There is no admin screen for this: secrets belong in the file, not in a form
 that every administrator session can read.
+
+## `sharing`
+
+Share links are **zero state**: a link is an encrypted token carrying the file
+path and an expiry, and nothing about it is written to disk.
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `enabled` | `false` | Kill switch. When off, no link can be created and every existing link answers `404` |
+| `allow_users` | `true` | When enabled, users holding `download` may create links. Unchecked means administrators only |
+| `lifetime` | `604800` (7 days) | How long every **new** link stays valid, in seconds. Existing links keep the expiry they were created with |
+| `key` | generated | AES-256 key sealing the tokens, as 64 hex characters. Generated when sharing is enabled and **never returned by an API**. Rotating it invalidates every link; disabling sharing clears it |
+
+The key is separate from `security.session_key` on purpose: revoking links must
+not log every user out.
 
 ## Not in the file
 
