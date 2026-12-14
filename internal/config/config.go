@@ -21,6 +21,7 @@ import (
 
 	"github.com/filegator/filegator/internal/auth"
 	"github.com/filegator/filegator/internal/security"
+	"github.com/filegator/filegator/internal/share"
 )
 
 // Frontend holds settings exposed to the browser.
@@ -307,6 +308,55 @@ type SSO struct {
 	Applications []SSOApplication `json:"applications"`
 }
 
+// Sharing configures zero-state share links.
+//
+// A link is a token sealed with Key; nothing about it is stored on the server.
+// Enabled is the kill switch: when it is off, no link is created and every
+// existing link is refused. AllowUsers lets ordinary users create links when
+// they hold "download"; unchecked means administrators only. Lifetime is how
+// long every new link stays valid. Rotating Key invalidates all of them at
+// once, which is the only revocation this model offers.
+type Sharing struct {
+	Enabled    bool   `json:"enabled"`
+	AllowUsers bool   `json:"allow_users"`
+	Lifetime   int    `json:"lifetime"`
+	Key        string `json:"key"`
+}
+
+// Sharing defaults and limits.
+const (
+	// DefaultSharingLifetime is one week in seconds: long enough for ordinary
+	// collaboration, short enough that a forgotten link stops working.
+	DefaultSharingLifetime = 7 * 24 * 60 * 60
+	// MaxSharingLifetime bounds the setting at ten years. The point is not to
+	// police the administrator but to keep the duration arithmetic well inside
+	// time.Duration and to make an accidental extra digit visible.
+	MaxSharingLifetime = 10 * 365 * 24 * 60 * 60
+)
+
+// SharingKeyBytes decodes sharing.key.
+//
+// An empty key returns nil without an error: sharing is either off or has not
+// been enabled yet, and the caller decides whether a key is needed. A key of
+// the wrong size is an error rather than something to truncate, because a
+// shortened AES key is a different key and every existing link would silently
+// stop working.
+func (c *Config) SharingKeyBytes() ([]byte, error) {
+	raw := strings.TrimSpace(c.Sharing.Key)
+	if raw == "" {
+		return nil, nil
+	}
+	key, err := hex.DecodeString(raw)
+	if err != nil {
+		return nil, errors.New("config: sharing.key must be a hex string")
+	}
+	if len(key) != share.KeyBytes {
+		return nil, fmt.Errorf("config: sharing.key must be exactly %d bytes (%d hex characters)",
+			share.KeyBytes, share.KeyBytes*2)
+	}
+	return key, nil
+}
+
 // SSO modes.
 const (
 	SSOModeExisting = "existing"
@@ -329,6 +379,7 @@ type Config struct {
 	Security        Security `json:"security"`
 	Logging         Logging  `json:"logging"`
 	SSO             SSO      `json:"sso"`
+	Sharing         Sharing  `json:"sharing"`
 }
 
 // The logo defaults point at the artwork embedded in the binary, not at the
@@ -394,6 +445,15 @@ func Default() *Config {
 		// and a fresh install works on a read-only volume. Set a path to keep
 		// a file instead, as v7 did with private/logs/app.log.
 		SSO: SSO{Applications: []SSOApplication{}},
+		// Sharing is off until an administrator asks for it: a public link is
+		// a deliberate act, never a default. Once enabled, ordinary users may
+		// share, which is v7's rule and the useful case for a team.
+		Sharing: Sharing{
+			Enabled:    false,
+			AllowUsers: true,
+			Lifetime:   DefaultSharingLifetime,
+			Key:        "",
+		},
 		Logging: Logging{
 			Enabled: true,
 			File:    "-",
@@ -655,6 +715,12 @@ func (c *Config) Validate() error {
 	if err := ValidateSSO(c.SSO); err != nil {
 		return err
 	}
+	if err := ValidateSharing(c.Sharing); err != nil {
+		return err
+	}
+	if _, err := c.SharingKeyBytes(); err != nil {
+		return err
+	}
 	switch c.Logging.Level {
 	case "", "debug", "info", "warn", "warning", "error":
 	default:
@@ -825,6 +891,15 @@ func (s *Store) WithFrontendDir(dir string) *Store {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return &Store{mu: s.mu, path: s.path, cfg: s.cfg, readOnly: s.readOnly, frontendDir: &dir}
+}
+
+// ValidateSharing checks the share-link settings. The key is checked by
+// Config.SharingKeyBytes, which needs the whole Config.
+func ValidateSharing(s Sharing) error {
+	if s.Lifetime < 1 || s.Lifetime > MaxSharingLifetime {
+		return fmt.Errorf("config: sharing.lifetime must be between 1 and %d seconds", MaxSharingLifetime)
+	}
+	return nil
 }
 
 // ValidateSSO checks the applications allowed to hand users in.
