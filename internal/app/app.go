@@ -151,6 +151,34 @@ func (a *App) initAPI() error {
 		cfg.Security.SessionKey = key
 	}
 
+	// Share links are sealed with their own key, generated the first time
+	// sharing is enabled. It is separate from the session key so rotating links
+	// does not end every session.
+	if cfg.Sharing.Enabled && strings.TrimSpace(cfg.Sharing.Key) == "" {
+		sharingKey, err := security.CreateKeyHex()
+		if err != nil {
+			return err
+		}
+		if err := a.config.Update(func(c *config.Config) error {
+			if strings.TrimSpace(c.Sharing.Key) == "" {
+				c.Sharing.Key = sharingKey
+			}
+			return nil
+		}); err != nil {
+			if !errors.Is(err, config.ErrReadOnly) {
+				return err
+			}
+			// The key stays in memory, so links work for this run but cannot
+			// be verified after a restart.
+			log.Printf("warning: cannot save the sharing key in %s: %s; share links will not survive a restart",
+				a.config.Path(), readOnlyReason(a.config))
+			a.startup.add(noteWarning, "sharing.key_unsaved",
+				"Cannot save the sharing key in "+a.config.Path()+": "+readOnlyReason(a.config)+
+					". Share links will stop working after a restart.")
+		}
+		cfg = a.config.Get()
+	}
+
 	key, err := security.ParseKeyHex(cfg.Security.SessionKey)
 	if err != nil {
 		return err
@@ -226,6 +254,9 @@ func (a *App) initAPI() error {
 	}
 
 	a.api.SetRoot(root, root.Description())
+	if err := a.api.ReloadShareManager(); err != nil {
+		return err
+	}
 
 	// Remove chunk staging left over from interrupted uploads, then keep
 	// sweeping: a server that runs for weeks would otherwise never clean.
@@ -239,6 +270,10 @@ func (a *App) routes() {
 	a.router.Get("/", func(w http.ResponseWriter, r *http.Request, p router.Params) {
 		a.serveIndex(w, r)
 	})
+	// A share landing page is a public URL; the token is the authorisation.
+	// It serves the same interface, which recognises the path and shows only
+	// the share view.
+	a.router.Get("/s/{token}", a.serveShareIndex)
 
 	a.registerFunctionRoutes(a.router)
 
@@ -259,6 +294,22 @@ func (a *App) routes() {
 
 // serveIndex writes the embedded index.html.
 func (a *App) serveIndex(w http.ResponseWriter, r *http.Request) {
+	a.writeIndex(w, r, "no-cache")
+}
+
+// serveShareIndex serves the interface for a share landing page.
+//
+// The URL carries the token, so the page is never stored and must not leak
+// that URL to another origin through the Referer header when the recipient
+// follows a link from it. Search engines are told not to index it.
+func (a *App) serveShareIndex(w http.ResponseWriter, r *http.Request, _ router.Params) {
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	w.Header().Set("X-Robots-Tag", "noindex, nofollow")
+	a.writeIndex(w, r, "no-store")
+}
+
+// writeIndex writes index.html with the configured cache policy.
+func (a *App) writeIndex(w http.ResponseWriter, r *http.Request, cacheControl string) {
 	data, err := fs.ReadFile(a.frontend, "index.html")
 	if err != nil {
 		http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
@@ -271,7 +322,7 @@ func (a *App) serveIndex(w http.ResponseWriter, r *http.Request) {
 	page := strings.ReplaceAll(string(data), "{{BASE_PATH}}", base)
 	page = strings.ReplaceAll(page, "{{API_BASE}}", a.apiBase())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Cache-Control", cacheControl)
 	w.Write([]byte(page))
 }
 
@@ -293,10 +344,16 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// so a blocked address must be refused and every response must carry the
 	// headers here as well.
 	if !a.api.IPFilter.Allow(r) {
+		// A share URL contains a working credential, so the path must not be
+		// copied into the log even when the request is refused.
+		loggedPath := r.URL.Path
+		if prefix := a.router.BasePath() + "/s/"; strings.HasPrefix(loggedPath, prefix) {
+			loggedPath = a.router.BasePath() + "/s/[redacted]"
+		}
 		a.api.Log.Warn(logger.EventIPBlocked, "blocked by the IP allow/deny lists",
 			logger.Fields{
 				"ip":     a.api.IPFilter.Address(r),
-				"path":   r.URL.Path,
+				"path":   loggedPath,
 				"method": r.Method,
 			})
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)

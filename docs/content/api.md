@@ -460,6 +460,10 @@ token.
 | `POST` | `/api/admin/root` | Change the storage root |
 | `GET` | `/api/admin/settings` | Read the editable settings |
 | `POST` | `/api/admin/settings` | Save the editable settings |
+| `GET` | `/api/admin/sharing` | Read the sharing settings |
+| `POST` | `/api/admin/sharing` | Save the sharing settings |
+| `POST` | `/api/admin/sharing/inspect` | Decode a link and show its owner and expiry |
+| `POST` | `/api/admin/sharing/rotate` | Replace the sharing key and revoke every link |
 | `GET` | `/api/admin/status` | Configuration warnings |
 | `GET` | `/api/admin/storage` | Read the storage backend settings |
 | `POST` | `/api/admin/storage` | Switch or configure the storage backend |
@@ -564,6 +568,43 @@ POST /api/admin/users
 - On update, an empty `password` keeps the current one.
 - Deleting the **last administrator** is refused with `409`.
 - Responses never include password material.
+
+## Sharing
+
+Share links are **zero state**: the token carries the file path and an expiry,
+and nothing is recorded on the server. Creating one requires a signed-in
+account with `download`; guests are refused. The public endpoints need no
+session — the token is the authorisation — and every invalid, rotated or
+foreign-store token answers the same `404`.
+
+<!-- BEGIN apidoc:sharing -->
+| Method | Path | Description |
+|--------|------|-------------|
+| `GET` | `/api/share/{token}` | Public details of a share link |
+| `POST` | `/api/shares` | Create a share link for a file |
+| `GET` | `/s/{token}` | Share landing page |
+| `GET` | `/s/{token}/download` | Download the shared file |
+<!-- END apidoc:sharing -->
+
+`POST /api/shares` answers the token and its absolute expiry:
+
+```json
+{
+  "data": {
+    "token": "v1.…",
+    "expires_at": "2026-12-21T10:00:00Z"
+  }
+}
+```
+
+`GET /api/share/{token}` returns the file name, size, modification time,
+expiry and the sharer's display name for the landing page. An expired link
+answers `410` with the code `share_expired`; a link whose file has since been
+deleted answers `404` with `share_gone`.
+
+Downloading is `GET /s/{token}/download`, which streams the file with the same
+inline-versus-attachment rules as `/api/files/download`. Revoking every link is
+a key rotation on **Admin → Sharing**; there is no per-link revocation.
 
 ## Languages
 

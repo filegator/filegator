@@ -66,6 +66,12 @@ func (h *Handler) Routes(rt *router.Router) {
 	rt.Get("/api/admin/auth", h.adminOnly(h.GetAuth))
 	rt.Post("/api/admin/auth", h.adminOnly(h.SetAuth))
 
+	// Sharing
+	rt.Get("/api/admin/sharing", h.adminOnly(h.GetSharing))
+	rt.Post("/api/admin/sharing", h.adminOnly(h.SetSharing))
+	rt.Post("/api/admin/sharing/rotate", h.adminOnly(h.RotateSharingKey))
+	rt.Post("/api/admin/sharing/inspect", h.adminOnly(h.InspectShare))
+
 	// Users
 	rt.Get("/api/admin/users", h.adminOnly(h.ListUsers))
 	rt.Post("/api/admin/users", h.adminOnly(h.CreateUser))

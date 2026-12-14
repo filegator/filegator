@@ -33,6 +33,9 @@ type Server struct {
 
 	// roots holds the active storage backend; the admin may swap it at runtime.
 	roots rootHolder
+	// shares holds the active share-token manager; nil when sharing is off.
+	// The admin can rotate the key at runtime, so access is synchronized.
+	shares shareHolder
 
 	// SSO verifies signed handoffs from other applications; nil disables the
 	// endpoint entirely.
@@ -228,7 +231,21 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest, "cannot download a directory"))
 		return
 	}
+	// The storage description is part of the scope so a validator from a
+	// backend the administrator has since replaced cannot answer for the new
+	// one. The user's name and home are there too: the same URL can serve
+	// different files to different accounts.
+	scope := u.Username + "|" + u.HomeDir + "|" + s.StorageDescription()
+	s.serveFile(w, r, fsys, e, p, scope)
+}
 
+// serveFile streams one storage entry with the download policy shared by the
+// file API and share links: inline-listed types render and revalidate, the rest
+// are attachments that are never cached.
+//
+// etagScope names the identity a private cache belongs to, so one account's
+// validator (or one share link's) cannot be answered from another's copy.
+func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys storage.FS, e *storage.Entry, p, etagScope string) {
 	inline := s.isInline(e.Name)
 	contentType := "application/octet-stream"
 	if inline {
@@ -241,11 +258,7 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 	// not start a GET only to be thrown away by the 304.
 	var etag string
 	if inline {
-		// The storage description is part of the scope so a validator from a
-		// backend the administrator has since replaced cannot answer for the
-		// new one.
-		scope := u.Username + "|" + u.HomeDir + "|" + s.StorageDescription()
-		etag = inlineETag(e, contentType, scope)
+		etag = inlineETag(e, contentType, etagScope)
 		if notModified(r, etag, e.Modified) {
 			setInlineCache(w, e, etag)
 			w.Header().Set("X-Content-Type-Options", "nosniff")

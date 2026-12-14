@@ -24,6 +24,7 @@ func RegisterAPIRoutes(rt *router.Router, s *api.Server) {
 	s.ArchiveRoutes(rt)
 	s.SearchRoutes(rt)
 	s.CapabilitiesRoutes(rt)
+	s.ShareRoutes(rt)
 	admin.New(s).Routes(rt)
 }
 

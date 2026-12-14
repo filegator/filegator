@@ -30,6 +30,13 @@ const (
 	// CodeInsufficientStorage reports that a write was refused because it
 	// would leave too little free space on the storage disk.
 	CodeInsufficientStorage = "insufficient_storage"
+	// CodeShareExpired reports that a share link was valid but is past its
+	// expiry. The signature already proved it existed, so saying so reveals
+	// nothing a holder of the link does not know.
+	CodeShareExpired = "share_expired"
+	// CodeShareGone reports that a share link is valid but its file is no
+	// longer there.
+	CodeShareGone = "share_gone"
 )
 
 // ErrorBody is the body of an error response.
