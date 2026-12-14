@@ -45,8 +45,9 @@ The link opens a small page with:
 - the file name, size and modification time;
 - **Shared by** the sharer's display name;
 - when the link expires;
-- a **Download** button, or **View** for types listed in
-  `download_inline` (PDFs and images by default).
+- a **Download** button, or **View** and **Download** for types listed in
+  `download_inline` (PDFs and images by default). View opens the file in the
+  tab; Download saves it under its name.
 
 An expired link says so. An invalid, rotated or wrong-storage link answers the
 same `404` as an unknown one. A file deleted after the link was created shows

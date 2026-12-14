@@ -48,6 +48,7 @@ func TestShareViewIsPublic(t *testing.T) {
 	for _, want := range []string{
 		"api.shareInfo(token)",
 		"api.shareDownloadUrl(token)",
+		"api.shareDownloadUrl(token, true)",
 		`"Shared by {0}"`,
 		`"This link has expired"`,
 		`"This file is no longer available"`,

@@ -70,14 +70,34 @@ export function createShareView({ token, appName, logos, dateFormat }) {
       })
     );
 
-    const action = create("a", {
-      className: "button button-primary-solid share-download",
-      // Download is for the server's disposition to decide: inline types
-      // open, the rest is saved.
-      text: t(meta.inline ? "View" : "Download"),
-      attrs: { href: api.shareDownloadUrl(token) },
-    });
-    body.append(action);
+    // An inline type gets both choices: View opens it in the tab, Download
+    // saves it. Without the second button the only way to keep a PDF or photo
+    // would be the browser's own save command.
+    if (meta.inline) {
+      body.append(
+        create("a", {
+          className: "button button-primary-solid share-download",
+          text: t("View"),
+          attrs: { href: api.shareDownloadUrl(token) },
+        }),
+        create("a", {
+          className: "button share-download share-download-secondary",
+          text: t("Download"),
+          attrs: { href: api.shareDownloadUrl(token, true) },
+        })
+      );
+      return;
+    }
+
+    body.append(
+      create("a", {
+        className: "button button-primary-solid share-download",
+        // Download is for the server's disposition to decide: inline types
+        // open, the rest is saved.
+        text: t("Download"),
+        attrs: { href: api.shareDownloadUrl(token) },
+      })
+    );
   }
 
   async function load() {

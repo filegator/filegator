@@ -603,8 +603,10 @@ answers `410` with the code `share_expired`; a link whose file has since been
 deleted answers `404` with `share_gone`.
 
 Downloading is `GET /s/{token}/download`, which streams the file with the same
-inline-versus-attachment rules as `/api/files/download`. Revoking every link is
-a key rotation on **Admin → Sharing**; there is no per-link revocation.
+inline-versus-attachment rules as `/api/files/download`. Add `?download=1` to
+save a type that would otherwise open in the tab, which is what the landing
+page's separate **Download** button uses. Revoking every link is a key rotation
+on **Admin → Sharing**; there is no per-link revocation.
 
 ## Languages
 

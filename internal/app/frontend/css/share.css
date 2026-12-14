@@ -71,6 +71,12 @@
   text-decoration: none;
 }
 
+/* The second choice sits directly under the primary one; the body's gap
+   already separates them. */
+.share-download-secondary {
+  margin-top: 0;
+}
+
 .share-error {
   margin: 0;
   color: var(--danger, #b42318);

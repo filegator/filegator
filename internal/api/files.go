@@ -236,7 +236,7 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 	// one. The user's name and home are there too: the same URL can serve
 	// different files to different accounts.
 	scope := u.Username + "|" + u.HomeDir + "|" + s.StorageDescription()
-	s.serveFile(w, r, fsys, e, p, scope)
+	s.serveFile(w, r, fsys, e, p, scope, false)
 }
 
 // serveFile streams one storage entry with the download policy shared by the
@@ -245,12 +245,16 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 //
 // etagScope names the identity a private cache belongs to, so one account's
 // validator (or one share link's) cannot be answered from another's copy.
-func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys storage.FS, e *storage.Entry, p, etagScope string) {
-	inline := s.isInline(e.Name)
+// forceDownload turns an inline-listed type into an attachment, which is what
+// the share page's separate Download button asks for.
+func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys storage.FS, e *storage.Entry, p, etagScope string, forceDownload bool) {
+	listed := s.isInline(e.Name)
+	inline := listed && !forceDownload
 	contentType := "application/octet-stream"
-	if inline {
+	if listed {
 		// Serve with a real type when the administrator listed the extension;
-		// everything else stays an inert download.
+		// everything else stays an inert download. A forced attachment keeps
+		// the type but is saved rather than opened.
 		contentType = contentTypeFor(e.Name)
 	}
 
