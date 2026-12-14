@@ -70,7 +70,8 @@ on your own server.
 | Archives | Zip a selection, extract an archive, download many files as one zip |
 | Preview | Image gallery with keyboard and swipe navigation; PDFs inline |
 | Editing | Text editor for the extensions you allow, with Ctrl/Cmd+S |
-| Admin | Users, interface, file handling, security, repository and auth, all from the browser |
+| Sharing | Expiring public links to single files, revocable by rotating the key |
+| Admin | Users, sharing, interface, file handling, security, repository and auth, all from the browser |
 | Security | Signed-cookie sessions, CSRF protection, IP allow/deny lists, lockout, event log |
 
 Deletion is permanent — there is no trash — and nothing is ever overwritten
@@ -78,11 +79,14 @@ without being asked first.
 
 ## Access without accounts
 
-Two ways to reach files without signing in, both **off until you turn them on**:
+Three ways to reach files without signing in, all **off until you turn them on**:
 
 - [Guest access]({{< ref "guest-access.md" >}}) — anonymous visitors browse and
   download as the `guest` account, read-only.
+- [Sharing]({{< ref "sharing.md" >}}) — signed-in users create expiring public
+  links to single files. A link needs no account.
 - [Single sign-on]({{< ref "sso.md" >}}) — another application signs a ticket
   and FileGator opens a session for that user.
 
-Public share links are **not implemented**.
+Sharing is zero state: links carry their own expiry and are revoked all at once
+by rotating the sharing key.

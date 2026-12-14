@@ -574,7 +574,8 @@ Share links are **zero state**: the token carries the file path and an expiry,
 and nothing is recorded on the server. Creating one requires a signed-in
 account with `download`; guests are refused. The public endpoints need no
 session — the token is the authorisation — and every invalid, rotated or
-foreign-store token answers the same `404`.
+foreign-store token answers the same `404`. See
+[Sharing]({{< ref "sharing.md" >}}) for the full behaviour and its limits.
 
 <!-- BEGIN apidoc:sharing -->
 | Method | Path | Description |

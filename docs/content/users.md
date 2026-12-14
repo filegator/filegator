@@ -29,6 +29,12 @@ their home folder; administrators see the whole storage root.
 Permissions are independent: `read` does not imply `download`, and `upload`
 does not imply `write`. Grant what the person needs.
 
+When [Sharing]({{< ref "sharing.md" >}}) is enabled and users may create links,
+`download` is also what lets a user publish a public link to a file. A user
+without `download` cannot share. There is no separate `share` permission: the
+file is already downloadable by that account, so the link adds reach, not access
+the user did not have.
+
 A user with `read` but not `download` sees file names but cannot open them; the
 interface shows those names as plain text rather than as dead links. The same
 applies to a guest.

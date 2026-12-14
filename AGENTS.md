@@ -122,6 +122,7 @@ internal/
     admin/                  /api/admin handlers
   archiver/                 zip create/extract with zip-slip protection
   search/                   depth-first name search
+  share/                    zero-state share-link tokens (AES-256-GCM)
   logger/                   JSON Lines event log
   app/                      wiring, routing, embedded frontend
     frontend/               HTML, CSS, ES modules, translations
@@ -184,6 +185,15 @@ Follow the surrounding style. These are patterns already used throughout:
   wrote.
 - **Capabilities:** backends/providers report what they support; the UI hides
   what is unsupported. Do not special-case a provider in a handler.
+- **Share links are zero state, and the key is the revoker.** A link is an
+  AES-256-GCM token carrying the storage path, expiry, owner and a storage
+  backend fingerprint; there is no shares file, no list and no per-link
+  action. Files only: folder links and upload requests are later decisions.
+  Rotating `sharing.key` invalidates every link without ending sessions, and
+  disabling sharing clears the key so links cannot come back. A token is a
+  credential: never log it, log the token's id instead, and redact `/s/` paths
+  in every log line including the IP-blocked one. Expiry is embedded, so a
+  lifetime change affects new links only.
 - **Comments:** explain *why*, not *what*. Existing code does this consistently;
   match it. Prefer a short paragraph over a restated line of code.
 - **Saves that cannot be persisted are refused.** A handler never answers 200
@@ -364,6 +374,10 @@ Follow the surrounding style. These are patterns already used throughout:
   tab and never navigates the file manager away.
 - **Dialogs** are built from `dialogRoot()` / `openDialog()` so ×, Escape and
   backdrop tap all dismiss.
+- **The public share page is translated and session-free.** `/s/{token}` is
+  detected in `app.js` before `api.me()` and rendered by `js/views/share.js`.
+  It must never resolve a session, and its strings go through `t()` like the
+  login screen's.
 - **Mobile-first:** the table becomes cards below 560px, touch targets ≥ 44px,
   inputs 16px so iOS does not zoom.
 - **Translations:** every visible string goes through `t("...")`. See below.
@@ -471,8 +485,8 @@ answer; ask one at a time.
 - **Test coverage floor** for packages that hold authorisation logic.
 - **Solo mode** (no-login single-user mode): agreed in outline, not built. Open
   question: config key or command-line flag?
-- **Sharing / public links:** not built and never in v7. Four possible scopes
-  need scoping answers first.
+- **Folder share links and upload requests:** single-file links exist; these
+  need separate scope decisions (a public folder browser, anonymous writes).
 - **S3 multipart upload** and **browser-direct (presigned) uploads:** not
   implemented.
 - **LDAP against a real directory**, and **MySQL/PostgreSQL integration tests:**

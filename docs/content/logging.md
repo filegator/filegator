@@ -26,17 +26,26 @@ be read with `tail`, `jq` or a log shipper without a custom parser.
 | `file.upload` | An upload completed |
 | `file.zip`, `file.unzip`, `file.batch_download` | Archives and downloads |
 | `file.chmod` | Permission bits changed |
+| `share.created` | A share link was created |
+| `share.accessed` | A share landing page or its download was served |
+| `share.settings_saved` | The sharing policy changed |
+| `share.rotated` | The sharing key was replaced, invalidating every link |
+| `share.disabled` | Sharing was switched off and its key cleared |
 | `admin.user_created`, `admin.user_updated`, `admin.user_deleted` | User management |
 | `admin.settings_saved` | Settings changed |
 | `admin.storage_changed`, `admin.auth_changed` | A backend was switched |
 | `server.error` | An unexpected server-side failure |
 
 Plain folder listings and single-file downloads are **not** logged: they are
-the bulk of normal use and would bury the events that matter.
-`file.batch_download`, `file.zip` and `file.unzip` are logged because they take
-a whole selection at once.
+the bulk of normal use and would bury the events that matter. A **share link**
+is the exception: its landing page and download are logged because a link is a
+public capability, and the record names the link id and its owner rather than
+the URL. `file.batch_download`, `file.zip` and `file.unzip` are logged because
+they take a whole selection at once.
 
-Passwords never appear in the log, and neither does file content.
+Passwords never appear in the log, and neither does file content. A share token
+is treated like a password: it is never written to the log, not even in the
+`path` of a refused request.
 
 ## Record format
 

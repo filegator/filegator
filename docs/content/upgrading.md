@@ -86,6 +86,9 @@ sure everything works:
 - [ ] Admin password changed if it is still the default; the notice bar says so
 - [ ] Guest access re-checked — it is **off** unless enabled.
       See [Guest access]({{< ref "guest-access.md" >}})
+- [ ] Sharing reviewed on **Setup → Sharing** — links are **off** by default,
+      and the lifetime and who may create them are set there. See
+      [Sharing]({{< ref "sharing.md" >}})
 - [ ] LDAP or database authentication re-entered on **Setup → Auth**
 - [ ] HTTPS, secure cookies and the trusted IP header set behind a proxy, as
       described under [Behind a proxy]({{< ref "install.md" >}}#behind-a-proxy)
@@ -151,6 +154,10 @@ sure everything works:
   [Uploading over an existing file](#uploading-over-an-existing-file).
 - **Copy and move** with a folder-tree picker, from the row menu and for the
   whole selection.
+- **Expiring public links to files.** A signed-in user can share one file with
+  someone who has no account; the link carries its own expiry and the
+  administrator can revoke every link by rotating the sharing key. Off by
+  default. See [Sharing]({{< ref "sharing.md" >}}).
 - **An image gallery** with keyboard and swipe navigation and a thumbnail
   strip; PDFs and images open in the browser rather than downloading.
 - **Column sorting** on Name, Size and Modified, with folders always first.
@@ -252,14 +259,6 @@ The `pagination` key is gone from the configuration and from the public
 search requests, which no longer exist: search is a server-side walk now. The key
 is still stored and still saved by the settings screen so an upgraded file keeps
 working, but nothing reads it.
-
-### Public share links
-
-**Not implemented, and not in version 7 either.** A per-row "Copy link" is
-deliberately absent: a link someone can paste for another person is a sharing
-feature, and sharing needs tokens, expiry and revocation designed first. Guest
-access publishes a folder; it does not create links. See
-[Guest access]({{< ref "guest-access.md" >}}).
 
 ### The trash
 

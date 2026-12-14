@@ -24,6 +24,7 @@ internal/
     admin/                  /api/admin endpoints
   archiver/                 zip create/extract, zip-slip protection
   search/                   depth-first name search
+  share/                    zero-state share-link tokens
   logger/                   JSON Lines event log
   app/                      wiring, routing, embedded frontend
     frontend/               HTML, CSS, ES modules, translations
