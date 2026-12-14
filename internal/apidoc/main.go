@@ -101,7 +101,6 @@ var description = map[string]string{
 	"GET /api/admin/sharing":                    "Read the sharing settings",
 	"POST /api/admin/sharing":                   "Save the sharing settings",
 	"POST /api/admin/sharing/rotate":            "Replace the sharing key and revoke every link",
-	"POST /api/admin/sharing/inspect":           "Decode a link and show its owner and expiry",
 
 	// Language files.
 	"GET /api/i18n":        "Available languages, and the configured default",

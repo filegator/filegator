@@ -462,7 +462,6 @@ token.
 | `POST` | `/api/admin/settings` | Save the editable settings |
 | `GET` | `/api/admin/sharing` | Read the sharing settings |
 | `POST` | `/api/admin/sharing` | Save the sharing settings |
-| `POST` | `/api/admin/sharing/inspect` | Decode a link and show its owner and expiry |
 | `POST` | `/api/admin/sharing/rotate` | Replace the sharing key and revoke every link |
 | `GET` | `/api/admin/status` | Configuration warnings |
 | `GET` | `/api/admin/storage` | Read the storage backend settings |

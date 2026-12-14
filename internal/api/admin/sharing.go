@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"strings"
-	"time"
 
 	"github.com/filegator/filegator/internal/api/httpx"
 	"github.com/filegator/filegator/internal/config"
@@ -156,84 +155,4 @@ func (h *Handler) RotateSharingKey(w http.ResponseWriter, r *http.Request, _ rou
 	}
 	h.Core.LogAdmin(r, logger.EventShareRotated, "sharing key rotated; every existing link is now invalid", nil)
 	httpx.WriteJSON(w, http.StatusOK, sharingView(h.Core.Config.Get()))
-}
-
-// InspectRequest carries a link or a bare token.
-type InspectRequest struct {
-	URL string `json:"url"`
-}
-
-// InspectResult is what an administrator sees after pasting a link. It is the
-// zero-state replacement for a list of active shares.
-type InspectResult struct {
-	Name      string `json:"name"`
-	Kind      string `json:"kind"`
-	Path      string `json:"path"`
-	Owner     string `json:"owner"`
-	OwnerName string `json:"owner_name"`
-	Issued    string `json:"issued"`
-	Expires   string `json:"expires"`
-}
-
-// InspectShare handles POST /api/admin/sharing/inspect.
-func (h *Handler) InspectShare(w http.ResponseWriter, r *http.Request, _ router.Params) {
-	var req InspectRequest
-	if err := httpx.DecodeJSON(w, r, &req, httpx.MaxJSONBody); err != nil {
-		httpx.WriteError(w, err)
-		return
-	}
-	token := shareTokenFromURL(req.URL)
-	if token == "" {
-		httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest, "paste a share link or token"))
-		return
-	}
-	grant, err := h.Core.OpenShare(token)
-	if err != nil {
-		switch {
-		case errors.Is(err, share.ErrExpired):
-			httpx.WriteError(w, httpx.Errorf(http.StatusGone, httpx.CodeShareExpired, "this share link has expired"))
-		case errors.Is(err, share.ErrWrongBackend):
-			httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,
-				"this link was issued for a different storage backend"))
-		default:
-			httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,
-				"this is not a valid share link"))
-		}
-		return
-	}
-
-	h.Core.LogAdmin(r, logger.EventShareInspected, "share link inspected", logger.Fields{
-		"id":    grant.ID,
-		"owner": grant.Owner,
-		"path":  grant.Path,
-	})
-	httpx.WriteJSON(w, http.StatusOK, InspectResult{
-		Name:      grant.FileName(),
-		Kind:      grant.Kind,
-		Path:      grant.Path,
-		Owner:     grant.Owner,
-		OwnerName: grant.OwnerName,
-		Issued:    grant.Issued.Format(time.RFC3339),
-		Expires:   grant.Expires.Format(time.RFC3339),
-	})
-}
-
-// shareTokenFromURL accepts a full link, a relative path such as
-// "/s/<token>/download", or a bare token. Anything after the token (a
-// sub-path, query or fragment) is dropped.
-func shareTokenFromURL(raw string) string {
-	raw = strings.TrimSpace(raw)
-	if raw == "" {
-		return ""
-	}
-	rest := raw
-	if i := strings.LastIndex(rest, "/s/"); i >= 0 {
-		rest = rest[i+len("/s/"):]
-	} else if i := strings.LastIndex(rest, "/"); i >= 0 {
-		rest = rest[i+1:]
-	}
-	if i := strings.IndexAny(rest, "/?#"); i >= 0 {
-		rest = rest[:i]
-	}
-	return rest
 }

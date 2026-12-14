@@ -105,5 +105,13 @@
   "Unsaved changes": "Perubahan belum disimpan"
 ,
   "Calculate size": "Hitung ukuran",
-  "Size: {0}": "Ukuran: {0}"
+  "Size: {0}": "Ukuran: {0}",
+  "Share": "Bagikan",
+  "Link copied": "Tautan disalin",
+  "Link": "Tautan",
+  "Shared by {0}": "Dibagikan oleh {0}",
+  "This link has expired": "Tautan ini telah kedaluwarsa",
+  "This link is not available": "Tautan ini tidak tersedia",
+  "This file is no longer available": "File ini tidak lagi tersedia",
+  "This link expires on {0}": "Tautan ini kedaluwarsa pada {0}"
 }

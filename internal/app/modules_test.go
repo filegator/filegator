@@ -325,7 +325,7 @@ func TestAdminNavIsBelowTheHeader(t *testing.T) {
 	if items == nil {
 		t.Fatal("the admin tab list could not be found in admin.js")
 	}
-	want := []string{"ui", "users", "files", "security", "storage", "auth"}
+	want := []string{"ui", "users", "files", "sharing", "security", "storage", "auth"}
 	var got []string
 	for _, match := range adminTabID.FindAllStringSubmatch(items[1], -1) {
 		got = append(got, match[1])
@@ -359,7 +359,7 @@ func TestAdminIsEnglishOnly(t *testing.T) {
 
 	// The tabs and their labels are the clearest example: plain English.
 	for _, label := range []string{`["users", "Users"]`, `["ui", "UI"]`, `["files", "Files"]`,
-		`["security", "Security"]`, `["storage", "Repository"]`, `["auth", "Auth"]`} {
+		`["sharing", "Sharing"]`, `["security", "Security"]`, `["storage", "Repository"]`, `["auth", "Auth"]`} {
 		if !strings.Contains(source, label) {
 			t.Errorf("admin.js should label the section with %s", label)
 		}

@@ -1325,6 +1325,136 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     );
   }
 
+  // --------------------------------------------------------------- sharing
+
+  /**
+   * Renders the Sharing section: who may create links, how long they last and
+   * the key that seals them.
+   *
+   * There is no list of links to show: the token is the record, so the only
+   * controls are the policy and the global revocation that key rotation
+   * provides.
+   */
+  async function renderSharing() {
+    clear(panel);
+
+    let current;
+    try {
+      current = await api.adminSharing();
+    } catch (err) {
+      reportError(err);
+      return;
+    }
+
+    // Declared before the save handler, which updates it after every save.
+    const fingerprint = create("p", { className: "admin-hint" });
+    const renderFingerprint = (view) => {
+      fingerprint.textContent = view.key_fingerprint
+        ? `Key fingerprint ${view.key_fingerprint}. Rotating the key invalidates every existing link; sessions are not affected.`
+        : "No key yet. Saving with share links enabled generates one.";
+    };
+    renderFingerprint(current);
+
+    const form = create("form", { className: "settings-form" }, []);
+    const error = create("p", { className: "form-error hidden" });
+
+    const enabled = checkbox(current.enabled);
+    form.append(labelWrap("Enable file sharing", enabled, "inline"));
+
+    const allow = create("select", { className: "select" });
+    for (const [value, label] of [
+      ["admin", "Administrators only"],
+      ["users", "Administrators and users"],
+    ]) {
+      allow.append(
+        Object.assign(document.createElement("option"), {
+          value,
+          textContent: label,
+          selected: (current.allow_users ? "users" : "admin") === value,
+        })
+      );
+    }
+    form.append(labelWrap("Who can create sharing links", allow));
+
+    const days = field(
+      form,
+      "Link lifetime (days)",
+      "number",
+      Math.max(1, Math.round((current.lifetime || 604800) / 86400))
+    );
+    days.min = "1";
+    days.step = "1";
+    form.append(
+      create("p", {
+        className: "admin-hint",
+        text: "Applies to new links only. Existing links keep the expiry they were created with; rotate the key to end them now.",
+      })
+    );
+
+    form.append(
+      error,
+      create("div", { className: "dialog-actions" }, [
+        button("Save", null, "primary", "submit"),
+      ])
+    );
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      error.classList.add("hidden");
+      const lifetime = Math.max(1, Math.round(Number(days.value) || 1)) * 86400;
+      try {
+        const saved = await api.adminSaveSharing({
+          enabled: enabled.checked,
+          allow_users: allow.value === "users",
+          lifetime,
+        });
+        enabled.checked = saved.enabled;
+        allow.value = saved.allow_users ? "users" : "admin";
+        days.value = Math.max(1, Math.round(saved.lifetime / 86400));
+        renderFingerprint(saved);
+        showToast("Done", "info");
+        if (onSettingsChange) {
+          onSettingsChange(saved);
+        }
+      } catch (err) {
+        error.textContent = err instanceof ApiError ? err.message : "Unknown error";
+        error.classList.remove("hidden");
+      }
+    });
+
+    const rotate = button(
+      "Rotate key",
+      async () => {
+        const confirmed = await confirmAction({
+          title: "Rotate the sharing key?",
+          message:
+            "Every existing share link stops working immediately. Users stay signed in.",
+          confirmText: "Rotate key",
+          danger: true,
+        });
+        if (!confirmed) {
+          return;
+        }
+        try {
+          const saved = await api.adminRotateSharing();
+          renderFingerprint(saved);
+          showToast("Key rotated", "info");
+        } catch (err) {
+          reportError(err);
+        }
+      },
+      "danger"
+    );
+
+    panel.append(
+      create("h2", { className: "admin-heading", text: "Sharing" }),
+      form,
+      create("h3", { className: "admin-heading", text: "Key" }),
+      fingerprint,
+      rotate
+    );
+  }
+
   // --------------------------------------------------------------- security
 
   /**
@@ -1676,6 +1806,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
       ["ui", "UI"],
       ["users", "Users"],
       ["files", "Files"],
+      ["sharing", "Sharing"],
       ["security", "Security"],
       ["storage", "Repository"],
       ["auth", "Auth"],
@@ -1701,6 +1832,8 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
       renderUI();
     } else if (id === "files") {
       renderFiles();
+    } else if (id === "sharing") {
+      renderSharing();
     } else if (id === "security") {
       renderSecurity();
     } else if (id === "auth") {

@@ -105,5 +105,13 @@
   "Unsaved changes": "שינויים שלא נשמרו"
 ,
   "Calculate size": "חשב גודל",
-  "Size: {0}": "גודל: {0}"
+  "Size: {0}": "גודל: {0}",
+  "Share": "שיתוף",
+  "Link copied": "הקישור הועתק",
+  "Link": "קישור",
+  "Shared by {0}": "שותף על ידי {0}",
+  "This link has expired": "תוקף הקישור פג",
+  "This link is not available": "הקישור אינו זמין",
+  "This file is no longer available": "הקובץ הזה כבר אינו זמין",
+  "This link expires on {0}": "תוקף הקישור יפוג ב-{0}"
 }

@@ -105,5 +105,13 @@
   "Unsaved changes": "Osparade ändringar"
 ,
   "Calculate size": "Beräkna storlek",
-  "Size: {0}": "Storlek: {0}"
+  "Size: {0}": "Storlek: {0}",
+  "Share": "Dela",
+  "Link copied": "Länken kopierad",
+  "Link": "Länk",
+  "Shared by {0}": "Delad av {0}",
+  "This link has expired": "Den här länken har gått ut",
+  "This link is not available": "Den här länken är inte tillgänglig",
+  "This file is no longer available": "Den här filen är inte längre tillgänglig",
+  "This link expires on {0}": "Den här länken upphör att gälla {0}"
 }

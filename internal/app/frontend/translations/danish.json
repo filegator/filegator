@@ -105,5 +105,13 @@
   "Unsaved changes": "Ugemte ændringer"
 ,
   "Calculate size": "Beregn størrelse",
-  "Size: {0}": "Størrelse: {0}"
+  "Size: {0}": "Størrelse: {0}",
+  "Share": "Del",
+  "Link copied": "Linket er kopieret",
+  "Link": "Link",
+  "Shared by {0}": "Delt af {0}",
+  "This link has expired": "Dette link er udløbet",
+  "This link is not available": "Dette link er ikke tilgængeligt",
+  "This file is no longer available": "Denne fil er ikke længere tilgængelig",
+  "This link expires on {0}": "Dette link udløber den {0}"
 }

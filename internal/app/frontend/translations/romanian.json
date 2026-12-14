@@ -105,5 +105,13 @@
   "Unsaved changes": "Modificări nesalvate"
 ,
   "Calculate size": "Calculează dimensiunea",
-  "Size: {0}": "Dimensiune: {0}"
+  "Size: {0}": "Dimensiune: {0}",
+  "Share": "Distribuie",
+  "Link copied": "Link copiat",
+  "Link": "Link",
+  "Shared by {0}": "Distribuit de {0}",
+  "This link has expired": "Acest link a expirat",
+  "This link is not available": "Acest link nu este disponibil",
+  "This file is no longer available": "Acest fișier nu mai este disponibil",
+  "This link expires on {0}": "Acest link expiră pe {0}"
 }

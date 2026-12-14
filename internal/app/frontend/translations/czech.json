@@ -105,5 +105,13 @@
   "Unsaved changes": "Neuložené změny"
 ,
   "Calculate size": "Vypočítat velikost",
-  "Size: {0}": "Velikost: {0}"
+  "Size: {0}": "Velikost: {0}",
+  "Share": "Sdílet",
+  "Link copied": "Odkaz zkopírován",
+  "Link": "Odkaz",
+  "Shared by {0}": "Sdílí {0}",
+  "This link has expired": "Platnost odkazu vypršela",
+  "This link is not available": "Tento odkaz není dostupný",
+  "This file is no longer available": "Tento soubor již není dostupný",
+  "This link expires on {0}": "Platnost odkazu vyprší {0}"
 }

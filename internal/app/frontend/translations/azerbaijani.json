@@ -105,5 +105,13 @@
   "Unsaved changes": "Yadda saxlanmamış dəyişikliklər"
 ,
   "Calculate size": "Ölçüsü hesabla",
-  "Size: {0}": "Ölçü: {0}"
+  "Size: {0}": "Ölçü: {0}",
+  "Share": "Paylaş",
+  "Link copied": "Link kopyalandı",
+  "Link": "Link",
+  "Shared by {0}": "{0} tərəfindən paylaşıldı",
+  "This link has expired": "Bu linkin müddəti bitib",
+  "This link is not available": "Bu link mövcud deyil",
+  "This file is no longer available": "Bu fayl artıq mövcud deyil",
+  "This link expires on {0}": "Bu linkin müddəti {0} tarixində bitir"
 }

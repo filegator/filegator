@@ -23,11 +23,12 @@ export function isArchive(name) {
  *   can        - (permission) => boolean
  *   isEditable - (name) => boolean, from frontend_config.editable
  *   isImage    - (name) => boolean
+ *   canShare   - boolean, whether this account may create a public link
  *
  * Each action is { id, label, icon }. An empty list means the user may only
  * look at the entry.
  */
-export function rowActions({ entry, can, isEditable, isImage }) {
+export function rowActions({ entry, can, isEditable, isImage, canShare = false }) {
   const actions = [];
   const isFile = entry.type === "file";
 
@@ -42,6 +43,12 @@ export function rowActions({ entry, can, isEditable, isImage }) {
   // Unzip/Zip, Permissions, Delete.
   if (isFile && can("download")) {
     actions.push({ id: "download", label: "Download", icon: "⬇" });
+    // A share link is a public capability, so it sits next to Download: the
+    // two ways to take the file out. Folders are not shareable in this
+    // release; the server refuses them too.
+    if (canShare) {
+      actions.push({ id: "share", label: "Share", icon: "🔗" });
+    }
   }
   if (can("write")) {
     actions.push({ id: "copy", label: "Copy", icon: "⧉" });

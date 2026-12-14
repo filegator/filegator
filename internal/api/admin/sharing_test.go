@@ -137,43 +137,6 @@ func TestAdminSharingRotateRequiresEnabled(t *testing.T) {
 	}
 }
 
-func TestAdminSharingInspect(t *testing.T) {
-	w := adminEnv(t)
-	if rec := w.submit("/api/admin/sharing", `{"enabled":true}`); rec.Code != http.StatusOK {
-		t.Fatalf("enable: %d %s", rec.Code, rec.Body)
-	}
-	w.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead, auth.PermDownload)
-	session := w.login("alice", "pw-alice")
-	rec := w.post("/api/shares", `{"path":"/docs/report.txt"}`, session, w.csrf)
-	if rec.Code != http.StatusCreated {
-		t.Fatalf("create: %d %s", rec.Code, rec.Body)
-	}
-	var created struct {
-		Token string `json:"token"`
-	}
-	decode(t, rec, &created)
-
-	rec = w.submit("/api/admin/sharing/inspect",
-		`{"url":"https://files.example.test/s/`+created.Token+`/download?x=1"}`)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("inspect: %d %s", rec.Code, rec.Body)
-	}
-	var result InspectResult
-	decode(t, rec, &result)
-	if result.Name != "report.txt" || result.Path != "/alice/docs/report.txt" ||
-		result.Owner != "alice" || result.Kind != share.KindFile {
-		t.Errorf("result = %+v", result)
-	}
-}
-
-func TestAdminSharingInspectRejectsGarbage(t *testing.T) {
-	w := adminEnv(t)
-	rec := w.submit("/api/admin/sharing/inspect", `{"url":"not a link"}`)
-	if rec.Code != http.StatusBadRequest {
-		t.Fatalf("status = %d, want 400", rec.Code)
-	}
-}
-
 func TestAdminSharingLifetimeValidation(t *testing.T) {
 	w := adminEnv(t)
 	rec := w.submit("/api/admin/sharing", `{"lifetime":0}`)

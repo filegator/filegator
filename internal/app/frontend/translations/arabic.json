@@ -105,5 +105,13 @@
   "Unsaved changes": "تغييرات غير محفوظة"
 ,
   "Calculate size": "احسب الحجم",
-  "Size: {0}": "الحجم: {0}"
+  "Size: {0}": "الحجم: {0}",
+  "Share": "مشاركة",
+  "Link copied": "تم نسخ الرابط",
+  "Link": "الرابط",
+  "Shared by {0}": "تمت المشاركة بواسطة {0}",
+  "This link has expired": "انتهت صلاحية هذا الرابط",
+  "This link is not available": "هذا الرابط غير متاح",
+  "This file is no longer available": "هذا الملف لم يعد متاحًا",
+  "This link expires on {0}": "تنتهي صلاحية هذا الرابط في {0}"
 }

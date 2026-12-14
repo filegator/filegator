@@ -105,5 +105,13 @@
   "Unsaved changes": "Несохранённые изменения"
 ,
   "Calculate size": "Вычислить размер",
-  "Size: {0}": "Размер: {0}"
+  "Size: {0}": "Размер: {0}",
+  "Share": "Поделиться",
+  "Link copied": "Ссылка скопирована",
+  "Link": "Ссылка",
+  "Shared by {0}": "Поделился(ась) {0}",
+  "This link has expired": "Срок действия ссылки истёк",
+  "This link is not available": "Эта ссылка недоступна",
+  "This file is no longer available": "Этот файл больше недоступен",
+  "This link expires on {0}": "Ссылка действует до {0}"
 }
