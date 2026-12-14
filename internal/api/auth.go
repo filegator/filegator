@@ -111,11 +111,18 @@ func (s *Server) Logout(w http.ResponseWriter, r *http.Request, _ router.Params)
 // Me handles GET /api/auth/me. It returns 401 when nobody is logged in, which
 // the frontend uses to decide whether to show the login screen.
 func (s *Server) Me(w http.ResponseWriter, r *http.Request, _ router.Params) {
+	// Reissue the CSRF cookie whenever it is missing, even for a valid
+	// session. The session cookie is persistent, while the CSRF cookie is a
+	// session cookie, so a browser that discarded session cookies (closed and
+	// reopened, restored a tab) came back signed in but unable to POST:
+	// sharing a file or saving any setting failed with "csrf token missing or
+	// invalid" until the next login. Me is the page's first request, so this
+	// is the place that refills it.
+	if token, fresh, err := s.CSRF.Token(r); err == nil && fresh {
+		http.SetCookie(w, s.CSRF.Cookie(token))
+	}
 	u, err := s.CurrentUser(r)
 	if err != nil {
-		if token, fresh, csrfErr := s.CSRF.Token(r); csrfErr == nil && fresh {
-			http.SetCookie(w, s.CSRF.Cookie(token))
-		}
 		WriteError(w, err)
 		return
 	}

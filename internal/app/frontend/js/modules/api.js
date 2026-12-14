@@ -46,7 +46,7 @@ export function url(path) {
   return `${base}/${String(path).replace(/^\//, "")}`;
 }
 
-async function request(path, { method = "GET", body, signal } = {}) {
+async function request(path, { method = "GET", body, signal } = {}, retried = false) {
   const target = url(path);
   const headers = { Accept: "application/json" };
   const init = {
@@ -93,10 +93,25 @@ async function request(path, { method = "GET", body, signal } = {}) {
 
   if (!response.ok) {
     const error = payload && payload.error;
+    const code = (error && error.code) || "unknown";
+    // The CSRF cookie is a session cookie while the session cookie persists,
+    // so a browser can come back signed in without it. Ask /api/auth/me to
+    // reissue one and retry the request once; a genuine permission failure
+    // has a different code and is reported as usual.
+    if (!retried && method !== "GET" && response.status === 403 && code === "csrf_failed") {
+      try {
+        await fetch(url("/api/auth/me"), { credentials: "same-origin", signal });
+      } catch (retryErr) {
+        if (retryErr.name === "AbortError") {
+          throw retryErr;
+        }
+      }
+      return request(path, { method, body, signal }, true);
+    }
     throw new ApiError(
       (error && error.message) || response.statusText || "Request failed",
       response.status,
-      (error && error.code) || "unknown"
+      code
     );
   }
 
