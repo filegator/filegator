@@ -414,12 +414,13 @@ that every administrator session can read.
 ## `sharing`
 
 Share links are **zero state**: a link is an encrypted token carrying the file
-path and an expiry, and nothing about it is written to disk.
+path and an expiry, and nothing about it is written to disk. See
+[Sharing]({{< ref "sharing.md" >}}).
 
 | Key | Default | Meaning |
 |-----|---------|---------|
 | `enabled` | `false` | Kill switch. When off, no link can be created and every existing link answers `404` |
-| `allow_users` | `true` | When enabled, users holding `download` may create links. Unchecked means administrators only |
+| `allow_users` | `true` | When enabled, `true` lets users holding `download` create links; `false` restricts creation to administrators |
 | `lifetime` | `604800` (7 days) | How long every **new** link stays valid, in seconds. Existing links keep the expiry they were created with |
 | `key` | generated | AES-256 key sealing the tokens, as 64 hex characters. Generated when sharing is enabled and **never returned by an API**. Rotating it invalidates every link; disabling sharing clears it |
 

@@ -79,6 +79,14 @@ If you want visitors to send you files, that is a different feature with a
 different design (a token in the URL, expiry, revocation). Do not reach for
 guest write permissions.
 
+### Guests and share links
+
+Guest access and [Sharing]({{< ref "sharing.md" >}}) are separate. A guest can
+never create a share link, even though the guest role holds `download`: there is
+no accountable owner behind an anonymous session. Guest access publishes its
+home folder continuously; a share link publishes one file until it expires.
+Turning one on does not turn the other on.
+
 ## Scope
 
 The guest has a **home folder** like any user, set on its row. It is confined
