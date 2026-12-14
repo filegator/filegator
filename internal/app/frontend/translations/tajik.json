@@ -105,5 +105,13 @@
   "Unsaved changes": "Тағйироти нигаҳдоштнашуда"
 ,
   "Calculate size": "Андозаро ҳисоб кардан",
-  "Size: {0}": "Андоза: {0}"
+  "Size: {0}": "Андоза: {0}",
+  "Share": "Мубодила",
+  "Link copied": "Пайванд нусхабардорӣ шуд",
+  "Link": "Пайванд",
+  "Shared by {0}": "Аз ҷониби {0} мубодила шудааст",
+  "This link has expired": "Муҳлати ин пайванд гузаштааст",
+  "This link is not available": "Ин пайванд дастрас нест",
+  "This file is no longer available": "Ин файл дигар дастрас нест",
+  "This link expires on {0}": "Муҳлати ин пайванд {0} ба охир мерасад"
 }

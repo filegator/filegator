@@ -105,5 +105,13 @@
   "Unsaved changes": "Nesačuvane promene"
 ,
   "Calculate size": "Izračunaj veličinu",
-  "Size: {0}": "Veličina: {0}"
+  "Size: {0}": "Veličina: {0}",
+  "Share": "Podeli",
+  "Link copied": "Link je kopiran",
+  "Link": "Link",
+  "Shared by {0}": "Podelio {0}",
+  "This link has expired": "Ovaj link je istekao",
+  "This link is not available": "Ovaj link nije dostupan",
+  "This file is no longer available": "Ova datoteka više nije dostupna",
+  "This link expires on {0}": "Ovaj link ističe {0}"
 }

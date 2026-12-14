@@ -55,7 +55,6 @@ const (
 	EventShareSettings       = "share.settings_saved"
 	EventShareRotated        = "share.rotated"
 	EventShareDisabled       = "share.disabled"
-	EventShareInspected      = "share.inspected"
 	EventAdminUserCreated    = "admin.user_created"
 	EventAdminUserUpdated    = "admin.user_updated"
 	EventAdminUserDeleted    = "admin.user_deleted"

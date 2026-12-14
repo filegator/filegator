@@ -105,5 +105,13 @@
   "Unsaved changes": "Незбережені зміни"
 ,
   "Calculate size": "Обчислити розмір",
-  "Size: {0}": "Розмір: {0}"
+  "Size: {0}": "Розмір: {0}",
+  "Share": "Поділитися",
+  "Link copied": "Посилання скопійовано",
+  "Link": "Посилання",
+  "Shared by {0}": "Поділився {0}",
+  "This link has expired": "Термін дії цього посилання минув",
+  "This link is not available": "Це посилання недоступне",
+  "This file is no longer available": "Цей файл більше недоступний",
+  "This link expires on {0}": "Посилання діє до {0}"
 }

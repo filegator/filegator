@@ -105,5 +105,13 @@
   "Unsaved changes": "Nem mentett módosítások"
 ,
   "Calculate size": "Méret kiszámítása",
-  "Size: {0}": "Méret: {0}"
+  "Size: {0}": "Méret: {0}",
+  "Share": "Megosztás",
+  "Link copied": "Hivatkozás másolva",
+  "Link": "Hivatkozás",
+  "Shared by {0}": "Megosztotta: {0}",
+  "This link has expired": "Ez a hivatkozás lejárt",
+  "This link is not available": "Ez a hivatkozás nem érhető el",
+  "This file is no longer available": "Ez a fájl már nem érhető el",
+  "This link expires on {0}": "A hivatkozás lejárata: {0}"
 }

@@ -105,5 +105,13 @@
   "Unsaved changes": "保存されていない変更"
 ,
   "Calculate size": "サイズを計算",
-  "Size: {0}": "サイズ: {0}"
+  "Size: {0}": "サイズ: {0}",
+  "Share": "共有",
+  "Link copied": "リンクをコピーしました",
+  "Link": "リンク",
+  "Shared by {0}": "{0} が共有",
+  "This link has expired": "このリンクは期限切れです",
+  "This link is not available": "このリンクは利用できません",
+  "This file is no longer available": "このファイルはもう利用できません",
+  "This link expires on {0}": "このリンクの有効期限は {0} です"
 }

@@ -14,6 +14,7 @@ import { createAdmin } from "./views/admin.js";
 import { createBrowser } from "./views/browser.js";
 import { createLogin } from "./views/login.js";
 import { openChangePassword } from "./views/profile.js";
+import { createShareView } from "./views/share.js";
 
 let login;
 let browser;
@@ -28,6 +29,9 @@ let capabilities = {};
 // flashes. An administrator who removes the logo gets the title once the
 // configuration arrives.
 let branding = { appName: "FileGator", logos: defaultLogos() };
+// The public configuration, kept so the share page can use date_format and
+// anything else the browser already loaded for the file manager.
+let pageConfig = {};
 // What this start of the server created or could not resolve, from
 // /api/config. Shown in the notice bar to administrators (see modules/notices.js).
 let startupNotes = [];
@@ -111,6 +115,7 @@ async function loadBranding() {
       appName: config.app_name || "",
       logos: logosFromConfig(config),
     };
+    pageConfig = config || {};
     // What this start of the server created, or could not resolve. Kept for
     // the notice bar, which rebuilds from it whenever an administrator signs in.
     startupNotes = config.startup_notes || [];
@@ -136,8 +141,76 @@ async function loadBranding() {
  */
 let onLogoutChoice = () => {};
 
+/**
+ * Returns the token when this URL is a share landing page, otherwise "".
+ *
+ * The app can be mounted under a prefix, so the base path comes from the
+ * document rather than being assumed. Only /s/<token> is a page; the download
+ * path is handled by the server and never loads this script.
+ */
+function shareTokenFromLocation() {
+  let basePath = "";
+  try {
+    basePath = new URL(document.baseURI).pathname.replace(/\/$/, "");
+  } catch (err) {
+    basePath = "";
+  }
+  const prefix = basePath + "/s/";
+  const path = window.location.pathname;
+  if (!path.startsWith(prefix)) {
+    return "";
+  }
+  const rest = path.slice(prefix.length);
+  if (!rest || rest.includes("/")) {
+    return "";
+  }
+  try {
+    return decodeURIComponent(rest);
+  } catch (err) {
+    return "";
+  }
+}
+
+/**
+ * Shows the public share page and stops the normal application boot.
+ *
+ * The recipient has no session, so nothing here calls api.me(): the token in
+ * the URL is the authorisation and the landing page is the same for everyone
+ * holding it.
+ */
+async function showSharePage(token) {
+  await loadBranding();
+  document.title = branding.appName || "FileGator";
+  try {
+    await initI18n();
+  } catch (err) {
+    // Without translations the page still works with its raw keys.
+  }
+  createTheme({
+    storage: window.localStorage,
+    query: window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)"),
+    root: document.documentElement,
+    onChange: () => {},
+  });
+  const share = createShareView({
+    token,
+    appName: branding.appName,
+    logos: branding.logos,
+    dateFormat: pageConfig.date_format,
+  });
+  await share.load();
+  hideBoot();
+}
+
 async function main() {
   showBoot();
+
+  const shareToken = shareTokenFromLocation();
+  if (shareToken) {
+    await showSharePage(shareToken);
+    return;
+  }
+
 
   notices = createNotices({
     onChangePassword: async () => {
@@ -323,7 +396,19 @@ async function main() {
     },
   });
 
-  browser = createBrowser({ onLogout: logout });
+  browser = createBrowser({
+    onLogout: logout,
+    // A link is a public capability, so the action follows the administrator's
+    // switch as well as the user's own permission. Read on every render, not
+    // captured: capabilities are refreshed after a settings save.
+    canShare: () =>
+      Boolean(
+        capabilities.sharing_enabled &&
+          currentUser &&
+          !currentUser.guest &&
+          (currentUser.role === "admin" || capabilities.sharing_allow_users)
+      ),
+  });
 
   admin = createAdmin({
     capabilities,

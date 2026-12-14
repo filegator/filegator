@@ -105,5 +105,13 @@
   "Unsaved changes": "Salvestamata muudatused"
 ,
   "Calculate size": "Arvuta suurus",
-  "Size: {0}": "Suurus: {0}"
+  "Size: {0}": "Suurus: {0}",
+  "Share": "Jaga",
+  "Link copied": "Link kopeeritud",
+  "Link": "Link",
+  "Shared by {0}": "Jaganud {0}",
+  "This link has expired": "Selle lingi kehtivusaeg on lõppenud",
+  "This link is not available": "See link ei ole saadaval",
+  "This file is no longer available": "See fail ei ole enam saadaval",
+  "This link expires on {0}": "Selle lingi kehtivusaeg lõpeb {0}"
 }

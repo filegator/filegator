@@ -1,0 +1,78 @@
+/* Public share landing page */
+
+.share-view {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 1.5rem;
+}
+
+.share-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 2rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  text-align: center;
+}
+
+/* The light/dark pair works exactly like the login card: one image is shown by
+   CSS and the other is not downloaded. */
+.share-logo {
+  max-width: 180px;
+  max-height: 64px;
+  margin: 0 auto 1rem;
+}
+
+.share-name {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+}
+
+.share-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.share-loading,
+.share-meta,
+.share-expiry {
+  margin: 0;
+  color: var(--text-light);
+  font-size: 0.9rem;
+}
+
+.share-from {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--text-light);
+}
+
+.share-file {
+  margin: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.share-expiry {
+  font-size: 0.85rem;
+}
+
+.share-download {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 0.5rem;
+  text-decoration: none;
+}
+
+.share-error {
+  margin: 0;
+  color: var(--danger, #b42318);
+  font-size: 1rem;
+}

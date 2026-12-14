@@ -105,5 +105,13 @@
   "Unsaved changes": "未保存的更改"
 ,
   "Calculate size": "计算大小",
-  "Size: {0}": "大小：{0}"
+  "Size: {0}": "大小：{0}",
+  "Share": "分享",
+  "Link copied": "链接已复制",
+  "Link": "链接",
+  "Shared by {0}": "由 {0} 分享",
+  "This link has expired": "此链接已过期",
+  "This link is not available": "此链接不可用",
+  "This file is no longer available": "此文件已不存在",
+  "This link expires on {0}": "此链接将于 {0} 过期"
 }

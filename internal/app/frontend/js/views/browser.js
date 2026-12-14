@@ -4,7 +4,8 @@
 
 import { api, ApiError } from "../modules/api.js";
 import { clear, create, el, hide, setVisible, show } from "../modules/dom.js";
-import { confirmAction, promptText } from "../modules/dialog.js";
+import { confirmAction, openDialog, promptText } from "../modules/dialog.js";
+import { copyText } from "../modules/clipboard.js";
 import {
   baseName,
   breadcrumbSegments,
@@ -52,7 +53,7 @@ function invalidName(name) {
  * callbacks:
  *   onLogout(cancelled) - session ended
  */
-export function createBrowser({ onLogout }) {
+export function createBrowser({ onLogout, canShare = () => false }) {
   const view = el("browser-view");
   const list = el("file-list");
   const crumb = el("breadcrumb");
@@ -485,7 +486,7 @@ export function createBrowser({ onLogout }) {
     // One menu per row, as v7 had: the actions are named there instead of
     // filling every row with icons.
     const actions = create("td", { className: "col-actions" }, []);
-    const specs = back ? [] : rowActions({ entry, can, isEditable: isEditable, isImage });
+    const specs = back ? [] : rowActions({ entry, can, isEditable: isEditable, isImage, canShare: canShare() });
     if (specs.length) {
       const menuButton = rowAction(t("Actions"), "⋯", () => {});
       menuButton.setAttribute("aria-haspopup", "menu");
@@ -577,7 +578,7 @@ export function createBrowser({ onLogout }) {
       .filter((e) => e.type === "file" && isImage(e.name))
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
     openGallery(images, entry, {
-      rowActions: (item) => rowActions({ entry: item, can, isEditable, isImage }),
+      rowActions: (item) => rowActions({ entry: item, can, isEditable, isImage, canShare: canShare() }),
       onRowAction: (id, item, specs) => runRowAction(id, item, specs),
     });
   }
@@ -630,6 +631,7 @@ export function createBrowser({ onLogout }) {
       edit: () => editEntry(entry),
       view: () => viewEntry(entry),
       download: () => api.openDownload(api.downloadUrl(entry.path)),
+      share: () => shareEntry(entry),
       copy: () => transferEntry(entry, "copy"),
       move: () => transferEntry(entry, "move"),
       rename: () => renameEntry(entry),
@@ -709,6 +711,39 @@ export function createBrowser({ onLogout }) {
     try {
       const result = await api.folderSize(entry.path);
       showToast(t("Size: {0}", formatSize(result.size)), "info");
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        onLogout(true);
+        return;
+      }
+      showToast(err instanceof ApiError ? t(err.message) : t("Unknown error"));
+    }
+  }
+
+  /**
+   * Creates a public link for one file and copies it.
+   *
+   * The link is a bearer capability, so the dialog fallback exists for an
+   * installation served over plain HTTP, where the clipboard API is
+   * unavailable: the user can still select and copy the value by hand.
+   */
+  async function shareEntry(entry) {
+    try {
+      const created = await api.createShare(entry.path);
+      const link = api.shareUrl(created.token);
+      if (await copyText(link)) {
+        showToast(t("Link copied"), "info");
+        return;
+      }
+      const result = await openDialog({
+        title: t("Share"),
+        fields: [{ id: "link", label: t("Link"), value: link }],
+        confirmText: t("Copy"),
+        cancelText: t("Close"),
+      });
+      if (result && (await copyText(result.link))) {
+        showToast(t("Link copied"), "info");
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         onLogout(true);
@@ -1191,7 +1226,7 @@ export function createBrowser({ onLogout }) {
           modified: "",
           mode: "",
         };
-        const specs = rowActions({ entry, can, isEditable, isImage });
+        const specs = rowActions({ entry, can, isEditable, isImage, canShare: canShare() });
         if (!specs.length) {
           return false;
         }
@@ -1430,9 +1465,9 @@ export function createBrowser({ onLogout }) {
     // The same list a listing row shows, from the same module: a result is an
     // entry, so it deserves the same actions and the same permission rules.
     actionsFor: (result) =>
-      rowActions({ entry: result, can, isEditable, isImage }),
+      rowActions({ entry: result, can, isEditable, isImage, canShare: canShare() }),
     onAction: (id, result) => {
-      const specs = rowActions({ entry: result, can, isEditable, isImage });
+      const specs = rowActions({ entry: result, can, isEditable, isImage, canShare: canShare() });
       const act = specs.find((spec) => spec.id === id);
       if (!act) {
         return;

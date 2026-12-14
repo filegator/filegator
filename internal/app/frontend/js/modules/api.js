@@ -224,6 +224,19 @@ export const api = {
   /** Returns the URL for downloading a file. */
   downloadUrl: (path) => url(`/api/files/download?path=${encodeURIComponent(path)}`),
 
+  /** Creates a zero-state share link for one file. */
+  createShare: (path) =>
+    request(url("/api/shares"), { method: "POST", body: { path } }),
+
+  /** Returns the public description of a share link. */
+  shareInfo: (token) => request(url(`/api/share/${encodeURIComponent(token)}`)),
+
+  /** Returns the public URL of a share link. */
+  shareUrl: (token) => url(`/s/${encodeURIComponent(token)}`),
+
+  /** Returns the download URL behind a share link. */
+  shareDownloadUrl: (token) => url(`/s/${encodeURIComponent(token)}/download`),
+
   /**
    * Opens a download URL in a new tab, leaving the file manager where it is.
    *
@@ -290,6 +303,17 @@ export const api = {
 
   /** Returns conditions the administrator should know about. */
   adminStatus: () => request(url("/api/admin/status")),
+
+  /** Returns the sharing settings and the key fingerprint. */
+  adminSharing: () => request(url("/api/admin/sharing")),
+
+  /** Saves the sharing settings. */
+  adminSaveSharing: (cfg) =>
+    request(url("/api/admin/sharing"), { method: "POST", body: cfg }),
+
+  /** Replaces the sharing key, invalidating every existing link. */
+  adminRotateSharing: () =>
+    request(url("/api/admin/sharing/rotate"), { method: "POST" }),
 
   /** Returns the editable settings. */
   adminSettings: () => request(url("/api/admin/settings")),

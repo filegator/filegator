@@ -41,7 +41,7 @@ func TestTreeOffersRightClickActions(t *testing.T) {
 	}
 	for _, want := range []string{
 		"onContextMenu: (node, event, anchor) => {",
-		"rowActions({ entry, can, isEditable, isImage })",
+		"rowActions({ entry, can, isEditable, isImage, canShare: canShare() })",
 		"openRowMenu({",
 		"onChoose: (id) => runRowAction(id, entry, specs)",
 	} {

@@ -105,5 +105,13 @@
   "Unsaved changes": "Neišsaugoti pakeitimai"
 ,
   "Calculate size": "Apskaičiuoti dydį",
-  "Size: {0}": "Dydis: {0}"
+  "Size: {0}": "Dydis: {0}",
+  "Share": "Bendrinti",
+  "Link copied": "Nuoroda nukopijuota",
+  "Link": "Nuoroda",
+  "Shared by {0}": "Bendrina {0}",
+  "This link has expired": "Šios nuorodos galiojimas baigėsi",
+  "This link is not available": "Ši nuoroda nepasiekiama",
+  "This file is no longer available": "Šis failas nebepasiekiamas",
+  "This link expires on {0}": "Šios nuorodos galiojimas baigsis {0}"
 }

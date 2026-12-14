@@ -105,5 +105,13 @@
   "Unsaved changes": "Niet-opgeslagen wijzigingen"
 ,
   "Calculate size": "Grootte berekenen",
-  "Size: {0}": "Grootte: {0}"
+  "Size: {0}": "Grootte: {0}",
+  "Share": "Delen",
+  "Link copied": "Link gekopieerd",
+  "Link": "Link",
+  "Shared by {0}": "Gedeeld door {0}",
+  "This link has expired": "Deze link is verlopen",
+  "This link is not available": "Deze link is niet beschikbaar",
+  "This file is no longer available": "Dit bestand is niet meer beschikbaar",
+  "This link expires on {0}": "Deze link verloopt op {0}"
 }

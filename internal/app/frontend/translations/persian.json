@@ -105,5 +105,13 @@
   "Unsaved changes": "تغییرات ذخیره‌نشده"
 ,
   "Calculate size": "محاسبه اندازه",
-  "Size: {0}": "اندازه: {0}"
+  "Size: {0}": "اندازه: {0}",
+  "Share": "اشتراک‌گذاری",
+  "Link copied": "پیوند کپی شد",
+  "Link": "پیوند",
+  "Shared by {0}": "اشتراک‌گذاشته‌شده توسط {0}",
+  "This link has expired": "اعتبار این پیوند به پایان رسیده است",
+  "This link is not available": "این پیوند در دسترس نیست",
+  "This file is no longer available": "این فایل دیگر در دسترس نیست",
+  "This link expires on {0}": "اعتبار این پیوند در {0} به پایان می‌رسد"
 }

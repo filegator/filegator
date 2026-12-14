@@ -105,5 +105,13 @@
   "Unsaved changes": "Незапазени промени"
 ,
   "Calculate size": "Изчисли размера",
-  "Size: {0}": "Размер: {0}"
+  "Size: {0}": "Размер: {0}",
+  "Share": "Споделяне",
+  "Link copied": "Връзката е копирана",
+  "Link": "Връзка",
+  "Shared by {0}": "Споделено от {0}",
+  "This link has expired": "Връзката е изтекла",
+  "This link is not available": "Тази връзка не е налична",
+  "This file is no longer available": "Този файл вече не е наличен",
+  "This link expires on {0}": "Връзката изтича на {0}"
 }

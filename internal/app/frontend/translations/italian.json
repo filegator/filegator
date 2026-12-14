@@ -105,5 +105,13 @@
   "Unsaved changes": "Modifiche non salvate"
 ,
   "Calculate size": "Calcola dimensione",
-  "Size: {0}": "Dimensione: {0}"
+  "Size: {0}": "Dimensione: {0}",
+  "Share": "Condividi",
+  "Link copied": "Link copiato",
+  "Link": "Link",
+  "Shared by {0}": "Condiviso da {0}",
+  "This link has expired": "Questo link è scaduto",
+  "This link is not available": "Questo link non è disponibile",
+  "This file is no longer available": "Questo file non è più disponibile",
+  "This link expires on {0}": "Questo link scade il {0}"
 }
