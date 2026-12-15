@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -137,29 +138,64 @@ func TestStartupNotesSilentOnASecondStart(t *testing.T) {
 	}
 }
 
-// TestStartupNotesReachTheBrowserOverPublicConfig checks the delivery path: the
-// page already fetches /api/config, so the notes travel with it.
-func TestStartupNotesReachTheBrowserOverPublicConfig(t *testing.T) {
-	a := firstStart(t, t.TempDir(), true)
+// TestStartupNotesStayOutOfPublicConfigAndReachAdminStatus checks the delivery
+// path: the public payload no longer names server paths, while the admin-only
+// status endpoint carries the notes.
+func TestStartupNotesStayOutOfPublicConfigAndReachAdminStatus(t *testing.T) {
+	dir := t.TempDir()
+	a := firstStart(t, dir, true)
+
 	rec := get(a, "/api/config")
 	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
+		t.Fatalf("config status = %d", rec.Code)
+	}
+	if strings.Contains(rec.Body.String(), "startup_notes") {
+		t.Fatalf("public config carries startup notes: %s", rec.Body)
+	}
+	if strings.Contains(rec.Body.String(), dir) {
+		t.Fatalf("public config exposes a server path: %s", rec.Body)
+	}
+
+	// Sign in as the default administrator to reach the admin-only payload.
+	loginReq := httptest.NewRequest(http.MethodPost, "/api/auth/login",
+		strings.NewReader(`{"username":"admin","password":"admin123"}`))
+	loginReq.Header.Set("Content-Type", "application/json")
+	loginRec := httptest.NewRecorder()
+	a.ServeHTTP(loginRec, loginReq)
+	if loginRec.Code != http.StatusOK {
+		t.Fatalf("login status = %d body %s", loginRec.Code, loginRec.Body)
+	}
+	var session string
+	for _, c := range loginRec.Result().Cookies() {
+		if strings.Contains(c.Name, "filegator_session") {
+			session = c.Value
+		}
+	}
+	if session == "" {
+		t.Fatal("login did not issue a session cookie")
+	}
+
+	statusReq := httptest.NewRequest(http.MethodGet, "/api/admin/status", nil)
+	statusReq.AddCookie(&http.Cookie{Name: "filegator_session", Value: session})
+	statusRec := httptest.NewRecorder()
+	a.ServeHTTP(statusRec, statusReq)
+	if statusRec.Code != http.StatusOK {
+		t.Fatalf("status = %d body %s", statusRec.Code, statusRec.Body)
 	}
 	var envelope struct {
 		Data struct {
 			StartupNotes []StartupNote `json:"startup_notes"`
 		} `json:"data"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &envelope); err != nil {
+	if err := json.Unmarshal(statusRec.Body.Bytes(), &envelope); err != nil {
 		t.Fatal(err)
 	}
 	if len(envelope.Data.StartupNotes) == 0 {
-		t.Fatal("the public config should carry the startup notes")
+		t.Fatal("admin status did not carry the startup notes")
 	}
-	// The users file is configurable and must never be named there: the note
-	// mentions only the default name.
-	if strings.Contains(rec.Body.String(), "users.json.sample") {
-		t.Errorf("a configured users path leaked into the public config: %s", rec.Body)
+	// A configured users path is never named in a note.
+	if strings.Contains(statusRec.Body.String(), "users.json.sample") {
+		t.Errorf("a configured users path leaked into the admin status: %s", statusRec.Body)
 	}
 }
 

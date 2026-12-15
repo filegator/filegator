@@ -40,10 +40,8 @@ export function noticesFor(status) {
 /**
  * Builds the notices for what this start created or could not resolve.
  *
- * These come from /api/config rather than the admin status endpoint because
- * they are about the running process, not about the instance's settings, and
- * they are written for the operator: plain sentences naming the paths involved,
- * in the language the server logged them in.
+ * These arrive only from the admin-only status endpoint, because the notes name
+ * absolute paths; regular visitors never see them.
  */
 export function startupNotices(notes) {
   const items = [];
@@ -61,17 +59,12 @@ export function startupNotices(notes) {
  *
  * options:
  *   onChangePassword() - opens the password form for the current admin
- *   startup()          - notices about what this start of the server created,
- *                        read from the public configuration
  */
-export function createNotices({ onChangePassword, startup, user: initialUser }) {
+export function createNotices({ onChangePassword, user: initialUser }) {
   const bar = el("global-notices");
   let current = [];
   // Kept so refresh() can tell whether asking is worthwhile at all.
   let user = initialUser || null;
-  // What the server created on this start. Shown to administrators only: a
-  // regular user can do nothing with "created private/users.json".
-  const startNotes = typeof startup === "function" ? startup() : startup || [];
 
   function render() {
     clear(bar);
@@ -124,7 +117,7 @@ export function createNotices({ onChangePassword, startup, user: initialUser }) 
       }
       // Start-up notices come first: they describe the state of the server,
       // while the rest are settings the administrator can change here.
-      current = [...startupNotices(startNotes), ...noticesFor(status)];
+      current = [...startupNotices(status.startup_notes), ...noticesFor(status)];
       if (status.default_admin_password && onChangePassword) {
         const password = current.find((n) => n.key === "default_admin_password");
         if (password) {

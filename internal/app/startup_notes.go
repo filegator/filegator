@@ -4,6 +4,7 @@ import (
 	"os"
 	"sync"
 
+	"github.com/filegator/filegator/internal/api"
 	"github.com/filegator/filegator/internal/config"
 )
 
@@ -21,16 +22,7 @@ import (
 // see it in the interface, where the decision to keep or fix it is made. They
 // describe the current start only: they are built while the process starts and
 // are never written anywhere.
-type StartupNote struct {
-	// Kind is "info" for something that was created for the operator, and
-	// "warning" for something a fresh or misconfigured install should look at.
-	Kind string `json:"kind"`
-	// Key is a stable name for the condition, so a client could act on it
-	// without matching English text.
-	Key string `json:"key"`
-	// Text is the operator-facing sentence, including the paths involved.
-	Text string `json:"text"`
-}
+type StartupNote = api.StartupNote
 
 const (
 	noteInfo    = "info"

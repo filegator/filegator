@@ -28,11 +28,6 @@ type PublicConfig struct {
 	MaxWidth int `json:"max_width"`
 	// ConfigReadOnly warns the admin UI that changes will not be saved.
 	ConfigReadOnly bool `json:"config_read_only"`
-	// StartupNotes describes what this start created or could not resolve.
-	// Only administrators are meant to act on them; they are part of this
-	// payload rather than an admin-only request because the page is already
-	// loading it, and they mention paths, never secrets.
-	StartupNotes []StartupNote `json:"startup_notes,omitempty"`
 }
 
 // serveConfig returns the public frontend configuration.
@@ -59,6 +54,5 @@ func (a *App) serveConfig(w http.ResponseWriter, r *http.Request, _ router.Param
 		FilterEntries:      f.FilterEntries,
 		MaxWidth:           f.MaxWidth,
 		ConfigReadOnly:     a.config.ReadOnly(),
-		StartupNotes:       a.startup.Notes(),
 	})
 }

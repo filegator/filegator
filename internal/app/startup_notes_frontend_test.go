@@ -8,9 +8,8 @@ import (
 )
 
 // TestStartupNotesAreShownToAdministrators guards the path from the server to
-// the notice bar: the notes are in /api/config, app.js keeps them, and the
-// notice bar renders them only for an administrator (it asks the admin-only
-// status endpoint first, and a non-admin never reaches the render).
+// the notice bar: the notes arrive on the admin-only status response and are
+// rendered only after that request succeeds.
 func TestStartupNotesAreShownToAdministrators(t *testing.T) {
 	read := func(name string) string {
 		t.Helper()
@@ -22,10 +21,8 @@ func TestStartupNotesAreShownToAdministrators(t *testing.T) {
 	}
 
 	app := read("js/app.js")
-	for _, want := range []string{"let startupNotes = [];", "startupNotes = config.startup_notes || [];", "startup: () => startupNotes,"} {
-		if !strings.Contains(app, want) {
-			t.Errorf("app.js should carry the startup notes to the notice bar (missing %q)", want)
-		}
+	if strings.Contains(app, "startup_notes") {
+		t.Error("app.js must not read startup notes from the public config")
 	}
 
 	notices := read("js/modules/notices.js")
@@ -34,13 +31,16 @@ func TestStartupNotesAreShownToAdministrators(t *testing.T) {
 	}
 	// Start-up notices first: they describe the server, the rest describe
 	// settings the administrator can change.
-	if !strings.Contains(notices, "current = [...startupNotices(startNotes), ...noticesFor(status)];") {
-		t.Error("the notice bar should render the startup notes before the status notices")
+	if !strings.Contains(notices, "current = [...startupNotices(status.startup_notes), ...noticesFor(status)];") {
+		t.Error("the notice bar should render the admin status startup notes before the other status notices")
+	}
+	if strings.Contains(notices, "startNotes") {
+		t.Error("notices.js still keeps startup notes outside the admin status response")
 	}
 	// They come back from an admin-only request, so a regular user sees
 	// nothing: the render happens after api.adminStatus() succeeded.
 	status := strings.Index(notices, "await api.adminStatus()")
-	render := strings.Index(notices, "startupNotices(startNotes)")
+	render := strings.Index(notices, "startupNotices(status.startup_notes)")
 	if status < 0 || render < 0 || render < status {
 		t.Error("startup notes must only be rendered for administrators, after the status request succeeds")
 	}

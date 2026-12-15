@@ -38,6 +38,9 @@ type Server struct {
 	// The admin can rotate the key at runtime, so access is synchronized.
 	shares shareHolder
 
+	// startupNotes returns this start's administrator-only notes. Set once
+	// before serving.
+	startupNotes func() []StartupNote
 	// SSO verifies signed handoffs from other applications; nil disables the
 	// endpoint entirely.
 	SSO *sso.Verifier

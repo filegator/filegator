@@ -222,6 +222,7 @@ func (a *App) initAPI() error {
 		IPFilter: ipFilter,
 	}
 	a.api.SetUsers(users)
+	a.api.SetStartupNotes(a.startup.Notes)
 	// Signed handoffs from other applications. The endpoint only answers when
 	// at least one application is configured.
 	a.api.SSO = sso.NewVerifier()

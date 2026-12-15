@@ -33,8 +33,6 @@ let branding = { appName: "FileGator", logos: defaultLogos() };
 // anything else the browser already loaded for the file manager.
 let pageConfig = {};
 // What this start of the server created or could not resolve, from
-// /api/config. Shown in the notice bar to administrators (see modules/notices.js).
-let startupNotes = [];
 
 function showBoot() {
   show(el("boot"));
@@ -116,9 +114,6 @@ async function loadBranding() {
       logos: logosFromConfig(config),
     };
     pageConfig = config || {};
-    // What this start of the server created, or could not resolve. Kept for
-    // the notice bar, which rebuilds from it whenever an administrator signs in.
-    startupNotes = config.startup_notes || [];
     if (browser) {
       browser.setConfig(config);
     }
@@ -221,7 +216,6 @@ async function main() {
     // What this start of the server created (private/, users file, storage
     // folder, config.json) or could not resolve. A function because the
     // configuration is fetched in loadBranding(), after this object exists.
-    startup: () => startupNotes,
   });
 
   el("btn-admin").addEventListener("click", enterAdmin);
