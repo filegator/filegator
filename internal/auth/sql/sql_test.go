@@ -22,8 +22,19 @@ type fakeDriver struct {
 	mu      sync.Mutex
 	queries []string
 	args    [][]driver.Value
-	rows    map[string][]row // keyed by lower-case username
-	addErr  error
+	// rows is keyed by the driver's identity rule: exact for PostgreSQL,
+	// lower-cased for MySQL's case-insensitive collation.
+	rows          map[string][]row
+	caseSensitive bool
+	addErr        error
+}
+
+// key maps a username to the fake table's key the way the dialect compares it.
+func (d *fakeDriver) key(username string) string {
+	if d.caseSensitive {
+		return username
+	}
+	return strings.ToLower(username)
 }
 
 type row struct {
@@ -63,10 +74,10 @@ func (s *fakeStmt) Exec(args []driver.Value) (driver.Result, error) {
 	case strings.HasPrefix(q, "insert"):
 		if len(args) >= 6 {
 			uname := args[0].(string)
-			if _, exists := s.d.rows[strings.ToLower(uname)]; exists {
+			if _, exists := s.d.rows[s.d.key(uname)]; exists {
 				return nil, errors.New("duplicate key")
 			}
-			s.d.rows[strings.ToLower(uname)] = []row{{
+			s.d.rows[s.d.key(uname)] = []row{{
 				username: uname, name: args[1].(string), role: args[2].(string),
 				perms: args[3].(string), homedir: args[4].(string), password: args[5].(string),
 			}}
@@ -77,7 +88,7 @@ func (s *fakeStmt) Exec(args []driver.Value) (driver.Result, error) {
 			return fakeResult(0), nil
 		}
 		old := args[len(args)-1].(string)
-		key := strings.ToLower(old)
+		key := s.d.key(old)
 		existing, ok := s.d.rows[key]
 		if !ok {
 			return fakeResult(0), nil
@@ -109,11 +120,11 @@ func (s *fakeStmt) Exec(args []driver.Value) (driver.Result, error) {
 			ai++
 		}
 		delete(s.d.rows, key)
-		s.d.rows[strings.ToLower(cur.username)] = []row{cur}
+		s.d.rows[s.d.key(cur.username)] = []row{cur}
 		return fakeResult(1), nil
 	case strings.HasPrefix(q, "delete"):
 		if len(args) > 0 {
-			key := strings.ToLower(args[0].(string))
+			key := s.d.key(args[0].(string))
 			if _, ok := s.d.rows[key]; !ok {
 				return fakeResult(0), nil
 			}
@@ -143,7 +154,7 @@ func (s *fakeStmt) Query(args []driver.Value) (driver.Rows, error) {
 
 	q := strings.ToLower(s.query)
 	if strings.Contains(q, "where username") && len(args) > 0 {
-		key := strings.ToLower(fmt.Sprint(args[0]))
+		key := s.d.key(fmt.Sprint(args[0]))
 		rows, ok := s.d.rows[key]
 		if !ok {
 			return &fakeRows{}, nil
@@ -191,11 +202,10 @@ func (r *fakeRows) Next(dest []driver.Value) error {
 func newFakeProvider(t *testing.T, dialect Dialect, seed map[string]row) (*Provider, *fakeDriver) {
 	t.Helper()
 
-	rows := map[string][]row{}
+	d := &fakeDriver{caseSensitive: dialect.Name == "postgres", rows: map[string][]row{}}
 	for k, v := range seed {
-		rows[strings.ToLower(k)] = []row{v}
+		d.rows[d.key(k)] = []row{v}
 	}
-	d := &fakeDriver{rows: rows}
 
 	name := "fake-" + dialect.Name + "-" + t.Name()
 	name = strings.ReplaceAll(name, "/", "_")
@@ -339,6 +349,32 @@ func TestUpdateUnknownUser(t *testing.T) {
 	u := &auth.User{Username: "ghost", Name: "G", Role: auth.RoleUser, HomeDir: "/"}
 	if _, err := p.Update("ghost", u, ""); !errors.Is(err, auth.ErrUserNotFound) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+func TestCacheKeepsUsernameCaseSeparate(t *testing.T) {
+	p, _ := newFakeProvider(t, Postgres, map[string]row{
+		"admin": {
+			username: "admin", name: "Admin", role: "admin",
+			perms: "read", homedir: "/", password: hashFor(t, "secret"),
+		},
+	})
+
+	// Warm a positive entry for the real, lower-case account.
+	if _, err := p.Find("admin"); err != nil {
+		t.Fatalf("Find(admin): %v", err)
+	}
+	// The cache must not answer a differently-cased name from that entry.
+	if _, err := p.Find("ADMIN"); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Fatalf("Find(ADMIN) = %v, want ErrUserNotFound", err)
+	}
+	// A negative entry for ADMIN must not hide the real account, and the real
+	// password must still work.
+	if _, err := p.Find("admin"); err != nil {
+		t.Errorf("Find(admin) after negative ADMIN cache: %v", err)
+	}
+	if _, err := p.Authenticate("admin", "secret"); err != nil {
+		t.Errorf("Authenticate(admin): %v", err)
 	}
 }
 

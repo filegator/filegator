@@ -24,6 +24,11 @@ The column layout is identical to `users.json`:
 | `homedir` | string | home folder, `/` for the storage root |
 | `password` | string | bcrypt hash (`$2y$…`) |
 
+Username comparison follows the database collation: PostgreSQL compares
+exactly, while MySQL/MariaDB's default `utf8mb4` collation treats names that
+differ only in case as the same account. Use a case-sensitive collation on the
+`username` column if distinct names by case are required.
+
 ### MySQL / MariaDB
 
 The Go driver requires **MySQL 8.0 or later, or MariaDB 10.11 or later**.

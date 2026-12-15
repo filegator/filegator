@@ -210,7 +210,10 @@ type ldapUser struct {
 // lookup searches the directory, optionally filtered to one username, and maps
 // results. Results are cached for the configured TTL.
 func (p *Provider) lookup(username string) ([]ldapUser, error) {
-	key := strings.ToLower(username)
+	// The key is the name as searched. A directory may compare usernames
+	// case-sensitively, so a "not found" for ALICE must not become a cached
+	// "not found" for alice.
+	key := username
 	if cached, ok := p.cached(key); ok {
 		return cached.users, cached.err
 	}
@@ -231,7 +234,7 @@ type cacheEntry struct {
 func (p *Provider) cached(key string) (cacheEntry, bool) {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	e, ok := p.cache[strings.ToLower(key)]
+	e, ok := p.cache[key]
 	if !ok || time.Now().After(e.expires) {
 		return cacheEntry{}, false
 	}
@@ -241,7 +244,7 @@ func (p *Provider) cached(key string) (cacheEntry, bool) {
 func (p *Provider) store(key string, users []ldapUser, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.cache[strings.ToLower(key)] = cacheEntry{users: users, err: err, expires: time.Now().Add(p.ttl)}
+	p.cache[key] = cacheEntry{users: users, err: err, expires: time.Now().Add(p.ttl)}
 }
 
 // Invalidate clears the cache, used after a configuration change.

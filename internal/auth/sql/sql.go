@@ -381,7 +381,10 @@ func (p *Provider) Delete(username string) error {
 
 // fetch loads one user and its password hash, using the cache when enabled.
 func (p *Provider) fetch(username string) (*auth.User, string, error) {
-	key := strings.ToLower(username)
+	// The query is exact, and on PostgreSQL usernames are case-sensitive, so
+	// the cache key must be exact too. Lower-casing it made "ADMIN" and
+	// "admin" share an entry, letting one answer for the other.
+	key := username
 	if p.ttl > 0 {
 		p.mu.RLock()
 		entry, ok := p.cache[key]

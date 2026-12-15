@@ -305,11 +305,17 @@ func TestCacheStoresAndExpires(t *testing.T) {
 	}
 }
 
-func TestCacheIsCaseInsensitive(t *testing.T) {
+func TestCacheKeepsCaseSeparate(t *testing.T) {
 	p := newProvider(t, testConfig())
 	p.store("alice", []ldapUser{{username: "alice"}}, nil)
-	if _, ok := p.cached("ALICE"); !ok {
-		t.Error("cache keys should be case-insensitive")
+	if _, ok := p.cached("ALICE"); ok {
+		t.Error("a different case shared the cache entry")
+	}
+
+	// A negative result for one case must not hide the other.
+	p.store("ALICE", nil, auth.ErrUserNotFound)
+	if _, ok := p.cached("alice"); !ok {
+		t.Error("negative ALICE entry hid the alice entry")
 	}
 }
 
