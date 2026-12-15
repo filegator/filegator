@@ -88,8 +88,12 @@ terminate HTTPS, then:
 
 1. **Setup → Security** → tick **Secure cookies (HTTPS only)** and save.
 2. Set **Trusted IP header** to the header your proxy sets
-   (`X-Real-IP`, `X-Forwarded-For`, `CF-Connecting-IP`), so the login lockout
-   and the IP lists see real addresses rather than the proxy's.
+   (`CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`), so the login lockout
+   and the IP lists see real addresses rather than the proxy's. Do this only
+   when every request reaches FileGator through that proxy (firewall the port,
+   or use its authenticated-origin feature): the header is taken at face
+   value, so a direct client can send it itself. Prefer a header the proxy
+   overwrites (`CF-Connecting-IP`, `X-Real-IP`) over `X-Forwarded-For`.
 3. **Restart** the process: the cookie flags are read at startup, unlike most
    other settings.
 

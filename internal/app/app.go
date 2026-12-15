@@ -350,12 +350,9 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if prefix := a.router.BasePath() + "/s/"; strings.HasPrefix(loggedPath, prefix) {
 			loggedPath = a.router.BasePath() + "/s/[redacted]"
 		}
-		a.api.Log.Warn(logger.EventIPBlocked, "blocked by the IP allow/deny lists",
-			logger.Fields{
-				"ip":     a.api.IPFilter.Address(r),
-				"path":   loggedPath,
-				"method": r.Method,
-			})
+		fields := logger.RequestFields(r)
+		fields["path"] = loggedPath
+		a.api.Log.Warn(logger.EventIPBlocked, "blocked by the IP allow/deny lists", fields)
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}

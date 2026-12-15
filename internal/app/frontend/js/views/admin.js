@@ -1544,7 +1544,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     form.append(
       create("p", {
         className: "admin-hint",
-        text: "Leave empty to use the connecting address only. Set this only behind a proxy you control.",
+        text: "Leave empty to use the connecting address. Set this only when every request reaches FileGator through a proxy you control that overwrites this header — it is trusted as sent, so a directly reachable port lets clients spoof their IP and bypass the lists and lockout. Prefer CF-Connecting-IP or X-Real-IP over X-Forwarded-For.",
       })
     );
 
