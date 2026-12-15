@@ -8,9 +8,10 @@
 // Two deliberate changes from v7:
 //
 //   - Resolved users are cached for a short TTL instead of hitting the
-//     directory on every request. A directory outage therefore keeps sessions
-//     alive until the cache expires, matching v7's "log a warning, keep the
-//     session" behaviour.
+//     directory on every request. This bounds how quickly a removed or changed
+//     account loses its existing session, and a directory outage therefore
+//     keeps sessions alive until the cache expires, matching v7's "log a
+//     warning, keep the session" behaviour.
 //   - The private_repos flag is replaced by an explicit home_template such as
 //     "/%s", so it is visible what the home folder will be.
 package ldap

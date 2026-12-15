@@ -380,6 +380,9 @@ func (p *Provider) Delete(username string) error {
 }
 
 // fetch loads one user and its password hash, using the cache when enabled.
+//
+// The cache also bounds how quickly a change made directly in the database
+// reaches an existing session; writes through this provider invalidate it.
 func (p *Provider) fetch(username string) (*auth.User, string, error) {
 	// The query is exact, and on PostgreSQL usernames are case-sensitive, so
 	// the cache key must be exact too. Lower-casing it made "ADMIN" and

@@ -94,8 +94,10 @@ treat an empty password as an anonymous bind that succeeds.
 - **LDAP users are read-only here.** The admin UI hides create, edit and delete,
   and password changes return `403` — change them in the directory.
 - Users are **cached** for `user_cache_ttl` seconds instead of querying the
-  directory per request. A directory outage therefore keeps existing sessions
-  working until the cache expires.
+  directory per request. This bounds how quickly the directory can revoke an
+  existing session: a removed, disabled or changed account keeps its current
+  access until that cache entry expires. A directory outage keeps existing
+  sessions working until the cache expires; after that the session is refused.
 - Startup performs one search, so a wrong server, bind account or base DN fails
   immediately with the reason rather than at the first login.
 
@@ -127,6 +129,11 @@ treat an empty password as an anonymous bind that succeeds.
 | `max_open_conns`, `max_idle_conns` | the driver's own | Connection pool bounds |
 | `timeout` | — | Seconds for individual queries |
 
+A cached row also bounds how quickly changes made **directly in the database**
+reach existing sessions: a changed role, home, permissions or password, or a
+deleted row, can keep the old access until the entry expires. Changes made in
+**Admin → Users** clear the cache immediately.
+
 The table layout is the same as `users.json` — see
 [Database users]({{< ref "database.md" >}}), which covers the schema, creating
 rows and the password format.
@@ -148,9 +155,11 @@ form keeps the stored one.
 
 ## Security notes
 
-- All providers use the same signed-cookie sessions. Any change to a user's
-  role, permissions, home folder or password invalidates their sessions
-  immediately.
+- All providers use the same signed-cookie sessions. Changes made in FileGator
+  (the users file, or **Admin → Users** for SQL) invalidate a user's sessions
+  immediately. LDAP and SQL results are cached for `user_cache_ttl`, so a change
+  made directly in the directory or database — including deleting the account —
+  can keep an existing session authorized until that entry expires.
 - Passwords are never logged, and API responses never include password material
   or connection strings.
 - LDAP and SQL credentials sit in `config.json` in plain text: `chmod 600` it.

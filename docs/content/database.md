@@ -134,7 +134,7 @@ Use `"type": "postgres"` with a PostgreSQL DSN:
 |--------|---------|---------|
 | `dsn` | — | driver connection string (required) |
 | `table` | `users` | table name |
-| `user_cache_ttl` | 60 | seconds a resolved user is cached. `0` means the default, not "no cache" |
+| `user_cache_ttl` | 60 | seconds a resolved user is cached. `0` means the default, not "no cache". Changes made in FileGator clear the cache; changes made directly in the database can take up to this long to affect an existing session |
 | `max_open_conns` | driver default | connection pool limit. `0` leaves the driver's own limit |
 | `max_idle_conns` | driver default | idle connections kept |
 | `timeout` | 10 | seconds per query |

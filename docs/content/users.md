@@ -160,3 +160,8 @@ Sessions carry a fingerprint of the user's role, permissions, home folder and
 password. Changing any of them invalidates existing sessions immediately — which
 is what you want when revoking access, and is worth knowing before you tidy up
 someone's permissions while they are working.
+
+For LDAP and SQL accounts, a change made directly in the directory or database
+is subject to the provider cache (`user_cache_ttl`, see
+[Authentication]({{< ref "authentication.md" >}})); changes made in
+**Admin → Users** for SQL accounts apply immediately.
