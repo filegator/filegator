@@ -304,7 +304,11 @@ func (h *Handler) buildUser(req UserRequest, requirePassword bool) (*builtUser, 
 
 	home := strings.TrimSpace(req.HomeDir)
 	if home == "" {
-		home = "/"
+		if err := storage.ValidateName(username); err != nil {
+			return nil, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,
+				"home folder is required for this username")
+		}
+		home = "/" + username
 	}
 	if !strings.HasPrefix(home, "/") {
 		home = "/" + home

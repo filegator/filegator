@@ -56,6 +56,20 @@ func containsStr(haystack, needle string) bool {
 	return false
 }
 
+func TestCreateUserDefaultsHomeToUsername(t *testing.T) {
+	w := adminEnv(t)
+	rec := w.submit("/api/admin/users",
+		`{"username":"dora","role":"user","permissions":["read"],"password":"secret123","create_home":true}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body)
+	}
+	var created AdminUser
+	decode(t, rec, &created)
+	if created.HomeDir != "/dora" {
+		t.Errorf("homedir = %q, want /dora", created.HomeDir)
+	}
+}
+
 func TestCreateUser(t *testing.T) {
 	w := adminEnv(t)
 	e := w

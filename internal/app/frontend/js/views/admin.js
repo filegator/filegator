@@ -450,7 +450,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
   /** Opens the create/edit form. */
   async function editUser(user, options = {}) {
     const editing = user !== null;
-    let home = user ? user.homedir : "/";
+    let home = user ? user.homedir : "";
 
     const form = create("form", { className: "user-form" }, []);
     const error = create("p", { className: "form-error hidden" });
