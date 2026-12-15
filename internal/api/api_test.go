@@ -62,13 +62,13 @@ func newEnv(t *testing.T) *env {
 
 	srv := &Server{
 		Config:   store,
-		Users:    jsonfile.NewUsersFile(cfg.Auth.UsersFile),
 		Sessions: sessions,
 		CSRF:     security.NewCSRF(false),
 		Lockout:  security.NewLockout(3, time.Minute),
 		IPFilter: ipFilter,
 		SSO:      sso.NewVerifier(),
 	}
+	srv.SetUsers(jsonfile.NewUsersFile(cfg.Auth.UsersFile))
 
 	srv.SetRoot(root, root.Dir())
 
@@ -101,12 +101,12 @@ func newEnv(t *testing.T) *env {
 // requests are refused exactly as they were before guest access existed.
 func (e *env) setGuestPermissions(perms ...auth.Permission) {
 	e.t.Helper()
-	guest, err := e.srv.Users.Find("guest")
+	guest, err := e.srv.Users().Find("guest")
 	if err != nil {
 		e.t.Fatalf("no guest account: %v", err)
 	}
 	guest.Permissions = perms
-	if _, err := e.srv.Users.Update("guest", guest, ""); err != nil {
+	if _, err := e.srv.Users().Update("guest", guest, ""); err != nil {
 		e.t.Fatalf("set guest permissions: %v", err)
 	}
 }
@@ -126,7 +126,7 @@ func (e *env) write(rel, content string) {
 // addUser creates a user with a bcrypt password.
 func (e *env) addUser(username, password, home string, role auth.Role, perms ...auth.Permission) {
 	e.t.Helper()
-	_, err := e.srv.Users.Add(&auth.User{
+	_, err := e.srv.Users().Add(&auth.User{
 		Username:    username,
 		Name:        username,
 		Role:        role,
@@ -296,12 +296,12 @@ func TestSessionInvalidatedWhenPermissionsChange(t *testing.T) {
 	e.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead)
 	session := e.login("alice", "pw-alice")
 
-	u, err := e.srv.Users.Find("alice")
+	u, err := e.srv.Users().Find("alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	u.Permissions = []auth.Permission{auth.PermRead, auth.PermWrite}
-	if _, err := e.srv.Users.Update("alice", u, ""); err != nil {
+	if _, err := e.srv.Users().Update("alice", u, ""); err != nil {
 		t.Fatal(err)
 	}
 
@@ -316,8 +316,8 @@ func TestSessionInvalidatedWhenPasswordChanges(t *testing.T) {
 	e.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead)
 	session := e.login("alice", "pw-alice")
 
-	u, _ := e.srv.Users.Find("alice")
-	if _, err := e.srv.Users.Update("alice", u, "new-password"); err != nil {
+	u, _ := e.srv.Users().Find("alice")
+	if _, err := e.srv.Users().Update("alice", u, "new-password"); err != nil {
 		t.Fatal(err)
 	}
 

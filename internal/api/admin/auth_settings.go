@@ -169,7 +169,7 @@ func (h *Handler) SetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 			httpx.WriteError(w, err)
 			return
 		}
-		h.Core.Users = provider
+		h.Core.SetUsers(provider)
 		h.Core.LogAdmin(r, logger.EventAdminAuthChanged, "authentication backend changed but was not saved",
 			logger.Fields{"type": candidate.Type, "read_only": true})
 		httpx.WriteError(w, httpx.Errorf(http.StatusConflict, httpx.CodeReadOnlyConfig,
@@ -177,7 +177,7 @@ func (h *Handler) SetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 		return
 	}
 
-	h.Core.Users = provider
+	h.Core.SetUsers(provider)
 	h.Core.LogAdmin(r, logger.EventAdminAuthChanged, "authentication backend changed",
 		logger.Fields{"type": h.Core.Config.Get().Auth.Type})
 	httpx.WriteJSON(w, http.StatusOK, AuthConfig{

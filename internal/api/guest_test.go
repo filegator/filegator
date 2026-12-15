@@ -28,13 +28,13 @@ func guestEnv(t *testing.T, perms ...auth.Permission) *env {
 	// users.json.sample already ships a guest account with no permissions;
 	// granting it read is all it takes to publish the repository, which is
 	// v7's rule.
-	guest, err := e.srv.Users.Find("guest")
+	guest, err := e.srv.Users().Find("guest")
 	if err != nil {
 		e.t.Fatalf("no guest in the sample: %v", err)
 	}
 	guest.HomeDir = "/alice"
 	guest.Permissions = perms
-	if _, err := e.srv.Users.Update("guest", guest, ""); err != nil {
+	if _, err := e.srv.Users().Update("guest", guest, ""); err != nil {
 		e.t.Fatalf("grant guest permissions: %v", err)
 	}
 	return e
@@ -77,14 +77,14 @@ func TestPromotedGuestIsNotTheAnonymousIdentity(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			e := newEnv(t)
-			guest, err := e.srv.Users.Find("guest")
+			guest, err := e.srv.Users().Find("guest")
 			if err != nil {
 				t.Fatalf("no guest in the sample: %v", err)
 			}
 			guest.Role = tc.role
 			guest.HomeDir = "/alice"
 			guest.Permissions = tc.perms
-			if _, err := e.srv.Users.Update("guest", guest, ""); err != nil {
+			if _, err := e.srv.Users().Update("guest", guest, ""); err != nil {
 				t.Fatalf("promote guest: %v", err)
 			}
 
@@ -196,7 +196,7 @@ func TestGuestCannotReachAdmin(t *testing.T) {
 	}
 
 	// A guest is refused the same capability check the admin routes use.
-	g, err := e.srv.Users.Find("guest")
+	g, err := e.srv.Users().Find("guest")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,8 +291,8 @@ func TestExpiredSessionDoesNotBecomeGuest(t *testing.T) {
 
 	// Change the password: the store's fingerprint changes, so the cookie no
 	// longer matches even though it has not expired.
-	alice, _ := e.srv.Users.Find("alice")
-	if _, err := e.srv.Users.Update("alice", alice, "different"); err != nil {
+	alice, _ := e.srv.Users().Find("alice")
+	if _, err := e.srv.Users().Update("alice", alice, "different"); err != nil {
 		t.Fatal(err)
 	}
 

@@ -220,12 +220,12 @@ func TestSSOExistingAdminListSessionEndsWithTheAccount(t *testing.T) {
 		t.Fatal("no session")
 	}
 
-	bob, err := e.srv.Users.Find("bob")
+	bob, err := e.srv.Users().Find("bob")
 	if err != nil {
 		t.Fatal(err)
 	}
 	bob.Permissions = append(bob.Permissions, auth.PermDownload)
-	if _, err := e.srv.Users.Update("bob", bob, ""); err != nil {
+	if _, err := e.srv.Users().Update("bob", bob, ""); err != nil {
 		t.Fatal(err)
 	}
 	if rec := e.do(http.MethodGet, "/api/auth/me", "", session); rec.Code != http.StatusUnauthorized {
@@ -263,7 +263,7 @@ func TestSSOCreateModeAddsTheUserOnce(t *testing.T) {
 	if first == "" {
 		t.Fatal("no session")
 	}
-	created, err := e.srv.Users.Find("carol")
+	created, err := e.srv.Users().Find("carol")
 	if err != nil {
 		t.Fatalf("account not created: %v", err)
 	}
@@ -292,10 +292,10 @@ func TestSSOCreateModeNeverOverwritesAnExistingUser(t *testing.T) {
 	if err := e.root.EnsureDir("/dave"); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := e.srv.Users.Find("dave")
+	before, _ := e.srv.Users().Find("dave")
 
 	_, session := e.follow(handoffURL("panel", time.Now().Add(time.Minute).Unix(), "dave", "n1", ssoSecret))
-	after, _ := e.srv.Users.Find("dave")
+	after, _ := e.srv.Users().Find("dave")
 
 	// The stored account keeps its own home and permissions.
 	if after.HomeDir != before.HomeDir || len(after.Permissions) != len(before.Permissions) {

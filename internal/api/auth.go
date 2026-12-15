@@ -70,7 +70,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request, _ router.Params) 
 		return
 	}
 
-	u, err := s.Users.Authenticate(req.Username, req.Password)
+	u, err := s.Users().Authenticate(req.Username, req.Password)
 	if err != nil {
 		s.Lockout.Fail(key)
 		// Both "unknown user" and "wrong password" return the same message so
@@ -87,7 +87,7 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request, _ router.Params) 
 
 	s.Lockout.Reset(key)
 	s.logEvent(r, u, logger.EventLogin, "logged in", nil)
-	http.SetCookie(w, s.Sessions.Issue(u.Username, s.Users.SessionFingerprint(u)))
+	http.SetCookie(w, s.Sessions.Issue(u.Username, s.Users().SessionFingerprint(u)))
 	if token, fresh, err := s.CSRF.Token(r); err == nil && fresh {
 		http.SetCookie(w, s.CSRF.Cookie(token))
 	}

@@ -152,7 +152,7 @@ func TestSSOCreateModeAddsNoAccountForAHandoffReadWithDifferentFieldBoundaries(t
 	issued := time.Now().Add(time.Minute).Unix()
 
 	rec, session := e.follow(resplitURL("panel", issued, login, ssoSecret, "victor", "9999999999"))
-	if created, err := e.srv.Users.Find("victor"); err == nil {
+	if created, err := e.srv.Users().Find("victor"); err == nil {
 		t.Fatalf("status %d: a handoff signed for %q created the account %q with home %q",
 			rec.Code, login, created.Username, created.HomeDir)
 	}

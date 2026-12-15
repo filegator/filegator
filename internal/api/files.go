@@ -22,7 +22,6 @@ import (
 // Server holds the dependencies shared by all handlers.
 type Server struct {
 	Config   *config.Store
-	Users    auth.Provider
 	Sessions *security.Sessions
 	CSRF     *security.CSRF
 	Lockout  *security.Lockout
@@ -31,6 +30,8 @@ type Server struct {
 	// what tests use.
 	Log *logger.Logger
 
+	// users holds the active auth provider; the admin may swap it at runtime.
+	users providerHolder
 	// roots holds the active storage backend; the admin may swap it at runtime.
 	roots rootHolder
 	// shares holds the active share-token manager; nil when sharing is off.

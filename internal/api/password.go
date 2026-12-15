@@ -51,7 +51,7 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request, _ router
 	// Verify the current password against the stored hash. The returned user
 	// is the stored record; the session's own user may carry an SSO policy or
 	// a promotion that must not be written back to the account.
-	stored, err := s.Users.Authenticate(u.Username, req.CurrentPassword)
+	stored, err := s.Users().Authenticate(u.Username, req.CurrentPassword)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidPassword) || errors.Is(err, auth.ErrUserNotFound) {
 			// A wrong current password on a live session is worth a warning:
@@ -64,7 +64,7 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request, _ router
 		return
 	}
 
-	updated, err := s.Users.Update(u.Username, stored, req.NewPassword)
+	updated, err := s.Users().Update(u.Username, stored, req.NewPassword)
 	if err != nil {
 		WriteError(w, httpx.MapUserError(err))
 		return
@@ -74,6 +74,6 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request, _ router
 
 	// The session fingerprint covers the password hash, so the existing cookie
 	// is now stale. Issue a fresh one so the user is not logged out.
-	http.SetCookie(w, s.Sessions.Issue(updated.Username, s.Users.SessionFingerprint(updated)))
+	http.SetCookie(w, s.Sessions.Issue(updated.Username, s.Users().SessionFingerprint(updated)))
 	WriteJSON(w, http.StatusOK, toUserResponse(updated))
 }

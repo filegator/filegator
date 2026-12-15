@@ -252,12 +252,12 @@ func (h *Handler) frontendVersion() string { return h.Core.StaleFrontendVersion(
 func (h *Handler) frontendStale() bool { return h.Core.StaleFrontendVersion() != "" }
 
 func (h *Handler) Status(w http.ResponseWriter, r *http.Request, _ router.Params) {
-	authCaps := h.Core.Users.Capabilities()
+	authCaps := h.Core.Users().Capabilities()
 	storageCaps := h.Core.ActiveStorage().Capabilities()
 	httpx.WriteJSON(w, http.StatusOK, SystemStatus{
 		ConfigReadOnly:          h.Core.Config.ReadOnly(),
-		UsersFileReadOnly:       !h.Core.Users.Writable(),
-		DefaultAdminPassword:    h.Core.Users.DefaultAdminPassword(),
+		UsersFileReadOnly:       !h.Core.Users().Writable(),
+		DefaultAdminPassword:    h.Core.Users().DefaultAdminPassword(),
 		StorageRoot:             h.Core.StorageDescription(),
 		FrontendSource:          h.Core.FrontendSource(),
 		Version:                 version.Version,

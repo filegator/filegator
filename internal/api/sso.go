@@ -56,7 +56,7 @@ func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params
 		return
 	}
 
-	resolved, err := sso.Resolve(handoff.Application, handoff.Username, s.Users, s.ensureHome)
+	resolved, err := sso.Resolve(handoff.Application, handoff.Username, s.Users(), s.ensureHome)
 	if err != nil {
 		s.ssoFailure(r, handoff.Application.Name, err)
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
@@ -75,13 +75,13 @@ func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params
 		// A stored account promoted by this application: keep the account's
 		// fingerprint, so editing the account still ends the session, and let
 		// every request re-apply whatever admin list is configured then.
-		stored, err := s.Users.Find(user.Username)
+		stored, err := s.Users().Find(user.Username)
 		if err != nil {
 			s.ssoFailure(r, handoff.Application.Name, err)
 			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 			return
 		}
-		cookie = s.Sessions.IssueWithClaims(user.Username, s.Users.SessionFingerprint(stored), sessionClaims(handoff.Application, user))
+		cookie = s.Sessions.IssueWithClaims(user.Username, s.Users().SessionFingerprint(stored), sessionClaims(handoff.Application, user))
 	default:
 		cookie = s.Sessions.Issue(user.Username, s.ssoFingerprint(handoff.Application, user))
 	}
@@ -129,7 +129,7 @@ func (s *Server) resolveClaimSession(username, fingerprint string, claims securi
 	}
 	switch app.Mode {
 	case config.SSOModePolicy:
-		resolved, err := sso.Resolve(*app, username, s.Users, s.ensureHome)
+		resolved, err := sso.Resolve(*app, username, s.Users(), s.ensureHome)
 		if err != nil || !resolved.Ephemeral {
 			return nil, sessionExpiredError()
 		}
@@ -151,8 +151,8 @@ func (s *Server) resolveClaimSession(username, fingerprint string, claims securi
 // resolveStoredClaim validates a claims session that belongs to a stored
 // account against that account's current fingerprint.
 func (s *Server) resolveStoredClaim(username, fingerprint string) (*auth.User, error) {
-	u, err := s.Users.Find(username)
-	if err != nil || s.Users.SessionFingerprint(u) != fingerprint {
+	u, err := s.Users().Find(username)
+	if err != nil || s.Users().SessionFingerprint(u) != fingerprint {
 		return nil, sessionExpiredError()
 	}
 	return u, nil
@@ -184,9 +184,9 @@ func appGrantsAdmin(app config.SSOApplication, username string) bool {
 // ssoFingerprint binds a stored session to the user record, so changing the
 // account still logs it out.
 func (s *Server) ssoFingerprint(app config.SSOApplication, u *auth.User) string {
-	if stored, err := s.Users.Find(u.Username); err == nil && u.HomeDir == stored.HomeDir &&
+	if stored, err := s.Users().Find(u.Username); err == nil && u.HomeDir == stored.HomeDir &&
 		len(u.Permissions) == len(stored.Permissions) {
-		return s.Users.SessionFingerprint(stored)
+		return s.Users().SessionFingerprint(stored)
 	}
 	h := sha256.New()
 	for _, part := range []string{

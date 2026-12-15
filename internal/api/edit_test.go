@@ -103,7 +103,7 @@ func TestReadContentDirectory(t *testing.T) {
 func TestReadContentRequiresPermission(t *testing.T) {
 	w := newWriteEnv(t)
 	e := w.env
-	e.srv.Users.Delete("alice")
+	e.srv.Users().Delete("alice")
 	e.addUser("alice", "pw", "/alice", auth.RoleUser)
 	session := e.login("alice", "pw")
 

@@ -44,12 +44,12 @@ func TestAdminSeesRootAfterHomedirChange(t *testing.T) {
 
 	// Point the admin somewhere invalid after logging in; access must survive
 	// once the session is refreshed.
-	u, err := e.srv.Users.Find("root")
+	u, err := e.srv.Users().Find("root")
 	if err != nil {
 		t.Fatal(err)
 	}
 	u.HomeDir = "/gone"
-	if _, err := e.srv.Users.Update("root", u, ""); err != nil {
+	if _, err := e.srv.Users().Update("root", u, ""); err != nil {
 		t.Fatal(err)
 	}
 	session = e.login("root", "pw-root")

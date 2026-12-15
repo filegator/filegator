@@ -31,7 +31,7 @@ type Capabilities struct {
 
 // GetCapabilities handles GET /api/capabilities.
 func (s *Server) GetCapabilities(w http.ResponseWriter, r *http.Request, _ router.Params) {
-	authCaps := s.Users.Capabilities()
+	authCaps := s.Users().Capabilities()
 	storageCaps := s.ActiveStorage().Capabilities()
 	cfg := s.Config.Get()
 	WriteJSON(w, http.StatusOK, Capabilities{

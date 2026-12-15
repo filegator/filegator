@@ -30,7 +30,7 @@ func (s *Server) withUser(h UserHandler) router.Handler {
 // session returns the shared session resolver for this server.
 func (s *Server) session() *httpx.Sessions {
 	return &httpx.Sessions{
-		Store:         s.Users,
+		Store:         s.Users(),
 		Sessions:      s.Sessions,
 		CSRF:          s.CSRF,
 		Enabled:       func() bool { return s.Config.Get().Security.CSRFProtection },

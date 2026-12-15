@@ -74,7 +74,7 @@ func TestAuthConfigNeverReturnsBindPassword(t *testing.T) {
 
 func TestSetAuthConfigRejectsUnreachableLDAP(t *testing.T) {
 	w := adminEnv(t)
-	before := w.srv.Users.Capabilities()
+	before := w.srv.Users().Capabilities()
 
 	rec := w.submit("/api/admin/auth", w.authBody(func(c *AuthConfig) {
 		c.Type = config.AuthTypeLDAP
@@ -87,7 +87,7 @@ func TestSetAuthConfigRejectsUnreachableLDAP(t *testing.T) {
 		t.Fatalf("status %d, want 400 (body %s)", rec.Code, rec.Body)
 	}
 	// The previous provider must still be active.
-	if after := w.srv.Users.Capabilities(); after.ManageUsers != before.ManageUsers {
+	if after := w.srv.Users().Capabilities(); after.ManageUsers != before.ManageUsers {
 		t.Error("auth provider changed after a failed switch")
 	}
 }

@@ -290,12 +290,12 @@ func TestShareFileGone(t *testing.T) {
 func TestShareShowsDisplayNameOnly(t *testing.T) {
 	e := newEnv(t)
 	e.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead, auth.PermDownload)
-	user, err := e.srv.Users.Find("alice")
+	user, err := e.srv.Users().Find("alice")
 	if err != nil {
 		t.Fatal(err)
 	}
 	user.Name = "Alice Wonderland"
-	if _, err := e.srv.Users.Update("alice", user, ""); err != nil {
+	if _, err := e.srv.Users().Update("alice", user, ""); err != nil {
 		t.Fatal(err)
 	}
 	enableSharing(t, e, true)

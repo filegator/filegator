@@ -55,7 +55,7 @@ func toAdminUser(u *auth.User) AdminUser {
 
 // ListUsers handles GET /api/admin/users.
 func (h *Handler) ListUsers(w http.ResponseWriter, r *http.Request, _ router.Params) {
-	users, err := h.Core.Users.List()
+	users, err := h.Core.Users().List()
 	if err != nil {
 		httpx.WriteError(w, err)
 		return
@@ -83,7 +83,7 @@ func (h *Handler) CreateUser(w http.ResponseWriter, r *http.Request, _ router.Pa
 		httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest, "password is required"))
 		return
 	}
-	created, err := h.Core.Users.Add(user.value, req.Password)
+	created, err := h.Core.Users().Add(user.value, req.Password)
 	if err != nil {
 		httpx.WriteError(w, httpx.MapUserError(err))
 		return
@@ -121,7 +121,7 @@ func (h *Handler) UpdateUser(w http.ResponseWriter, r *http.Request, params rout
 		httpx.WriteError(w, err)
 		return
 	}
-	updated, err := h.Core.Users.Update(oldUsername, built.value, req.Password)
+	updated, err := h.Core.Users().Update(oldUsername, built.value, req.Password)
 	if err != nil {
 		httpx.WriteError(w, httpx.MapUserError(err))
 		return
@@ -144,7 +144,7 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request, params rout
 	// The guest account is the switch for public access. Deleting it would
 	// silently unpublish the repository and lose its homedir, so the
 	// administrator is told to revoke it instead.
-	if target, err := h.Core.Users.Find(username); err == nil && target.IsGuest() {
+	if target, err := h.Core.Users().Find(username); err == nil && target.IsGuest() {
 		httpx.WriteError(w, httpx.Errorf(http.StatusConflict, httpx.CodeConflict,
 			"the guest account cannot be deleted; clear its permissions to stop guest access"))
 		return
@@ -157,7 +157,7 @@ func (h *Handler) DeleteUser(w http.ResponseWriter, r *http.Request, params rout
 		return
 	}
 
-	if err := h.Core.Users.Delete(username); err != nil {
+	if err := h.Core.Users().Delete(username); err != nil {
 		httpx.WriteError(w, httpx.MapUserError(err))
 		return
 	}
@@ -182,13 +182,13 @@ func (h *Handler) keepAnAdmin(username, newRole string) error {
 	if auth.Role(newRole) == auth.RoleAdmin {
 		return nil
 	}
-	target, err := h.Core.Users.Find(username)
+	target, err := h.Core.Users().Find(username)
 	if err != nil || !target.IsAdmin() {
 		// Not an administrator (or already gone, which the caller's own
 		// operation will report): nothing to protect.
 		return nil
 	}
-	users, err := h.Core.Users.List()
+	users, err := h.Core.Users().List()
 	if err != nil {
 		return err
 	}
@@ -235,7 +235,7 @@ func (h *Handler) SetPassword(w http.ResponseWriter, r *http.Request, params rou
 		return
 	}
 
-	target, err := h.Core.Users.Find(username)
+	target, err := h.Core.Users().Find(username)
 	if err != nil {
 		httpx.WriteError(w, httpx.MapUserError(err))
 		return
@@ -250,7 +250,7 @@ func (h *Handler) SetPassword(w http.ResponseWriter, r *http.Request, params rou
 
 	// Copy so the write-back cannot be an alias of the stored record.
 	value := *target
-	if _, err := h.Core.Users.Update(username, &value, req.Password); err != nil {
+	if _, err := h.Core.Users().Update(username, &value, req.Password); err != nil {
 		httpx.WriteError(w, httpx.MapUserError(err))
 		return
 	}

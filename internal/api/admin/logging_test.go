@@ -141,7 +141,7 @@ func TestGuestCannotBeDeleted(t *testing.T) {
 	}
 
 	// The account is still there.
-	if _, err := e.srv.Users.Find("guest"); err != nil {
+	if _, err := e.srv.Users().Find("guest"); err != nil {
 		t.Errorf("guest was removed: %v", err)
 	}
 }
@@ -171,7 +171,7 @@ func TestGuestAcceptsReadAndDownload(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body)
 	}
-	guest, err := e.srv.Users.Find("guest")
+	guest, err := e.srv.Users().Find("guest")
 	if err != nil {
 		t.Fatal(err)
 	}

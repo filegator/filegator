@@ -216,12 +216,12 @@ func (a *App) initAPI() error {
 
 	a.api = &api.Server{
 		Config:   a.config,
-		Users:    users,
 		Sessions: sessions,
 		CSRF:     newCSRF(cfg.Security.SecureCookies, basePath),
 		Lockout:  security.NewLockout(cfg.LockoutAttempts, time.Duration(cfg.LockoutTimeout)*time.Second),
 		IPFilter: ipFilter,
 	}
+	a.api.SetUsers(users)
 	// Signed handoffs from other applications. The endpoint only answers when
 	// at least one application is configured.
 	a.api.SSO = sso.NewVerifier()

@@ -324,7 +324,7 @@ func TestCreateNeverOverwritesViaRace(t *testing.T) {
 // mustUser finds a user by name for the race test.
 func mustUser(t *testing.T, w *writeEnv, name string) *auth.User {
 	t.Helper()
-	u, err := w.srv.Users.Find(name)
+	u, err := w.srv.Users().Find(name)
 	if err != nil {
 		t.Fatal(err)
 	}

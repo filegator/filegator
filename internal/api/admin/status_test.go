@@ -39,11 +39,11 @@ func TestAdminStatusClearsAfterPasswordChange(t *testing.T) {
 	w := adminEnv(t)
 	e := w
 
-	u, err := e.srv.Users.Find("admin")
+	u, err := e.srv.Users().Find("admin")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.srv.Users.Update("admin", u, "a-strong-password"); err != nil {
+	if _, err := e.srv.Users().Update("admin", u, "a-strong-password"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -75,7 +75,7 @@ func TestAdminStatusDetectsReadOnlyUsersFile(t *testing.T) {
 		t.Skip("permission checks do not apply to root")
 	}
 	w := adminEnv(t)
-	path := w.srv.Users.(*jsonfile.UsersFile).Path()
+	path := w.srv.Users().(*jsonfile.UsersFile).Path()
 	if err := os.Chmod(path, 0o400); err != nil {
 		t.Fatal(err)
 	}

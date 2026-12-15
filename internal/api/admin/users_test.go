@@ -208,7 +208,7 @@ func TestUpdateUserRename(t *testing.T) {
 	if rec := w.submit("/api/admin/users/alice", body); rec.Code != http.StatusOK {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body)
 	}
-	if _, err := e.srv.Users.Find("alicia"); err != nil {
+	if _, err := e.srv.Users().Find("alicia"); err != nil {
 		t.Errorf("renamed user missing: %v", err)
 	}
 }
@@ -230,7 +230,7 @@ func TestDeleteUser(t *testing.T) {
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body)
 	}
-	if _, err := e.srv.Users.Find("alice"); err == nil {
+	if _, err := e.srv.Users().Find("alice"); err == nil {
 		t.Error("user still exists")
 	}
 }
@@ -240,7 +240,7 @@ func TestDeleteLastAdminRefused(t *testing.T) {
 	e := w
 
 	// Remove the default admin so "root" is the only administrator left.
-	if err := e.srv.Users.Delete("admin"); err != nil {
+	if err := e.srv.Users().Delete("admin"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -251,7 +251,7 @@ func TestDeleteLastAdminRefused(t *testing.T) {
 	if !containsStr(rec.Body.String(), "last administrator") {
 		t.Errorf("body = %s", rec.Body)
 	}
-	if _, err := e.srv.Users.Find("root"); err != nil {
+	if _, err := e.srv.Users().Find("root"); err != nil {
 		t.Error("last administrator was deleted")
 	}
 }
@@ -272,7 +272,7 @@ func TestDeleteAdminAllowedWhenAnotherExists(t *testing.T) {
 // one-request way to reach an instance with no administrator.
 func TestDemoteLastAdminRefused(t *testing.T) {
 	w := adminEnv(t)
-	if err := w.srv.Users.Delete("admin"); err != nil {
+	if err := w.srv.Users().Delete("admin"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -286,7 +286,7 @@ func TestDemoteLastAdminRefused(t *testing.T) {
 	}
 
 	// And nothing was written: the account is still an administrator.
-	root, err := w.srv.Users.Find("root")
+	root, err := w.srv.Users().Find("root")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +307,7 @@ func TestDemoteAdminAllowedWhenAnotherExists(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200 (body %s)", rec.Code, rec.Body)
 	}
-	demoted, err := w.srv.Users.Find("root2")
+	demoted, err := w.srv.Users().Find("root2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -320,7 +320,7 @@ func TestDemoteAdminAllowedWhenAnotherExists(t *testing.T) {
 // guard is about the role the request asks for, not about which account it is.
 func TestUpdateLastAdminKeepsItsRole(t *testing.T) {
 	w := adminEnv(t)
-	if err := w.srv.Users.Delete("admin"); err != nil {
+	if err := w.srv.Users().Delete("admin"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -329,7 +329,7 @@ func TestUpdateLastAdminKeepsItsRole(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status %d, want 200 (body %s)", rec.Code, rec.Body)
 	}
-	root, err := w.srv.Users.Find("root")
+	root, err := w.srv.Users().Find("root")
 	if err != nil {
 		t.Fatal(err)
 	}

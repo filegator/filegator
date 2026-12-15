@@ -86,13 +86,13 @@ func newTestEnv(t *testing.T) *testEnv {
 
 	srv := &api.Server{
 		Config:   store,
-		Users:    jsonfile.NewUsersFile(cfg.Auth.UsersFile),
 		Sessions: sessions,
 		CSRF:     security.NewCSRF(false),
 		Lockout:  security.NewLockout(3, time.Minute),
 		IPFilter: ipFilter,
 		SSO:      sso.NewVerifier(),
 	}
+	srv.SetUsers(jsonfile.NewUsersFile(cfg.Auth.UsersFile))
 	srv.SetRoot(root, root.Dir())
 
 	rt := router.New()
@@ -115,9 +115,9 @@ func newTestEnv(t *testing.T) *testEnv {
 	// administrator behaviour, so the baseline switches it off; otherwise an
 	// anonymous request resolves to the guest and is refused with 403 rather
 	// than 401.
-	if guest, err := srv.Users.Find("guest"); err == nil {
+	if guest, err := srv.Users().Find("guest"); err == nil {
 		guest.Permissions = nil
-		if _, err := srv.Users.Update("guest", guest, ""); err != nil {
+		if _, err := srv.Users().Update("guest", guest, ""); err != nil {
 			t.Fatalf("set guest permissions: %v", err)
 		}
 	}
@@ -144,7 +144,7 @@ func (e *testEnv) write(rel, content string) {
 // addUser creates a user with a bcrypt password.
 func (e *testEnv) addUser(username, password, home string, role auth.Role, perms ...auth.Permission) {
 	e.t.Helper()
-	_, err := e.srv.Users.Add(&auth.User{
+	_, err := e.srv.Users().Add(&auth.User{
 		Username:    username,
 		Name:        username,
 		Role:        role,

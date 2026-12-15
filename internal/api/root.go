@@ -21,12 +21,19 @@ func (h *rootHolder) current() storage.Storage {
 	return h.storage
 }
 
-// set replaces the active backend and records its description.
+// set replaces the active backend, records its description and closes the
+// previous backend when it owns a connection.
 func (h *rootHolder) set(s storage.Storage, description string) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	old := h.storage
 	h.storage = s
 	h.description = description
+	h.mu.Unlock()
+	if old != nil && old != s {
+		if closer, ok := old.(interface{ Close() error }); ok {
+			_ = closer.Close()
+		}
+	}
 }
 
 // description returns the human-readable identifier of the active backend.

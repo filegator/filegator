@@ -46,7 +46,7 @@ func TestAuthConfigSQLFields(t *testing.T) {
 
 func TestSetAuthConfigRejectsSQLWithoutDSN(t *testing.T) {
 	w := adminEnv(t)
-	before := w.srv.Users.Capabilities()
+	before := w.srv.Users().Capabilities()
 
 	for _, typ := range []string{config.AuthTypeMySQL, config.AuthTypePostgres} {
 		rec := w.submit("/api/admin/auth", w.authBody(func(c *AuthConfig) {
@@ -57,7 +57,7 @@ func TestSetAuthConfigRejectsSQLWithoutDSN(t *testing.T) {
 			t.Errorf("%s: status %d, want 400", typ, rec.Code)
 		}
 	}
-	if after := w.srv.Users.Capabilities(); after.ManageUsers != before.ManageUsers {
+	if after := w.srv.Users().Capabilities(); after.ManageUsers != before.ManageUsers {
 		t.Error("provider changed after a failed switch")
 	}
 }
@@ -114,7 +114,7 @@ func TestSetAuthConfigRequiresDSNWhenTypeChanges(t *testing.T) {
 
 func TestSetAuthConfigRejectsUnreachableDatabase(t *testing.T) {
 	w := adminEnv(t)
-	before := w.srv.Users.Capabilities()
+	before := w.srv.Users().Capabilities()
 
 	rec := w.submit("/api/admin/auth", w.authBody(func(c *AuthConfig) {
 		c.Type = config.AuthTypeMySQL
@@ -125,7 +125,7 @@ func TestSetAuthConfigRejectsUnreachableDatabase(t *testing.T) {
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status %d, want 400 (body %s)", rec.Code, rec.Body)
 	}
-	if after := w.srv.Users.Capabilities(); after.ManageUsers != before.ManageUsers {
+	if after := w.srv.Users().Capabilities(); after.ManageUsers != before.ManageUsers {
 		t.Error("provider changed after a failed switch")
 	}
 }

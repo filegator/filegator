@@ -33,7 +33,7 @@ func (w *writeEnv) changePassword(body string) *httptest.ResponseRecorder {
 func TestChangeOwnPassword(t *testing.T) {
 	w := newWriteEnv(t)
 	e := w.env
-	e.srv.Users.Delete("alice")
+	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
 
@@ -78,7 +78,7 @@ func TestChangePasswordFromPolicySessionKeepsStoredAccount(t *testing.T) {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body)
 	}
 
-	stored, err := e.srv.Users.Find("alice")
+	stored, err := e.srv.Users().Find("alice")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestChangePasswordFromPromotedSessionKeepsStoredAccount(t *testing.T) {
 		t.Fatalf("status %d body %s", rec.Code, rec.Body)
 	}
 
-	stored, err := e.srv.Users.Find("bob")
+	stored, err := e.srv.Users().Find("bob")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestChangePasswordFromPromotedSessionKeepsStoredAccount(t *testing.T) {
 func TestChangeOwnPasswordKeepsSessionAlive(t *testing.T) {
 	w := newWriteEnv(t)
 	e := w.env
-	e.srv.Users.Delete("alice")
+	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
 
@@ -165,7 +165,7 @@ func TestChangeOwnPasswordKeepsSessionAlive(t *testing.T) {
 func TestChangePasswordWrongCurrent(t *testing.T) {
 	w := newWriteEnv(t)
 	e := w.env
-	e.srv.Users.Delete("alice")
+	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
 
@@ -200,7 +200,7 @@ func TestChangePasswordRequiresLogin(t *testing.T) {
 func TestChangePasswordRequiresCSRF(t *testing.T) {
 	w := newWriteEnv(t)
 	e := w.env
-	e.srv.Users.Delete("alice")
+	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	session := e.login("alice", "oldpass")
 
@@ -252,7 +252,7 @@ func TestPasswordChangeClearsDefaultWarning(t *testing.T) {
 func TestChangePasswordDisabledByAdmin(t *testing.T) {
 	w := newWriteEnv(t)
 	e := w.env
-	e.srv.Users.Delete("alice")
+	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
 
