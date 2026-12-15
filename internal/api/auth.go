@@ -7,6 +7,7 @@ import (
 	"github.com/filegator/filegator/internal/auth"
 	"github.com/filegator/filegator/internal/logger"
 	"github.com/filegator/filegator/internal/router"
+	"github.com/filegator/filegator/internal/security"
 )
 
 // LoginRequest is the body of POST /api/auth/login.
@@ -45,6 +46,10 @@ func toUserResponse(u *auth.User) UserResponse {
 
 // Login handles POST /api/auth/login.
 func (s *Server) Login(w http.ResponseWriter, r *http.Request, _ router.Params) {
+	if !security.SameOrigin(r) {
+		WriteError(w, Errorf(http.StatusForbidden, CodeForbidden, "cross-origin request refused"))
+		return
+	}
 	key := s.clientKey(r)
 	var req LoginRequest
 	if err := DecodeJSON(w, r, &req, 64*1024); err != nil {
@@ -91,6 +96,10 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request, _ router.Params) 
 
 // Logout handles POST /api/auth/logout.
 func (s *Server) Logout(w http.ResponseWriter, r *http.Request, _ router.Params) {
+	if !security.SameOrigin(r) {
+		WriteError(w, Errorf(http.StatusForbidden, CodeForbidden, "cross-origin request refused"))
+		return
+	}
 	if !s.LogoutAllowed() {
 		// The administrator turned logout off (usual with SSO, where the
 		// identity provider holds the session). Refusing here as well as

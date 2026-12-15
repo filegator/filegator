@@ -32,6 +32,7 @@ import (
 // to the file browser, which means from then on this is an ordinary session
 // and nothing in the application needs to know how it started.
 func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params) {
+	w.Header().Set("Cache-Control", "no-store")
 	if s.SSO == nil {
 		http.NotFound(w, r)
 		return
