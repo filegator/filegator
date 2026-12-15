@@ -312,7 +312,7 @@ func TestSSOFingerprintChangesWithThePolicy(t *testing.T) {
 	e := ssoEnv(t, app)
 
 	_, session := e.follow(handoffURL("portal", time.Now().Add(time.Minute).Unix(), "u1", "n1", ssoSecret))
-	if rec := e.do(http.MethodGet, "/api/files", "", session); rec.Code != http.StatusOK {
+	if rec := e.do(http.MethodGet, "/api/auth/me", "", session); rec.Code != http.StatusOK {
 		t.Fatalf("before change: %d", rec.Code)
 	}
 
@@ -323,12 +323,84 @@ func TestSSOFingerprintChangesWithThePolicy(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// The cookie still verifies, but the claims inside it are unchanged, so
-	// the session keeps the permissions it was issued with rather than silently
-	// gaining the new ones.
-	rec := e.do(http.MethodGet, "/api/files/download?path=/notes.md", "", session)
-	if rec.Code == http.StatusOK {
-		t.Error("an existing session gained a permission added after it was issued")
+	if rec := e.do(http.MethodGet, "/api/auth/me", "", session); rec.Code != http.StatusUnauthorized {
+		t.Errorf("after policy change: status %d, want 401", rec.Code)
+	}
+}
+
+// TestSSOPolicySessionIsRechecked covers every way the application behind a
+// policy session can stop matching the session it issued.
+func TestSSOPolicySessionIsRechecked(t *testing.T) {
+	base := config.SSOApplication{
+		Name: "portal", Secret: ssoSecret, Mode: config.SSOModePolicy,
+		Home: "/alice", Permissions: []string{"read", "write"},
+	}
+	adminApp := base
+	adminApp.AdminUsernames = []string{"u1"}
+
+	cases := []struct {
+		name   string
+		app    config.SSOApplication
+		mutate func(*config.Config)
+		want   int
+	}{
+		{"unchanged", base, func(*config.Config) {}, http.StatusOK},
+		{"permissions", base, func(c *config.Config) {
+			c.SSO.Applications[0].Permissions = []string{"read"}
+		}, http.StatusUnauthorized},
+		{"home", base, func(c *config.Config) {
+			c.SSO.Applications[0].Home = "/bob"
+		}, http.StatusUnauthorized},
+		{"admin list", adminApp, func(c *config.Config) {
+			c.SSO.Applications[0].AdminUsernames = nil
+		}, http.StatusUnauthorized},
+		{"mode", base, func(c *config.Config) {
+			c.SSO.Applications[0].Mode = config.SSOModeExisting
+		}, http.StatusUnauthorized},
+		{"secret", base, func(c *config.Config) {
+			c.SSO.Applications[0].Secret = ssoSecret + "-rotated"
+		}, http.StatusUnauthorized},
+		{"removed", base, func(c *config.Config) {
+			c.SSO.Applications = nil
+		}, http.StatusUnauthorized},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e := ssoEnv(t, tc.app)
+			_, session := e.follow(handoffURL("portal", time.Now().Add(time.Minute).Unix(), "u1", "n1", ssoSecret))
+			if session == "" {
+				t.Fatal("no session")
+			}
+			if err := e.srv.Config.Update(func(c *config.Config) error {
+				tc.mutate(c)
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if rec := e.do(http.MethodGet, "/api/auth/me", "", session); rec.Code != tc.want {
+				t.Errorf("status %d, want %d (body %s)", rec.Code, tc.want, rec.Body)
+			}
+		})
+	}
+}
+
+// TestSSOClaimCookieWithoutApplicationRejected covers a cookie issued before
+// the application name was part of the claims: it must not be accepted.
+func TestSSOClaimCookieWithoutApplicationRejected(t *testing.T) {
+	app := config.SSOApplication{
+		Name: "portal", Secret: ssoSecret, Mode: config.SSOModePolicy,
+		Home: "/alice", Permissions: []string{"read"},
+	}
+	e := ssoEnv(t, app)
+	cookie := e.srv.Sessions.IssueWithClaims("u1", "old-fingerprint", security.Claims{
+		Name:        "u1",
+		Role:        string(auth.RoleUser),
+		Home:        "/alice",
+		Permissions: []security.Permission{"read"},
+	})
+	if rec := e.do(http.MethodGet, "/api/auth/me", "", cookie.Value); rec.Code != http.StatusUnauthorized {
+		t.Errorf("status %d, want 401 (body %s)", rec.Code, rec.Body)
 	}
 }
 

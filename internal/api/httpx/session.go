@@ -21,6 +21,10 @@ type Sessions struct {
 	CSRF *security.CSRF
 	// Enabled reports whether CSRF protection is active.
 	Enabled func() bool
+	// ResolveClaims validates a claims-bearing session against the current
+	// policy and returns its user. Nil rejects every claims session, so a
+	// caller cannot accidentally accept one without re-checking it.
+	ResolveClaims func(username, fingerprint string, claims security.Claims) (*auth.User, error)
 }
 
 // CurrentUser resolves the session cookie into a user. The session is only
@@ -31,10 +35,14 @@ func (s *Sessions) CurrentUser(r *http.Request) (*auth.User, error) {
 	switch {
 	case err == nil:
 		// A session carrying its own claims belongs to an identity with no
-		// stored account (an SSO "policy" login). The claims are covered by the
-		// cookie signature, so they are as trustworthy as the username.
+		// stored account (an SSO "policy" login). Its signature only proves
+		// who issued it; the policy behind it may have changed since, so it
+		// must be re-checked against the current configuration.
 		if !sess.Claims.Empty() {
-			return claimsUser(sess.Username, sess.Claims), nil
+			if s.ResolveClaims == nil {
+				return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+			}
+			return s.ResolveClaims(sess.Username, sess.Fingerprint, sess.Claims)
 		}
 		u, findErr := s.Store.Find(sess.Username)
 		if findErr != nil {
@@ -62,25 +70,6 @@ func (s *Sessions) CurrentUser(r *http.Request) (*auth.User, error) {
 		// returning user until they clear cookies. Reporting 401 sends them to
 		// the login screen, which rewrites the cookie.
 		return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "invalid session")
-	}
-}
-
-// claimsUser builds a user from a session's own claims.
-func claimsUser(username string, c security.Claims) *auth.User {
-	perms := make([]auth.Permission, 0, len(c.Permissions))
-	for _, p := range c.Permissions {
-		perms = append(perms, auth.Permission(p))
-	}
-	home := c.Home
-	if home == "" {
-		home = "/"
-	}
-	return &auth.User{
-		Username:    username,
-		Name:        c.Name,
-		Role:        auth.Role(c.Role),
-		HomeDir:     home,
-		Permissions: perms,
 	}
 }
 

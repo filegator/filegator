@@ -69,6 +69,9 @@ type Claims struct {
 	Home string
 	// Permissions are the granted permissions.
 	Permissions []Permission
+	// App is the SSO application that issued a policy session. It lets the
+	// resolver re-check the current policy on every request.
+	App string
 }
 
 // Empty reports whether the claims carry nothing.

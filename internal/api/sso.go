@@ -62,17 +62,20 @@ func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params
 	}
 
 	user := resolved.User
-	fingerprint := s.ssoFingerprint(handoff.Application, user)
-	cookie := s.Sessions.Issue(user.Username, fingerprint)
+	var cookie *http.Cookie
 	if resolved.Ephemeral {
 		// No account to read on the next request, so the authorisation travels
-		// inside the signed cookie.
-		cookie = s.Sessions.IssueWithClaims(user.Username, fingerprint, security.Claims{
+		// inside the signed cookie. The application name lets every request
+		// re-check the policy that is configured now.
+		cookie = s.Sessions.IssueWithClaims(user.Username, policyFingerprint(handoff.Application, user), security.Claims{
 			Name:        user.Name,
 			Role:        string(user.Role),
 			Home:        user.HomeDir,
 			Permissions: permissionStrings(user.Permissions),
+			App:         handoff.Application.Name,
 		})
+	} else {
+		cookie = s.Sessions.Issue(user.Username, s.ssoFingerprint(handoff.Application, user))
 	}
 	http.SetCookie(w, cookie)
 	if token, fresh, csrfErr := s.CSRF.Token(r); csrfErr == nil && fresh {
@@ -97,11 +100,28 @@ func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params
 	http.Redirect(w, r, s.BasePath()+"/", http.StatusSeeOther)
 }
 
-// ssoFingerprint binds a session to the authorisation it was issued under.
-//
-// For a stored account this is the provider's fingerprint, so changing the
-// user's permissions still logs them out. For an ephemeral one it is derived
-// from the application's policy, so editing that policy does the same.
+// resolveClaimSession re-checks a policy session against the configuration in
+// force now. The cookie is signed, but its claims describe the policy as it
+// was when the session was issued: an application can be removed, narrowed or
+// have its secret rotated afterwards, and the old authorisation must not
+// outlive that.
+func (s *Server) resolveClaimSession(username, fingerprint string, claims security.Claims) (*auth.User, error) {
+	app := s.Config.Get().SSO.FindSSOApplication(claims.App)
+	if app == nil || app.Mode != config.SSOModePolicy {
+		return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+	}
+	resolved, err := sso.Resolve(*app, username, s.Users, s.ensureHome)
+	if err != nil || !resolved.Ephemeral {
+		return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+	}
+	if policyFingerprint(*app, resolved.User) != fingerprint {
+		return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+	}
+	return resolved.User, nil
+}
+
+// ssoFingerprint binds a stored session to the user record, so changing the
+// account still logs it out.
 func (s *Server) ssoFingerprint(app config.SSOApplication, u *auth.User) string {
 	if stored, err := s.Users.Find(u.Username); err == nil && u.HomeDir == stored.HomeDir &&
 		len(u.Permissions) == len(stored.Permissions) {
@@ -110,6 +130,20 @@ func (s *Server) ssoFingerprint(app config.SSOApplication, u *auth.User) string 
 	h := sha256.New()
 	for _, part := range []string{
 		app.Name, app.Mode, u.Username, u.HomeDir, string(u.Role),
+		strings.Join(permissionStrings(u.Permissions), ","),
+	} {
+		h.Write([]byte(strconv.Itoa(len(part)) + ":" + part))
+	}
+	return hex.EncodeToString(h.Sum(nil))
+}
+
+// policyFingerprint binds a policy session to the application and the exact
+// authorisation it granted. The secret is part of it, so rotating a leaked
+// secret also ends the sessions that application already opened.
+func policyFingerprint(app config.SSOApplication, u *auth.User) string {
+	h := sha256.New()
+	for _, part := range []string{
+		app.Name, app.Secret, app.Mode, u.Username, u.HomeDir, string(u.Role),
 		strings.Join(permissionStrings(u.Permissions), ","),
 	} {
 		h.Write([]byte(strconv.Itoa(len(part)) + ":" + part))

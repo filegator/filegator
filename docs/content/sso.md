@@ -206,13 +206,20 @@ administrator can also change storage settings.
 
 The same as any session: the permissions in the policy, confined to the
 template home. It cannot reach the admin area unless it is an administrator.
-`policy` and `create` sessions are ordinary sessions afterwards — FileGator has
-no idea how they started, and logging out works normally.
+`create` sessions are ordinary account sessions afterwards — FileGator has no
+idea how they started, and logging out works normally.
+
+A `policy` session is re-checked against the application on every request.
+Removing the application, changing its mode, home, permissions or administrator
+list, or rotating its secret ends the policy sessions it already opened at their
+next request; the visitor must return through the application. A `create`
+session belongs to a stored account, so those application changes do not end it.
 
 **The session does not follow the remote application's session.** Logging out
-of the panel does not log the user out of FileGator; that happens when the
-session expires or the user logs out here. Lower `security.session_ttl` if you
-need tighter coupling.
+of the panel does not log the user out of FileGator; policy sessions are only
+re-checked against configuration changes. They end when the session expires,
+the user logs out here, or one of the application settings above changes.
+Lower `security.session_ttl` if you need tighter coupling.
 
 ## Troubleshooting
 

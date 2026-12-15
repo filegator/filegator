@@ -136,7 +136,10 @@ sure everything works:
   upgraded before it can be used for authentication. PostgreSQL is unaffected.
 - **Single sign-on hand-off** (`/auth/sso`): another application signs a
   short-lived ticket and FileGator opens a session for that user, with
-  `existing`, `policy` or `create` behaviour. Version 7 could not do this. See
+  `existing`, `policy` or `create` behaviour. Version 7 could not do this. A
+  `policy` session is re-checked against the current application on every
+  request, so removing or changing the application ends it; sessions issued by
+  an earlier version are invalidated on upgrade and need a fresh hand-off. See
   [Single sign-on]({{< ref "sso.md" >}}).
 - **The last administrator cannot be deleted or demoted**, so an installation
   cannot be left with nobody who can manage it.
