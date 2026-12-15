@@ -74,6 +74,7 @@ func WriteJSON(w http.ResponseWriter, status int, payload any) {
 		http.Error(w, http.StatusText(http.StatusInternalServerError), http.StatusInternalServerError)
 		return
 	}
+	setNoStore(w)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	w.Write(body)
@@ -81,7 +82,16 @@ func WriteJSON(w http.ResponseWriter, status int, payload any) {
 
 // WriteNoContent sends 204.
 func WriteNoContent(w http.ResponseWriter) {
+	setNoStore(w)
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// setNoStore keeps authenticated API responses out of browser and shared
+// caches. The cookie is part of the cache key so a cache cannot reuse one
+// session's JSON for another.
+func setNoStore(w http.ResponseWriter) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Vary", "Cookie")
 }
 
 // WriteError sends an error response. Errors of type *CodedError keep their
@@ -97,6 +107,7 @@ func WriteError(w http.ResponseWriter, err error) {
 
 func writeErrorBody(w http.ResponseWriter, status int, code, message string) {
 	body, _ := json.Marshal(ErrorResponse{Error: ErrorBody{Message: message, Code: code}})
+	setNoStore(w)
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.WriteHeader(status)
 	w.Write(body)
