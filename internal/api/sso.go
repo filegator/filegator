@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -63,18 +64,24 @@ func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params
 
 	user := resolved.User
 	var cookie *http.Cookie
-	if resolved.Ephemeral {
+	switch {
+	case resolved.Ephemeral:
 		// No account to read on the next request, so the authorisation travels
 		// inside the signed cookie. The application name lets every request
 		// re-check the policy that is configured now.
-		cookie = s.Sessions.IssueWithClaims(user.Username, policyFingerprint(handoff.Application, user), security.Claims{
-			Name:        user.Name,
-			Role:        string(user.Role),
-			Home:        user.HomeDir,
-			Permissions: permissionStrings(user.Permissions),
-			App:         handoff.Application.Name,
-		})
-	} else {
+		cookie = s.Sessions.IssueWithClaims(user.Username, policyFingerprint(handoff.Application, user), sessionClaims(handoff.Application, user))
+	case appGrantsAdmin(handoff.Application, user.Username):
+		// A stored account promoted by this application: keep the account's
+		// fingerprint, so editing the account still ends the session, and let
+		// every request re-apply whatever admin list is configured then.
+		stored, err := s.Users.Find(user.Username)
+		if err != nil {
+			s.ssoFailure(r, handoff.Application.Name, err)
+			http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
+			return
+		}
+		cookie = s.Sessions.IssueWithClaims(user.Username, s.Users.SessionFingerprint(stored), sessionClaims(handoff.Application, user))
+	default:
 		cookie = s.Sessions.Issue(user.Username, s.ssoFingerprint(handoff.Application, user))
 	}
 	http.SetCookie(w, cookie)
@@ -100,24 +107,77 @@ func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params
 	http.Redirect(w, r, s.BasePath()+"/", http.StatusSeeOther)
 }
 
-// resolveClaimSession re-checks a policy session against the configuration in
-// force now. The cookie is signed, but its claims describe the policy as it
-// was when the session was issued: an application can be removed, narrowed or
-// have its secret rotated afterwards, and the old authorisation must not
-// outlive that.
+// resolveClaimSession re-checks a claims-bearing session against the
+// configuration in force now. The cookie is signed, but its claims describe
+// the authorisation as it was when the session was issued: an application can
+// be removed, narrowed or have its secret rotated afterwards, and the old
+// authorisation must not outlive that.
 func (s *Server) resolveClaimSession(username, fingerprint string, claims security.Claims) (*auth.User, error) {
+	// Older policy cookies carry no application name; without it nothing can
+	// be re-checked, so they are not accepted.
+	if claims.App == "" {
+		return nil, sessionExpiredError()
+	}
 	app := s.Config.Get().SSO.FindSSOApplication(claims.App)
-	if app == nil || app.Mode != config.SSOModePolicy {
-		return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+	if app == nil {
+		// A promoted stored session outlives its application as the user's
+		// ordinary account, which the stored fingerprint proves. A policy
+		// session does not: its fingerprint is the policy one, so it fails
+		// here and the visitor has to go back through the application.
+		return s.resolveStoredClaim(username, fingerprint)
 	}
-	resolved, err := sso.Resolve(*app, username, s.Users, s.ensureHome)
-	if err != nil || !resolved.Ephemeral {
-		return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+	switch app.Mode {
+	case config.SSOModePolicy:
+		resolved, err := sso.Resolve(*app, username, s.Users, s.ensureHome)
+		if err != nil || !resolved.Ephemeral {
+			return nil, sessionExpiredError()
+		}
+		if policyFingerprint(*app, resolved.User) != fingerprint {
+			return nil, sessionExpiredError()
+		}
+		return resolved.User, nil
+	case config.SSOModeExisting, config.SSOModeCreate:
+		u, err := s.resolveStoredClaim(username, fingerprint)
+		if err != nil {
+			return nil, err
+		}
+		return sso.ApplyAdminList(u, *app), nil
+	default:
+		return nil, sessionExpiredError()
 	}
-	if policyFingerprint(*app, resolved.User) != fingerprint {
-		return nil, Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+}
+
+// resolveStoredClaim validates a claims session that belongs to a stored
+// account against that account's current fingerprint.
+func (s *Server) resolveStoredClaim(username, fingerprint string) (*auth.User, error) {
+	u, err := s.Users.Find(username)
+	if err != nil || s.Users.SessionFingerprint(u) != fingerprint {
+		return nil, sessionExpiredError()
 	}
-	return resolved.User, nil
+	return u, nil
+}
+
+// sessionExpiredError matches the answer given to a stored session whose
+// record changed, so a revoked session always looks the same.
+func sessionExpiredError() error {
+	return Errorf(http.StatusUnauthorized, CodeUnauthorized, "session expired")
+}
+
+// sessionClaims renders the signed payload for an SSO-issued claims session.
+func sessionClaims(app config.SSOApplication, u *auth.User) security.Claims {
+	return security.Claims{
+		Name:        u.Name,
+		Role:        string(u.Role),
+		Home:        u.HomeDir,
+		Permissions: permissionStrings(u.Permissions),
+		App:         app.Name,
+	}
+}
+
+// appGrantsAdmin reports whether the application lists username as an
+// administrator.
+func appGrantsAdmin(app config.SSOApplication, username string) bool {
+	return slices.Contains(app.AdminUsernames, username)
 }
 
 // ssoFingerprint binds a stored session to the user record, so changing the

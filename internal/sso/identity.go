@@ -43,7 +43,7 @@ func Resolve(app config.SSOApplication, username string, users auth.Provider, en
 			// created, and may never widen what they can do.
 			return nil, ErrUnknownUser
 		}
-		return &Resolved{User: applyAdminList(existing, app)}, nil
+		return &Resolved{User: ApplyAdminList(existing, app)}, nil
 
 	case config.SSOModePolicy:
 		// The application's policy wins even for an existing account: this mode
@@ -56,7 +56,7 @@ func Resolve(app config.SSOApplication, username string, users auth.Provider, en
 
 	case config.SSOModeCreate:
 		if existing != nil {
-			return &Resolved{User: applyAdminList(existing, app)}, nil
+			return &Resolved{User: ApplyAdminList(existing, app)}, nil
 		}
 		created, err := createUser(app, username, users, ensureHome)
 		if err != nil {
@@ -94,10 +94,10 @@ func policyUser(app config.SSOApplication, username string, existing *auth.User)
 	return u
 }
 
-// applyAdminList promotes a stored user to administrator for this application.
+// ApplyAdminList promotes a stored user to administrator for this application.
 //
 // The promotion is applied to a copy: it never reaches the users file.
-func applyAdminList(u *auth.User, app config.SSOApplication) *auth.User {
+func ApplyAdminList(u *auth.User, app config.SSOApplication) *auth.User {
 	if !slices.Contains(app.AdminUsernames, u.Username) {
 		return u
 	}

@@ -163,6 +163,95 @@ func TestSSOAdminListIsPerApplication(t *testing.T) {
 	}
 }
 
+func TestSSOExistingAdminListAppliesAndCanBeRemoved(t *testing.T) {
+	app := config.SSOApplication{
+		Name: "panel", Secret: ssoSecret, Mode: config.SSOModeExisting,
+		AdminUsernames: []string{"bob"},
+	}
+	e := ssoEnv(t, app)
+	e.addUser("bob", "pw", "/bob", auth.RoleUser, auth.PermRead)
+
+	_, session := e.follow(handoffURL("panel", time.Now().Add(time.Minute).Unix(), "bob", "n1", ssoSecret))
+	if session == "" {
+		t.Fatal("no session")
+	}
+	var u UserResponse
+	decode(t, e.do(http.MethodGet, "/api/auth/me", "", session), &u)
+	if u.Role != "admin" || u.HomeDir != "/" {
+		t.Fatalf("user = %+v, want an administrator with home /", u)
+	}
+
+	// Removing the name demotes on the next request; the account session
+	// itself survives.
+	if err := e.srv.Config.Update(func(c *config.Config) error {
+		c.SSO.Applications[0].AdminUsernames = nil
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.do(http.MethodGet, "/api/auth/me", "", session), &u)
+	if u.Role != "user" || u.HomeDir != "/bob" {
+		t.Errorf("after removal: user = %+v, want the stored account", u)
+	}
+
+	// Removing the application leaves the stored account signed in, but with
+	// no promotion.
+	if err := e.srv.Config.Update(func(c *config.Config) error {
+		c.SSO.Applications = nil
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if rec := e.do(http.MethodGet, "/api/auth/me", "", session); rec.Code != http.StatusOK {
+		t.Errorf("after app removal: status %d, want 200", rec.Code)
+	}
+}
+
+func TestSSOExistingAdminListSessionEndsWithTheAccount(t *testing.T) {
+	app := config.SSOApplication{
+		Name: "panel", Secret: ssoSecret, Mode: config.SSOModeExisting,
+		AdminUsernames: []string{"bob"},
+	}
+	e := ssoEnv(t, app)
+	e.addUser("bob", "pw", "/bob", auth.RoleUser, auth.PermRead)
+
+	_, session := e.follow(handoffURL("panel", time.Now().Add(time.Minute).Unix(), "bob", "n1", ssoSecret))
+	if session == "" {
+		t.Fatal("no session")
+	}
+
+	bob, err := e.srv.Users.Find("bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	bob.Permissions = append(bob.Permissions, auth.PermDownload)
+	if _, err := e.srv.Users.Update("bob", bob, ""); err != nil {
+		t.Fatal(err)
+	}
+	if rec := e.do(http.MethodGet, "/api/auth/me", "", session); rec.Code != http.StatusUnauthorized {
+		t.Errorf("after account change: status %d, want 401", rec.Code)
+	}
+}
+
+func TestSSOCreateModeAdminList(t *testing.T) {
+	app := config.SSOApplication{
+		Name: "panel", Secret: ssoSecret, Mode: config.SSOModeCreate,
+		Home: "/%s", Permissions: []string{"read"},
+		AdminUsernames: []string{"newbie"},
+	}
+	e := ssoEnv(t, app)
+
+	_, session := e.follow(handoffURL("panel", time.Now().Add(time.Minute).Unix(), "newbie", "n1", ssoSecret))
+	if session == "" {
+		t.Fatal("no session")
+	}
+	var u UserResponse
+	decode(t, e.do(http.MethodGet, "/api/auth/me", "", session), &u)
+	if u.Role != "admin" || u.HomeDir != "/" {
+		t.Errorf("user = %+v, want a created administrator with home /", u)
+	}
+}
+
 func TestSSOCreateModeAddsTheUserOnce(t *testing.T) {
 	app := config.SSOApplication{
 		Name: "panel", Secret: ssoSecret, Mode: config.SSOModeCreate,

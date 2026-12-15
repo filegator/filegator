@@ -196,8 +196,14 @@ url = f"https://files.example.com/auth/sso?user=alice&app=panel&exp={exp}&nonce=
 
 `admin_usernames` grants administrator only within sessions created by *that*
 application. A portal listing `jane` cannot make anyone an administrator in
-FileGator itself, and removing the name takes effect the next time she signs in
-through that portal.
+FileGator itself.
+
+For a session that application opened, removing the name takes effect on the
+next request: a `policy` session is refused and has to return through the
+application, while a stored account drops back to its own role and permissions.
+A normal FileGator login is unaffected. A promoted stored account keeps the
+account's session fingerprint, so editing or deleting the account still ends its
+session.
 
 Leave the list empty unless you mean it: an application that can grant
 administrator can also change storage settings.
