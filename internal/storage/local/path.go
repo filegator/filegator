@@ -227,9 +227,23 @@ func (v view) MkdirAll(p string) error {
 	if err != nil {
 		return err
 	}
-	// Verify each existing ancestor before creating anything.
+	// Verify the deepest ancestor that exists before creating anything. The
+	// requested path's own parents may not exist yet, so realWithin would
+	// report ErrNotFound and the escape would go unchecked; walking up to a
+	// path that does exist keeps the check meaningful.
 	if v.real != "" {
-		if _, err := v.realWithin(abs); err != nil && !errors.Is(err, storage.ErrNotFound) {
+		existing := abs
+		for {
+			if _, err := os.Lstat(existing); err == nil {
+				break
+			}
+			parent := filepath.Dir(existing)
+			if parent == existing {
+				return storage.ErrNotFound
+			}
+			existing = parent
+		}
+		if _, err := v.realWithin(existing); err != nil {
 			return err
 		}
 	}

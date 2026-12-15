@@ -394,6 +394,13 @@ func (s *Scope) Copy(src, dst string) error {
 
 // copyTree copies a file or directory recursively.
 func (s *Scope) copyTree(src, dst string) error {
+	// Every entry is checked, not only the top-level source: Stat and Open
+	// follow a link inside the tree, which would otherwise copy its target
+	// into the home. The destination is built under the validated root, so
+	// only the source needs the check.
+	if err := s.checkAbs(src); err != nil {
+		return err
+	}
 	info, err := s.backend.client.Stat(src)
 	if err != nil {
 		return mapErr(err)
@@ -469,6 +476,25 @@ func (s *Scope) Chmod(p string, mode fs.FileMode) error {
 func (s *Scope) Exists(p string) bool {
 	_, err := s.Stat(p)
 	return err == nil
+}
+
+// checkAbs verifies that the absolute remote path abs stays inside the home
+// after its symlinks are followed. abs must be under the home already;
+// copyTree builds its children that way.
+func (s *Scope) checkAbs(abs string) error {
+	home := s.backend.abs(s.home)
+	rel, ok := strings.CutPrefix(abs, home)
+	if !ok || (rel != "" && !strings.HasPrefix(rel, "/")) {
+		return storage.ErrOutsideScope
+	}
+	real, err := s.backend.realPathFrom(s.realHome, strings.TrimPrefix(rel, "/"))
+	if err != nil {
+		return err
+	}
+	if !within(s.realHome, real) {
+		return storage.ErrOutsideScope
+	}
+	return nil
 }
 
 // resolve returns the cleaned virtual path and the absolute remote path.

@@ -3,6 +3,7 @@ package admin
 import (
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -155,6 +156,40 @@ func TestUpdateSettingsAcceptsZeroUploadSizes(t *testing.T) {
 	}
 	if got := reloaded.Get().Frontend; got.UploadMaxSize != 0 || got.UploadChunkSize != 0 {
 		t.Errorf("reloaded max/chunk = %d/%d, want 0/0", got.UploadMaxSize, got.UploadChunkSize)
+	}
+}
+
+// TestUpdateSettingsAppliesSecurityLive pins that saving the Security page
+// changes the long-lived objects, not only config.json.
+func TestUpdateSettingsAppliesSecurityLive(t *testing.T) {
+	w := adminEnv(t)
+	denied := httptest.NewRequest(http.MethodGet, "/", nil)
+	denied.RemoteAddr = "203.0.113.9:1234"
+	if !w.srv.IPFilter.Allow(denied) {
+		t.Fatal("precondition: the address should start allowed")
+	}
+
+	rec := w.submit("/api/admin/settings", w.settingsBody(func(s *SettingsView) {
+		s.IPDenylist = []string{"203.0.113.9"}
+		s.LockoutAttempts = 2
+		s.LockoutTimeout = 30
+		s.SessionTTL = 120
+	}))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body)
+	}
+
+	if w.srv.IPFilter.Allow(denied) {
+		t.Error("deny list was not applied to the running filter")
+	}
+	if w.srv.Lockout.Fail("live") {
+		t.Error("lockout blocked before the new threshold")
+	}
+	if !w.srv.Lockout.Fail("live") {
+		t.Error("new lockout threshold was not applied")
+	}
+	if got := w.srv.Sessions.Issue("a", "b").MaxAge; got != 120 {
+		t.Errorf("session MaxAge = %d, want 120", got)
 	}
 }
 

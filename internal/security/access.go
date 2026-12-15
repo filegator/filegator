@@ -61,6 +61,9 @@ func (l *IPList) Contains(addr netip.Addr) bool {
 // IPFilter enforces the allow and deny lists. A deny match always wins, so an
 // address can never be re-enabled by the allow list.
 type IPFilter struct {
+	// mu guards the fields below. Reload swaps them while requests are being
+	// served, and reading a pointer while it is written is a data race.
+	mu     sync.RWMutex
 	allow  *IPList
 	deny   *IPList
 	header string
@@ -70,32 +73,54 @@ type IPFilter struct {
 // header carrying the real client IP behind a proxy; empty means RemoteAddr is
 // used.
 func NewIPFilter(allow, deny []string, trustedHeader string) (*IPFilter, error) {
+	f := &IPFilter{}
+	if err := f.Reload(allow, deny, trustedHeader); err != nil {
+		return nil, err
+	}
+	return f, nil
+}
+
+// Reload replaces the lists and trusted header, so a saved setting takes
+// effect on the next request without a restart. The new lists are compiled
+// before the swap, so a bad entry leaves the old ones in place.
+func (f *IPFilter) Reload(allow, deny []string, trustedHeader string) error {
 	a, err := NewIPList(allow)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	d, err := NewIPList(deny)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return &IPFilter{allow: a, deny: d, header: trustedHeader}, nil
+	f.mu.Lock()
+	f.allow, f.deny, f.header = a, d, trustedHeader
+	f.mu.Unlock()
+	return nil
+}
+
+// snapshot returns the current immutable lists and header.
+func (f *IPFilter) snapshot() (*IPList, *IPList, string) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	return f.allow, f.deny, f.header
 }
 
 // Allow reports whether the request's client address may proceed. When the
 // allow list is non-empty, addresses not on it are rejected.
 func (f *IPFilter) Allow(r *http.Request) bool {
-	addr, ok := f.ClientIP(r)
+	allow, deny, header := f.snapshot()
+	addr, ok := ClientIPFromHeader(r, header)
 	if !ok {
 		// An unparseable address cannot be trusted against an allow list.
-		return f.allow.Empty()
+		return allow.Empty()
 	}
-	if f.deny.Contains(addr) {
+	if deny.Contains(addr) {
 		return false
 	}
-	if f.allow.Empty() {
+	if allow.Empty() {
 		return true
 	}
-	return f.allow.Contains(addr)
+	return allow.Contains(addr)
 }
 
 // Address renders the client address for a log entry.
@@ -108,7 +133,8 @@ func (f *IPFilter) Address(r *http.Request) string {
 
 // ClientIP returns the client address using the filter's trusted header.
 func (f *IPFilter) ClientIP(r *http.Request) (netip.Addr, bool) {
-	return ClientIPFromHeader(r, f.header)
+	_, _, header := f.snapshot()
+	return ClientIPFromHeader(r, header)
 }
 
 // ClientIP extracts the client address from r, using only RemoteAddr.
@@ -181,13 +207,28 @@ func NewLockout(attempts int, timeout time.Duration) *Lockout {
 	}
 }
 
+// Reload changes the threshold and timeout without dropping the failures
+// already recorded, so a saved setting takes effect on the next attempt.
+func (l *Lockout) Reload(attempts int, timeout time.Duration) {
+	if l == nil {
+		return
+	}
+	l.mu.Lock()
+	l.attempts = attempts
+	l.timeout = timeout
+	l.mu.Unlock()
+}
+
 // Blocked reports whether the client is currently locked out.
 func (l *Lockout) Blocked(key string) bool {
-	if l == nil || l.attempts <= 0 {
+	if l == nil {
 		return false
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.attempts <= 0 {
+		return false
+	}
 
 	e, ok := l.entries[key]
 	if !ok {
@@ -203,11 +244,14 @@ func (l *Lockout) Blocked(key string) bool {
 // Fail records a failed attempt and returns true when the client just became
 // blocked.
 func (l *Lockout) Fail(key string) bool {
-	if l == nil || l.attempts <= 0 {
+	if l == nil {
 		return false
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.attempts <= 0 {
+		return false
+	}
 
 	l.maybeSweepLocked()
 

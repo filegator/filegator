@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -79,7 +80,10 @@ type Permission = string
 
 // Sessions issues and verifies signed session cookies.
 type Sessions struct {
-	key    []byte
+	key []byte
+	// mu guards ttl. An admin can change the lifetime while logins are being
+	// served, and the cookie is built from this value.
+	mu     sync.RWMutex
 	ttl    time.Duration
 	secure bool
 	// path scopes the cookie to a mount point such as "/browser"; "" means
@@ -128,7 +132,8 @@ func (s *Sessions) Issue(username, fingerprint string) *http.Cookie {
 // IssueWithClaims creates a cookie for an identity that carries its own
 // authorisation, used by SSO sessions that have no stored account.
 func (s *Sessions) IssueWithClaims(username, fingerprint string, claims Claims) *http.Cookie {
-	exp := time.Now().Add(s.ttl)
+	ttl := s.lifetime()
+	exp := time.Now().Add(ttl)
 	value := s.sign(Session{
 		Username:    username,
 		Fingerprint: fingerprint,
@@ -140,7 +145,7 @@ func (s *Sessions) IssueWithClaims(username, fingerprint string, claims Claims) 
 		Value:    value,
 		Path:     s.cookiePath(),
 		Expires:  exp,
-		MaxAge:   int(s.ttl.Seconds()),
+		MaxAge:   int(ttl.Seconds()),
 		HttpOnly: true,
 		Secure:   s.secure,
 		SameSite: http.SameSiteLaxMode,
@@ -160,6 +165,24 @@ func (s *Sessions) cookiePath() string {
 // not sent to other applications on the same domain. Empty or "/" means the
 // whole site.
 func (s *Sessions) SetPath(prefix string) { s.path = normalizeCookiePath(prefix) }
+
+// SetTTL changes the lifetime used by cookies issued from now on. Cookies
+// already issued keep the expiry they were signed with.
+func (s *Sessions) SetTTL(ttl time.Duration) {
+	if ttl <= 0 {
+		return
+	}
+	s.mu.Lock()
+	s.ttl = ttl
+	s.mu.Unlock()
+}
+
+// lifetime returns the current session lifetime.
+func (s *Sessions) lifetime() time.Duration {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.ttl
+}
 
 // normalizeCookiePath returns a cookie Path value.
 func normalizeCookiePath(prefix string) string {

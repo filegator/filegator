@@ -55,6 +55,24 @@ func TestIssueAndParse(t *testing.T) {
 	}
 }
 
+func TestSetTTLAppliesToNewCookies(t *testing.T) {
+	s := newTestSessions(t)
+	s.SetTTL(2 * time.Hour)
+	if got := s.Issue("alice", "fp").MaxAge; got != 2*60*60 {
+		t.Errorf("MaxAge = %d, want 7200", got)
+	}
+
+	// A cookie keeps the lifetime it was issued with.
+	old := s.Issue("alice", "fp")
+	s.SetTTL(time.Minute)
+	if got := s.Issue("alice", "fp").MaxAge; got != 60 {
+		t.Errorf("new MaxAge = %d, want 60", got)
+	}
+	if old.MaxAge != 2*60*60 {
+		t.Errorf("existing cookie changed to MaxAge %d", old.MaxAge)
+	}
+}
+
 func TestSecureFlag(t *testing.T) {
 	s, err := NewSessions([]byte(testSessionKey), time.Hour, true)
 	if err != nil {

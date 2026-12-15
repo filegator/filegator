@@ -1550,8 +1550,20 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
 
     // Sessions
     const sessionTTL = field(form, "Session lifetime (hours)", "number", Math.round(settings.session_ttl / 3600));
+    form.append(
+      create("p", {
+        className: "admin-hint",
+        text: "Applies to sessions issued after saving; existing sessions keep their expiry.",
+      })
+    );
     const secureCookies = checkbox(settings.secure_cookies);
     form.append(labelWrap("Secure cookies (HTTPS only)", secureCookies));
+    form.append(
+      create("p", {
+        className: "admin-hint",
+        text: "Cookie flags are set at startup; a change takes effect after a restart.",
+      })
+    );
     const csrf = checkbox(settings.csrf_protection);
     form.append(labelWrap("CSRF protection", csrf));
 

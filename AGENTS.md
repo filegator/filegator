@@ -201,6 +201,12 @@ Follow the surrounding style. These are patterns already used throughout:
   with `read_only_config`, the same as changing the storage root or the auth
   provider on a read-only volume. The in-memory change still applies to the
   running server, but the caller is told it will be lost.
+- **Saved security settings apply to the running server.** Saving the IP lists,
+  trusted header, lockout or session lifetime rebuilds the live objects
+  (`api.Server.ApplySecuritySettings`): the IP filter swaps atomically, the
+  lockout keeps its recorded failures, and a new session lifetime affects
+  cookies issued afterwards. `secure_cookies` is the exception — cookie flags
+  are built at startup, so the UI and docs say a restart is needed.
 - **Tests:** use `t.TempDir()` and absolute paths so tests never write next to
   the source. API tests build a real server with `httptest`, a temporary
   storage root and `config.Load`. Do not point tests at `private/` or

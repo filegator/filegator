@@ -229,6 +229,49 @@ func TestScopeCopyNestedSymlinkInsideHomeAllowed(t *testing.T) {
 	}
 }
 
+func TestScopeMkdirAllRejectsNestedSymlinkEscape(t *testing.T) {
+	r := newRoot(t)
+	writeFile(t, r.Dir(), "alice/keep.txt", "")
+	outside := t.TempDir()
+	link := filepath.Join(r.Dir(), "alice", "escape")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	s, err := r.Scope("/alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MkdirAll("/escape/new/deep"); !errors.Is(err, storage.ErrOutsideScope) {
+		t.Fatalf("MkdirAll err = %v, want storage.ErrOutsideScope", err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "new")); !os.IsNotExist(err) {
+		t.Error("a directory was created outside the home")
+	}
+}
+
+func TestScopeMkdirAllThroughSymlinkInsideHome(t *testing.T) {
+	r := newRoot(t)
+	if err := os.MkdirAll(filepath.Join(r.Dir(), "alice", "real"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(r.Dir(), "alice", "alias")
+	if err := os.Symlink(filepath.Join(r.Dir(), "alice", "real"), link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	s, err := r.Scope("/alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.MkdirAll("/alias/new/deep"); err != nil {
+		t.Fatalf("MkdirAll: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(r.Dir(), "alice", "real", "new", "deep")); err != nil {
+		t.Errorf("directory not created inside the home: %v", err)
+	}
+}
+
 func TestScopeHomeMustNotEscapeRoot(t *testing.T) {
 	r := newRoot(t)
 	outside := filepath.Join(t.TempDir(), "outside")

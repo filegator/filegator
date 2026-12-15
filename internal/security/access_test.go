@@ -97,6 +97,35 @@ func TestIPFilterOpenWhenAllowEmpty(t *testing.T) {
 	}
 }
 
+func TestIPFilterReloadAppliesImmediately(t *testing.T) {
+	f, err := NewIPFilter(nil, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct := newIPRequest("203.0.113.9:1234", "")
+	if !f.Allow(direct) {
+		t.Fatal("open filter rejected the address")
+	}
+
+	if err := f.Reload(nil, []string{"203.0.113.9"}, ""); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	if f.Allow(direct) {
+		t.Error("reloaded deny list was not enforced")
+	}
+
+	// The trusted header is part of the same snapshot.
+	if err := f.Reload([]string{"198.51.100.4"}, nil, "X-Forwarded-For"); err != nil {
+		t.Fatalf("Reload: %v", err)
+	}
+	if !f.Allow(newIPRequest("172.16.0.1:9000", "198.51.100.4")) {
+		t.Error("reloaded trusted header was not used")
+	}
+	if f.Allow(newIPRequest("172.16.0.1:9000", "")) {
+		t.Error("the proxy address itself passed the allow list")
+	}
+}
+
 func TestIPFilterIgnoresForwardedHeaderByDefault(t *testing.T) {
 	f, _ := NewIPFilter([]string{"1.2.3.4"}, nil, "")
 	// Spoofed X-Forwarded-For must not grant access when no header is trusted.
@@ -205,6 +234,25 @@ func TestLockoutThreshold(t *testing.T) {
 	}
 	if l.Blocked("2.2.2.2") {
 		t.Error("other address blocked")
+	}
+}
+
+func TestLockoutReload(t *testing.T) {
+	l := NewLockout(3, time.Minute)
+	l.Fail("x")
+	l.Fail("x")
+	if l.Blocked("x") {
+		t.Fatal("blocked before the threshold")
+	}
+
+	l.Reload(2, time.Minute)
+	if !l.Blocked("x") {
+		t.Error("lowered threshold did not apply to recorded failures")
+	}
+
+	l.Reload(0, time.Minute)
+	if l.Blocked("x") {
+		t.Error("disabling the lockout did not take effect")
 	}
 }
 

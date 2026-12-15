@@ -271,6 +271,12 @@ may browse, they never see the login screen at all.
 | `allow_password_change` | `true` | Whether users may change their own password. When `false` the **Change password** item is absent from the account menu **and** the endpoint answers `403`. Administrators can still set any password from **Admin → Users**. **Admin → UI** |
 | `allow_logout` | `true` | Whether **Log out** is offered in the account menu and `POST /api/auth/logout` is accepted. Turn it off for an SSO deployment, where the identity provider holds the session and a local logout only looks broken. The session still expires at `session_ttl`. **Admin → UI** |
 
+Changes saved in **Admin → Security** to the IP lists, the trusted header, the
+lockout and the session lifetime apply immediately, without a restart. A new
+session lifetime affects cookies issued afterwards; sessions already signed
+keep their expiry. `secure_cookies` is the exception: the cookie flags are built
+at startup, so changing it needs a restart.
+
 Sessions are a single signed cookie; there is no server-side session store. Any
 change to a user's role, permissions, home folder or password invalidates their
 existing sessions, because the cookie carries a fingerprint of the record.

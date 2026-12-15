@@ -515,3 +515,76 @@ func TestSFTPCapabilities(t *testing.T) {
 		t.Error("sftp must not offer the host filesystem picker")
 	}
 }
+
+// TestSFTPScopeCopyNestedSymlinkEscapeRejected mirrors the local backend: a
+// link inside a copied folder must not pull its target into the home.
+func TestSFTPScopeCopyNestedSymlinkEscapeRejected(t *testing.T) {
+	b, root := newTestBackend(t)
+	aliceDir := filepath.Join(root, "alice")
+	bobDir := filepath.Join(root, "bob")
+	for _, dir := range []string{filepath.Join(aliceDir, "docs"), bobDir} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", dir, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(aliceDir, "docs", "note.txt"), []byte("mine"), 0o644); err != nil {
+		t.Fatalf("write note: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(bobDir, "secret.txt"), []byte("bob secret"), 0o644); err != nil {
+		t.Fatalf("write secret: %v", err)
+	}
+	if err := os.Symlink(filepath.Join(bobDir, "secret.txt"), filepath.Join(aliceDir, "docs", "file-link")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := os.Symlink(bobDir, filepath.Join(aliceDir, "docs", "dir-link")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	alice, err := b.Scope("/alice")
+	if err != nil {
+		t.Fatalf("Scope: %v", err)
+	}
+	if err := alice.Copy("/docs", "/copies"); !errors.Is(err, storage.ErrOutsideScope) {
+		t.Fatalf("Copy err = %v, want ErrOutsideScope", err)
+	}
+	if alice.Exists("/copies/docs/file-link") || alice.Exists("/copies/docs/dir-link/secret.txt") {
+		t.Error("a linked target was copied into the home")
+	}
+}
+
+// TestSFTPScopeCopyNestedSymlinkInsideHomeAllowed keeps the copy fix from
+// breaking links that lead elsewhere inside the same home.
+func TestSFTPScopeCopyNestedSymlinkInsideHomeAllowed(t *testing.T) {
+	b, root := newTestBackend(t)
+	aliceDir := filepath.Join(root, "alice")
+	realDir := filepath.Join(aliceDir, "real")
+	if err := os.MkdirAll(filepath.Join(aliceDir, "docs"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.MkdirAll(realDir, 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(realDir, "data.txt"), []byte("data"), 0o644); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+	if err := os.Symlink(filepath.Join("..", "real", "data.txt"), filepath.Join(aliceDir, "docs", "alias.txt")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	alice, err := b.Scope("/alice")
+	if err != nil {
+		t.Fatalf("Scope: %v", err)
+	}
+	if err := alice.Copy("/docs", "/copies"); err != nil {
+		t.Fatalf("Copy: %v", err)
+	}
+	r, err := alice.Open("/copies/alias.txt")
+	if err != nil {
+		t.Fatalf("Open copy: %v", err)
+	}
+	defer r.Close()
+	data, err := io.ReadAll(r)
+	if err != nil || string(data) != "data" {
+		t.Errorf("copied content = %q, %v", data, err)
+	}
+}

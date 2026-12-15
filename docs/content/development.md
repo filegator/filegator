@@ -231,6 +231,13 @@ directory works on the first run. A save that cannot be persisted is **refused**
 the caller is told it will not survive a restart, and `Store.Why()` names the
 cause instead of only saying "read-only".
 
+**Saved security settings apply to the running server.** Saving the IP lists,
+trusted header, lockout or session lifetime rebuilds the live objects
+(`api.Server.ApplySecuritySettings`): the IP filter swaps atomically, the
+lockout keeps its recorded failures, and a new session lifetime affects cookies
+issued afterwards. `secure_cookies` is the exception — cookie flags are built
+at startup, so the UI and docs say a restart is needed.
+
 **The local free-space guard is a filesystem limit, not a per-user quota.**
 `storage.min_free_percent` (default `10`, `0` disables) refuses uploads, new
 files, saves, copies, zip and unzip while the disk holding the local storage

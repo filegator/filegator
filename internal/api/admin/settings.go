@@ -160,6 +160,16 @@ func (h *Handler) SetSettings(w http.ResponseWriter, r *http.Request, _ router.P
 		applySettings(c, &req)
 		return nil
 	})
+	// Update applies the change in memory even when it cannot be saved, so the
+	// long-lived security objects follow both cases. A validation error
+	// leaves the config untouched and is reported below.
+	if err == nil || errors.Is(err, config.ErrReadOnly) {
+		if applyErr := h.Core.ApplySecuritySettings(); applyErr != nil {
+			httpx.WriteError(w, httpx.Errorf(http.StatusInternalServerError, httpx.CodeInternal,
+				"the security settings could not be applied"))
+			return
+		}
+	}
 	if errors.Is(err, config.ErrReadOnly) {
 		// Update() applies the change in memory before returning ErrReadOnly, so
 		// the running server already uses the new values. Reporting 200 would
