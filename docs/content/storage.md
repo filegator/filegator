@@ -18,6 +18,21 @@ and the check lives in the backend, not in the HTTP layer.
 Files look identical whichever backend is used, so switching does not change how
 the interface behaves.
 
+## Symlinks
+
+**Symlinks in a FileGator storage tree are not recommended.** FileGator itself
+cannot create symlinks: the web interface and API create ordinary files,
+directories and archives, and a symlink entry inside a zip archive is extracted
+as a regular file containing the link target. FileGator also checks resolved
+paths and refuses operations that would leave a user's home.
+
+Despite those checks, symlinks placed in a managed tree from outside — by hand,
+another application, a migration, a git checkout or a shared SFTP account — can
+still create security and operational surprises for other tools, backups and
+services that follow them. Keep managed storage roots free of symlinks unless
+you specifically need them and have verified where every target points; review
+existing links before migrating a folder into FileGator.
+
 ## Local folder (default)
 
 ```json
