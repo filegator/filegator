@@ -1,10 +1,13 @@
 package api
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"path"
 	"strings"
+
+	"github.com/filegator/filegator/internal/storage"
 )
 
 // Collision policies. A request that would create an entry whose name is
@@ -105,9 +108,45 @@ func resolveTarget(fsys storagePathChecker, target string, policy string) (strin
 	}
 }
 
+// folderReplaceError is returned when a file operation would replace a folder.
+func folderReplaceError() error {
+	return Errorf(http.StatusBadRequest, CodeBadRequest,
+		"on_collision replace cannot be used for a folder")
+}
+
+// checkReplaceableFile reports whether target may be replaced by a file. A
+// folder is never replaced this way: deleting a tree to put a file in its
+// place is what the collision rules refuse, and an upload-only user has no
+// delete permission to begin with.
+func checkReplaceableFile(fsys storagePathChecker, target string) error {
+	entry, err := fsys.Stat(target)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return mapStorageError(err)
+	}
+	if entry.IsDir {
+		return folderReplaceError()
+	}
+	return nil
+}
+
+// resolveFileTarget is resolveTarget for a write that creates a file: unlike
+// mkdir, rename, move and copy, "replace" must not remove an existing folder.
+func resolveFileTarget(fsys storagePathChecker, target string, policy string) (string, string, error) {
+	if policy == CollisionReplace {
+		if err := checkReplaceableFile(fsys, target); err != nil {
+			return "", "", err
+		}
+	}
+	return resolveTarget(fsys, target, policy)
+}
+
 // storagePathChecker is the slice of storage.FS that collision handling needs.
 // Keeping it narrow makes the logic testable without a backend.
 type storagePathChecker interface {
+	Stat(p string) (*storage.Entry, error)
 	Exists(p string) bool
 	Remove(p string) error
 }

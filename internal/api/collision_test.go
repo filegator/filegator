@@ -133,6 +133,19 @@ func TestCreateReplace(t *testing.T) {
 	}
 }
 
+func TestCreateRefusesReplaceFolder(t *testing.T) {
+	w := collisionEnv(t)
+	w.write("alice/docs/keep.txt", "keep")
+
+	rec := w.post("/api/files/create", `{"parent":"/","name":"docs","on_collision":"replace"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d, want 400 (body %s)", rec.Code, rec.Body)
+	}
+	if got := w.storedContent("/docs/keep.txt"); got != "keep" {
+		t.Errorf("folder content = %q, want keep", got)
+	}
+}
+
 func TestMkdirRefusesReplace(t *testing.T) {
 	w := collisionEnv(t)
 	rec := w.post("/api/files/mkdir", `{"parent":"/","name":"docs","on_collision":"replace"}`)

@@ -116,8 +116,7 @@ func (s *Server) Mkdir(w http.ResponseWriter, r *http.Request, u *auth.User, fsy
 	// "replace" is meaningless for a folder: deleting a whole tree to create
 	// one in its place is never what the caller means.
 	if policy == CollisionReplace {
-		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest,
-			"on_collision replace cannot be used for a folder"))
+		WriteError(w, folderReplaceError())
 		return
 	}
 	target, renamedFrom, err := resolveTarget(fsys, target, policy)
@@ -156,7 +155,7 @@ func (s *Server) Create(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 		WriteError(w, err)
 		return
 	}
-	target, renamedFrom, err := resolveTarget(fsys, target, policy)
+	target, renamedFrom, err := resolveFileTarget(fsys, target, policy)
 	if err != nil {
 		WriteError(w, err)
 		return

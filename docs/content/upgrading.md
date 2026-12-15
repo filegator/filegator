@@ -301,7 +301,7 @@ stored, so a doomed upload costs one request rather than the whole file:
 | Choice | Result |
 |---|---|
 | **Keep both** | The new file is stored under the next free name: `report.pdf` becomes `report (1).pdf`, and `archive.tar.gz` becomes `archive (1).tar.gz`. Version 7 produced `archive.tar (1).gz`, which most people consider a bug: the whole compound extension is kept now. |
-| **Replace** | The existing file is overwritten. Destructive, so it is never the default and never offered for folders. |
+| **Replace** | The existing file is overwritten. Destructive, so it is never the default and never offered for folders. Needs `write` in addition to `upload`. |
 | **Skip** | This file is not uploaded; the rest of the batch carries on. |
 | **Cancel** | The upload is abandoned. |
 

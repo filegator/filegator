@@ -298,8 +298,10 @@ POST /api/files/create
 
 - Accepted by `create`, `mkdir`, `rename`, `move`, `copy` and by uploads as the
   multipart field `resumableOnCollision`.
-- `replace` is refused for `mkdir`: deleting a whole folder to create one in
-  its place is never intended.
+- `replace` is refused for `mkdir`, and for `create` and upload when the
+  existing target is a folder: deleting a whole folder to create an entry in
+  its place is never intended. Replacing an existing file by upload also needs
+  the `write` permission, because the old file is removed first.
 - `archive.tar.gz` becomes `archive (1).tar.gz`: the whole compound extension is
   kept, rather than upcounting the last part alone.
 - Uploads decide the final name **after** assembly, because the target can

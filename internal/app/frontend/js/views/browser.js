@@ -1046,8 +1046,9 @@ export function createBrowser({ onLogout, canShare = () => false }) {
         simultaneous: config.upload_simultaneous,
         askCollision: async (name) => {
           // Uploads may replace an existing file (the user is explicitly
-          // asked), so "Replace" is offered here, unlike for folders.
-          const answer = await askCollision({ name, batch: true });
+          // asked), so "Replace" is offered here, unlike for folders. It
+          // deletes the old file, so it also needs write.
+          const answer = await askCollision({ name, batch: true, allowReplace: can("write") });
           if (answer.action === REPLACE || answer.action === KEEP_BOTH) {
             if (answer.applyToAll) {
               uploadPanel.queue.collisionPolicy = answer.action;

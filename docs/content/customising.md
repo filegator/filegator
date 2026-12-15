@@ -174,7 +174,7 @@ upload costs one request rather than the whole file:
 | Choice | Result |
 |---|---|
 | **Keep both** | The new file is stored under the next free name: `report.pdf` becomes `report (1).pdf`, and `archive.tar.gz` becomes `archive (1).tar.gz`. The whole compound extension is kept. |
-| **Replace** | The existing file is overwritten. Destructive, so it is never the default and never offered for folders. |
+| **Replace** | The existing file is overwritten. Destructive, so it is never the default and never offered for folders. Needs `write` in addition to `upload`. |
 | **Skip** | This file is not uploaded; the rest of the batch carries on. |
 | **Cancel** | The upload is abandoned. |
 

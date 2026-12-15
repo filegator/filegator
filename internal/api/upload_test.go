@@ -242,6 +242,80 @@ func TestUploadRequiresPermission(t *testing.T) {
 	}
 }
 
+// uploadOnlyEnv returns an env with a user limited to read and upload, so a
+// test can prove an upload check does not depend on write permission.
+func uploadOnlyEnv(t *testing.T) *writeEnv {
+	t.Helper()
+	e := newEnv(t)
+	e.addUser("bob", "pw", "/alice", auth.RoleUser, auth.PermRead, auth.PermUpload)
+	session := e.login("bob", "pw")
+	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &writeEnv{env: e, session: session, csrf: token}
+}
+
+// TestUploadReplaceRefusesFolder covers an upload-only user with no write
+// permission: replace must not delete an existing folder and its contents.
+func TestUploadReplaceRefusesFolder(t *testing.T) {
+	w := uploadOnlyEnv(t)
+	w.write("alice/team-docs/2026/financials.csv", "financials")
+	w.write("alice/team-docs/README.txt", "readme")
+
+	for _, total := range []string{"1", "2"} {
+		rec := w.uploadChunk(map[string]string{
+			"resumableFilename":     "team-docs",
+			"resumableRelativePath": "/",
+			"resumableIdentifier":   "wipe-" + total,
+			"resumableChunkNumber":  "1",
+			"resumableTotalChunks":  total,
+			"resumableTotalSize":    "6",
+			"resumableOnCollision":  "replace",
+		}, []byte("wiped\n"))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("total %s: status %d, want 400 (body %s)", total, rec.Code, rec.Body)
+		}
+		if got := w.storedContent("/team-docs/README.txt"); got != "readme" {
+			t.Errorf("total %s: README = %q", total, got)
+		}
+		if got := w.storedContent("/team-docs/2026/financials.csv"); got != "financials" {
+			t.Errorf("total %s: financials = %q", total, got)
+		}
+		if got := w.stagingParts("wipe-" + total); got != 0 {
+			t.Errorf("total %s: staged parts = %d, want 0", total, got)
+		}
+	}
+}
+
+// TestUploadReplaceFileRequiresWrite keeps an upload-only account from
+// deleting an existing file by replacing it; creating a new file still works.
+func TestUploadReplaceFileRequiresWrite(t *testing.T) {
+	w := uploadOnlyEnv(t)
+	w.write("alice/existing.txt", "original")
+
+	rec := w.uploadChunk(map[string]string{
+		"resumableFilename":     "existing.txt",
+		"resumableRelativePath": "/",
+		"resumableIdentifier":   "replace-file",
+		"resumableChunkNumber":  "1",
+		"resumableTotalChunks":  "1",
+		"resumableTotalSize":    "3",
+		"resumableOnCollision":  "replace",
+	}, []byte("new"))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d, want 403 (body %s)", rec.Code, rec.Body)
+	}
+	if got := w.storedContent("/existing.txt"); got != "original" {
+		t.Errorf("existing file = %q, want original", got)
+	}
+
+	rec = w.singleShot("fresh.txt", "/", []byte("fresh"))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("new file: status %d, want 201 (body %s)", rec.Code, rec.Body)
+	}
+}
+
 func TestUploadRequiresLogin(t *testing.T) {
 	e := newEnv(t)
 	r := httptest.NewRequest(http.MethodPost, "/api/files/upload", nil)

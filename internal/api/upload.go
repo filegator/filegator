@@ -107,11 +107,20 @@ func (s *Server) Upload(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 	// final name is decided at assembly time instead, because the target may
 	// appear while a long upload is still running.
 	if meta.chunk == 1 {
+		target := path.Join(meta.destDir, meta.fileName)
 		switch meta.onCollision {
-		case CollisionUpcount, CollisionReplace:
+		case CollisionUpcount:
 			// Decided in assemble.
+		case CollisionReplace:
+			// The final name is still decided at assembly time, but a folder
+			// can never be replaced and overwriting a file needs write, so
+			// refuse before staging when either is already known.
+			if err := checkUploadReplace(fsys, target, u.Can(auth.PermWrite)); err != nil {
+				WriteError(w, err)
+				return
+			}
 		default:
-			if fsys.Exists(path.Join(meta.destDir, meta.fileName)) {
+			if fsys.Exists(target) {
 				WriteError(w, Errorf(http.StatusConflict, CodeConflict, "target already exists"))
 				return
 			}
@@ -159,7 +168,7 @@ func (s *Server) Upload(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 		return
 	}
 
-	entry, err := s.assemble(meta, fsys)
+	entry, err := s.assemble(meta, fsys, u.Can(auth.PermWrite))
 	if err != nil {
 		WriteError(w, err)
 		return
@@ -470,13 +479,44 @@ func (s *Server) chunkProgress(meta chunkMeta) (int, int64, bool, error) {
 	return received, ownBytes, received >= meta.total, nil
 }
 
+// checkUploadReplace reports whether an upload with replace may overwrite
+// target. A folder is never replaced, and replacing an existing file needs
+// write permission because the old file is deleted first.
+func checkUploadReplace(fsys storagePathChecker, target string, canWrite bool) error {
+	entry, err := fsys.Stat(target)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return mapStorageError(err)
+	}
+	if entry.IsDir {
+		return folderReplaceError()
+	}
+	if !canWrite {
+		return Errorf(http.StatusForbidden, CodeForbidden,
+			"replacing an existing file requires write permission")
+	}
+	return nil
+}
+
+// resolveUploadTarget applies the collision policy for an assembled upload.
+func resolveUploadTarget(fsys storagePathChecker, target, policy string, canWrite bool) (string, string, error) {
+	if policy == CollisionReplace {
+		if err := checkUploadReplace(fsys, target, canWrite); err != nil {
+			return "", "", err
+		}
+	}
+	return resolveTarget(fsys, target, policy)
+}
+
 // assemble joins all chunks into the target file and cleans up.
 //
 // Only the folder this upload owns is read. Another upload sharing the
 // identifier — a different file staged under the same identifier, which happens
 // whenever two clients upload same-sized files — keeps its own chunks and
 // assembles or expires them separately.
-func (s *Server) assemble(meta chunkMeta, fsys storage.FS) (*Entry, error) {
+func (s *Server) assemble(meta chunkMeta, fsys storage.FS, canWrite bool) (*Entry, error) {
 	dir := s.uploadDir(meta)
 	defer os.RemoveAll(dir)
 
@@ -538,7 +578,7 @@ func (s *Server) assemble(meta chunkMeta, fsys storage.FS) (*Entry, error) {
 
 	// The final name is decided here, not when chunk 1 arrived: a long upload
 	// gives another client time to create the same file.
-	target, _, err = resolveTarget(fsys, target, meta.onCollision)
+	target, _, err = resolveUploadTarget(fsys, target, meta.onCollision, canWrite)
 	if err != nil {
 		return nil, err
 	}

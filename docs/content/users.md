@@ -27,7 +27,9 @@ their home folder; administrators see the whole storage root.
 | `chmod` | Change permission bits (needs `read` and `write` too) |
 
 Permissions are independent: `read` does not imply `download`, and `upload`
-does not imply `write`. Grant what the person needs.
+does not imply `write`. Replacing an existing file during upload deletes it
+first, so it also needs `write`; an upload-only account can add files but not
+overwrite them. Grant what the person needs.
 
 When [Sharing]({{< ref "sharing.md" >}}) is enabled and users may create links,
 `download` is also what lets a user publish a public link to a file. A user
