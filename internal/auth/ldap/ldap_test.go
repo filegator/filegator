@@ -240,6 +240,60 @@ func TestSessionFingerprintChangesWithRole(t *testing.T) {
 	}
 }
 
+func TestSessionFingerprintChangesWithDirectoryState(t *testing.T) {
+	p := newProvider(t, testConfig())
+
+	makeUser := func(dn string, attrs map[string]string) *auth.User {
+		t.Helper()
+		e := entry("alice", "Alice", dn)
+		for name, value := range attrs {
+			e.Attributes = append(e.Attributes, &ldapv3.EntryAttribute{Name: name, Values: []string{value}})
+		}
+		u, ok := p.mapEntry(e)
+		if !ok {
+			t.Fatal("entry rejected")
+		}
+		return u.user
+	}
+
+	base := makeUser("cn=alice,dc=example,dc=com", map[string]string{
+		"pwdChangedTime": "20260101000000Z",
+	})
+	same := makeUser("cn=alice,dc=example,dc=com", map[string]string{
+		"pwdChangedTime": "20260101000000Z",
+	})
+	if p.SessionFingerprint(base) != p.SessionFingerprint(same) {
+		t.Fatal("fingerprint is not stable for the same entry state")
+	}
+
+	changed := map[string]*auth.User{
+		"password reset": makeUser("cn=alice,dc=example,dc=com", map[string]string{
+			"pwdChangedTime": "20260102000000Z",
+		}),
+		"lockout": makeUser("cn=alice,dc=example,dc=com", map[string]string{
+			"pwdChangedTime":       "20260101000000Z",
+			"pwdAccountLockedTime": "20260103000000Z",
+		}),
+		"AD password change": makeUser("cn=alice,dc=example,dc=com", map[string]string{
+			"pwdChangedTime": "20260101000000Z",
+			"pwdLastSet":     "133800000000000000",
+		}),
+		"disabled": makeUser("cn=alice,dc=example,dc=com", map[string]string{
+			"pwdChangedTime":     "20260101000000Z",
+			"userAccountControl": "514",
+		}),
+		"moved DN": makeUser("cn=alice,ou=people,dc=example,dc=com", map[string]string{
+			"pwdChangedTime": "20260101000000Z",
+		}),
+	}
+	baseFP := p.SessionFingerprint(base)
+	for name, u := range changed {
+		if p.SessionFingerprint(u) == baseFP {
+			t.Errorf("%s did not change the session fingerprint", name)
+		}
+	}
+}
+
 func TestCapabilities(t *testing.T) {
 	p := newProvider(t, testConfig())
 	caps := p.Capabilities()

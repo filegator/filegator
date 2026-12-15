@@ -38,6 +38,23 @@ const DefaultTTL = 60 * time.Second
 // DefaultTimeout bounds a directory operation.
 const DefaultTimeout = 10 * time.Second
 
+// sessionStateAttributes are requested with every search, even when the
+// administrator supplies a custom attribute list. They change when a directory
+// account is recreated, its password is reset, or it is locked or disabled.
+// They feed the credential marker that SessionFingerprint hashes.
+var sessionStateAttributes = []string{
+	"modifyTimestamp",
+	"whenChanged",
+	"pwdChangedTime",
+	"pwdAccountLockedTime",
+	"pwdReset",
+	"pwdLastSet",
+	"lockoutTime",
+	"userAccountControl",
+	"entryUUID",
+	"objectGUID",
+}
+
 // Provider authenticates users against LDAP.
 type Provider struct {
 	cfg     config.LDAP
@@ -190,16 +207,34 @@ func (p *Provider) Guest() *auth.User {
 
 // SessionFingerprint changes when the account's role, home or permissions
 // change, so a downgraded user cannot keep a privileged session. LDAP has no
-// local password hash, so the directory DN is included to catch a recreated
-// account.
+// local password hash, so the credential marker is derived from the entry DN
+// and directory state attributes: a recreated account, password reset, lockout
+// or disable changes it and invalidates the session once the lookup cache
+// refreshes.
 func (p *Provider) SessionFingerprint(u *auth.User) string {
 	return security.Fingerprint(
 		u.Username,
-		"ldap",
+		u.Credential(),
 		string(u.Role),
 		u.HomeDir,
 		auth.EncodePermissions(u.Permissions),
 	)
+}
+
+// sessionMarker builds the opaque credential marker for a directory entry:
+// its DN plus the state attributes that change on password reset, lockout,
+// disable or recreation. Length-prefixed so boundaries cannot shift.
+func sessionMarker(entry *ldapv3.Entry) string {
+	var b strings.Builder
+	write := func(part string) {
+		fmt.Fprintf(&b, "%d:%s", len(part), part)
+	}
+	write(entry.DN)
+	for _, name := range sessionStateAttributes {
+		write(name)
+		write(entry.GetAttributeValue(name))
+	}
+	return b.String()
 }
 
 // ldapUser is an intermediate directory record.
@@ -280,9 +315,19 @@ func (p *Provider) search(username string) ([]ldapUser, error) {
 		filter = "(&" + filter + cond + ")"
 	}
 
-	attrs := p.cfg.Attributes
+	attrs := append([]string(nil), p.cfg.Attributes...)
 	if len(attrs) == 0 {
 		attrs = []string{p.cfg.UsernameAttribute, p.nameAttribute(), "dn"}
+	}
+	requested := make(map[string]bool, len(attrs)+len(sessionStateAttributes))
+	for _, a := range attrs {
+		requested[strings.ToLower(a)] = true
+	}
+	for _, a := range sessionStateAttributes {
+		if !requested[strings.ToLower(a)] {
+			attrs = append(attrs, a)
+			requested[strings.ToLower(a)] = true
+		}
 	}
 
 	req := ldapv3.NewSearchRequest(
@@ -342,17 +387,19 @@ func (p *Provider) mapEntry(entry *ldapv3.Entry) (ldapUser, bool) {
 		}
 	}
 
+	user := &auth.User{
+		Username:    username,
+		Name:        displayName,
+		Role:        role,
+		HomeDir:     home,
+		Permissions: perms,
+	}
+	user.SetCredential(sessionMarker(entry))
 	return ldapUser{
 		username: username,
 		name:     displayName,
 		dn:       entry.DN,
-		user: &auth.User{
-			Username:    username,
-			Name:        displayName,
-			Role:        role,
-			HomeDir:     home,
-			Permissions: perms,
-		},
+		user:     user,
 	}, true
 }
 

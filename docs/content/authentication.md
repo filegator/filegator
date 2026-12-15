@@ -95,8 +95,9 @@ treat an empty password as an anonymous bind that succeeds.
   and password changes return `403` — change them in the directory.
 - Users are **cached** for `user_cache_ttl` seconds instead of querying the
   directory per request. This bounds how quickly the directory can revoke an
-  existing session: a removed, disabled or changed account keeps its current
-  access until that cache entry expires. A directory outage keeps existing
+  existing session: a removed account, password reset, lockout, disable or
+  changed role/home/permissions keeps the current access until that cache entry
+  expires, then the session is refused. A directory outage keeps existing
   sessions working until the cache expires; after that the session is refused.
 - Startup performs one search, so a wrong server, bind account or base DN fails
   immediately with the reason rather than at the first login.
