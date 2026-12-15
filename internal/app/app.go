@@ -442,7 +442,16 @@ func (a *App) Close() error {
 // ListenAndServe starts the HTTP server on addr.
 func (a *App) ListenAndServe(addr string) error {
 	log.Printf("listening on http://%s%s/", addr, a.router.BasePath())
-	return http.ListenAndServe(addr, a)
+	// Bound the header read and idle keep-alive time so a Slowloris client
+	// cannot hold connections open indefinitely. ReadTimeout and WriteTimeout
+	// stay zero because uploads and downloads may legitimately be large.
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           a,
+		ReadHeaderTimeout: 15 * time.Second,
+		IdleTimeout:       2 * time.Minute,
+	}
+	return srv.ListenAndServe()
 }
 
 // assetPath converts a URL path into a relative asset name. It returns "" for
