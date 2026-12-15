@@ -323,6 +323,9 @@ func (a *App) writeIndex(w http.ResponseWriter, r *http.Request, cacheControl st
 	page = strings.ReplaceAll(page, "{{API_BASE}}", a.apiBase())
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", cacheControl)
+	if w.Header().Get("Content-Security-Policy") == "" {
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy(page))
+	}
 	w.Write([]byte(page))
 }
 

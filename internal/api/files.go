@@ -288,6 +288,9 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys storage.
 	}
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("X-Content-Type-Options", "nosniff")
+	if listed && scriptableContentType(contentType) {
+		w.Header().Set("Content-Security-Policy", "sandbox; default-src 'none'")
+	}
 
 	if seeker, ok := f.(io.ReadSeeker); ok {
 		http.ServeContent(w, r, e.Name, e.Modified, seeker)
@@ -309,6 +312,19 @@ func (s *Server) isInline(name string) bool {
 		if allowed == "*" || allowed == ext || allowed == bare {
 			return true
 		}
+	}
+	return false
+}
+
+// scriptableContentType reports whether an inline response could execute
+// script on this origin as a document.
+func scriptableContentType(contentType string) bool {
+	base := strings.ToLower(strings.TrimSpace(strings.Split(contentType, ";")[0]))
+	switch base {
+	case "text/html", "application/xhtml+xml", "image/svg+xml", "text/xml",
+		"application/xml", "text/javascript", "application/javascript",
+		"text/css", "application/json":
+		return true
 	}
 	return false
 }
