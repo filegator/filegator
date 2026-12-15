@@ -107,9 +107,46 @@ func TestAddDomain(t *testing.T) {
 	if got := p.addDomain("alice"); got != "alice@example.com" {
 		t.Errorf("got %q", got)
 	}
-	// Already present: not duplicated.
-	if got := p.addDomain("alice@example.com"); got != "alice@example.com" {
+	// Appended even when present: two directory uids must not collapse into
+	// the same FileGator identity.
+	if got := p.addDomain("alice@example.com"); got != "alice@example.com@example.com" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestDomainMappingKeepsCollidingUidsDistinct(t *testing.T) {
+	cfg := testConfig()
+	cfg.AddDomain = "@example.com"
+	cfg.HomeTemplate = "/%s"
+	cfg.AdminUsernames = []string{"jo@example.com"}
+	p := newProvider(t, cfg)
+
+	bare, ok := p.mapEntry(entry("jo", "Jo", "uid=jo,dc=example,dc=com"))
+	if !ok {
+		t.Fatal("bare entry rejected")
+	}
+	withDomain, ok := p.mapEntry(entry("jo@example.com", "Jo 2", "uid=jo@example.com,dc=example,dc=com"))
+	if !ok {
+		t.Fatal("domain entry rejected")
+	}
+
+	if bare.user.Username != "jo@example.com" {
+		t.Errorf("bare username = %q", bare.user.Username)
+	}
+	if withDomain.user.Username != "jo@example.com@example.com" {
+		t.Errorf("domain username = %q", withDomain.user.Username)
+	}
+	if bare.user.Username == withDomain.user.Username {
+		t.Fatal("two directory uids mapped to one FileGator identity")
+	}
+	if bare.user.HomeDir == withDomain.user.HomeDir {
+		t.Fatalf("two directory uids share home %q", bare.user.HomeDir)
+	}
+	if bare.user.Role != auth.RoleAdmin {
+		t.Errorf("bare admin role = %q", bare.user.Role)
+	}
+	if withDomain.user.Role == auth.RoleAdmin {
+		t.Error("colliding entry inherited the admin promotion")
 	}
 }
 

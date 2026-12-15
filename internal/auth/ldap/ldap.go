@@ -435,12 +435,12 @@ func (p *Provider) stripDomains(username string) string {
 	return username
 }
 
-// addDomain appends the configured domain suffix when it is missing.
+// addDomain appends the configured domain suffix. It appends even when the
+// name already contains the suffix: "jo" and "jo@example.com" are distinct
+// directory entries, and skipping the append for the latter made both map to
+// the same FileGator account, home folder and admin match.
 func (p *Provider) addDomain(username string) string {
 	if p.cfg.AddDomain == "" {
-		return username
-	}
-	if strings.Contains(username, p.cfg.AddDomain) {
 		return username
 	}
 	return username + p.cfg.AddDomain

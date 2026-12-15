@@ -134,6 +134,10 @@ sure everything works:
 - **Database servers have a version floor.** The MySQL driver requires
   **MySQL 8.0 or later, or MariaDB 10.11 or later**; an older server must be
   upgraded before it can be used for authentication. PostgreSQL is unaffected.
+- **LDAP `add_domain` is appended literally.** A directory entry whose
+  username already ends with the suffix gets it again (`jo@lab.test` maps to
+  `jo@lab.test@lab.test`), so it cannot collide with a separate `uid=jo` entry
+  and share its home, permissions or administrator match.
 - **Single sign-on hand-off** (`/auth/sso`): another application signs a
   short-lived ticket and FileGator opens a session for that user, with
   `existing`, `policy` or `create` behaviour. Version 7 could not do this. A

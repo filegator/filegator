@@ -71,7 +71,7 @@ Full key reference: [Configuration]({{< ref "configuration.md" >}}).
 | `attributes` | `username_attribute`, the name attribute, `dn` | Attributes to request |
 | `username_attribute` | — | Which attribute is the login name. **Required** |
 | `name_attribute` | `""` (falls back to the username) | Display name attribute |
-| `add_domain` | `""` | Appended to a typed username that has no domain, e.g. `@example.com` |
+| `add_domain` | `""` | Appended literally to a resolved or typed username, e.g. `@example.com`. It is appended even when the username already contains the suffix, so `uid=jo` becomes `jo@example.com` while `uid=jo@example.com` becomes `jo@example.com@example.com`; distinct directory entries never collapse into one FileGator account |
 | `remove_domains` | `[]` | Stripped from a typed username before searching, e.g. `["EXAMPLE\\"]` |
 | `default_permissions` | `[]` | Granted to every resolved user |
 | `admin_usernames` | `[]` | Promoted to administrators, with all permissions and home `/` |
