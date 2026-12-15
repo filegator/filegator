@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/filegator/filegator/internal/auth"
 	"github.com/filegator/filegator/internal/auth/jsonfile"
@@ -47,6 +48,89 @@ func TestChangeOwnPassword(t *testing.T) {
 	}
 	if session := e.login("alice", "newpass123"); session == "" {
 		t.Error("new password rejected")
+	}
+}
+
+// TestChangePasswordFromPolicySessionKeepsStoredAccount covers the case where
+// the SSO policy and a stored account share a name: changing the password must
+// change the password only, never write the policy's role, home or permissions
+// into the account.
+func TestChangePasswordFromPolicySessionKeepsStoredAccount(t *testing.T) {
+	e := ssoEnv(t, config.SSOApplication{
+		Name: "portal", Secret: ssoSecret, Mode: config.SSOModePolicy,
+		Home: "/shared", Permissions: []string{"read", "write"},
+		AdminUsernames: []string{"alice"},
+	})
+	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
+
+	_, session := e.follow(handoffURL("portal", time.Now().Add(time.Minute).Unix(), "alice", "n1", ssoSecret))
+	if session == "" {
+		t.Fatal("no policy session")
+	}
+	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &writeEnv{env: e, session: session, csrf: token}
+
+	rec := w.changePassword(`{"current_password":"oldpass","new_password":"newpass123"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body)
+	}
+
+	stored, err := e.srv.Users.Find("alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Role != auth.RoleUser {
+		t.Errorf("role = %q, want user", stored.Role)
+	}
+	if stored.HomeDir != "/alice" {
+		t.Errorf("home = %q, want /alice", stored.HomeDir)
+	}
+	if got := auth.EncodePermissions(stored.Permissions); got != auth.EncodePermissions([]auth.Permission{auth.PermRead}) {
+		t.Errorf("permissions = %q, want read only", got)
+	}
+
+	// And the password really did change.
+	if e.login("alice", "newpass123") == "" {
+		t.Error("new password rejected")
+	}
+}
+
+// TestChangePasswordFromPromotedSessionKeepsStoredAccount is the same check for
+// a stored account promoted by admin_usernames.
+func TestChangePasswordFromPromotedSessionKeepsStoredAccount(t *testing.T) {
+	e := ssoEnv(t, config.SSOApplication{
+		Name: "panel", Secret: ssoSecret, Mode: config.SSOModeExisting,
+		AdminUsernames: []string{"bob"},
+	})
+	e.addUser("bob", "oldpass", "/bob", auth.RoleUser, auth.PermRead)
+
+	_, session := e.follow(handoffURL("panel", time.Now().Add(time.Minute).Unix(), "bob", "n1", ssoSecret))
+	if session == "" {
+		t.Fatal("no promoted session")
+	}
+	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w := &writeEnv{env: e, session: session, csrf: token}
+
+	rec := w.changePassword(`{"current_password":"oldpass","new_password":"newpass123"}`)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body)
+	}
+
+	stored, err := e.srv.Users.Find("bob")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if stored.Role != auth.RoleUser || stored.HomeDir != "/bob" {
+		t.Errorf("stored account = %+v, want the original user at /bob", stored)
+	}
+	if got := auth.EncodePermissions(stored.Permissions); got != auth.EncodePermissions([]auth.Permission{auth.PermRead}) {
+		t.Errorf("permissions = %q, want read only", got)
 	}
 }
 
