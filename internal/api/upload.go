@@ -479,35 +479,38 @@ func (s *Server) chunkProgress(meta chunkMeta) (int, int64, bool, error) {
 	return received, ownBytes, received >= meta.total, nil
 }
 
-// checkUploadReplace reports whether an upload with replace may overwrite
-// target. A folder is never replaced, and replacing an existing file needs
-// write permission because the old file is deleted first.
-func checkUploadReplace(fsys storagePathChecker, target string, canWrite bool) error {
-	entry, err := fsys.Stat(target)
-	if errors.Is(err, storage.ErrNotFound) {
+// uploadReplaceRefusal is the beforeReplace check for an upload: a folder is
+// never replaced, and overwriting an existing file needs write permission
+// because the old file is deleted first.
+func uploadReplaceRefusal(canWrite bool) func(*storage.Entry) error {
+	return func(entry *storage.Entry) error {
+		if entry.IsDir {
+			return folderReplaceError()
+		}
+		if !canWrite {
+			return Errorf(http.StatusForbidden, CodeForbidden,
+				"replacing an existing file requires write permission")
+		}
 		return nil
 	}
+}
+
+// checkUploadReplace reports whether an upload with replace may overwrite
+// target, before any chunk is staged.
+func checkUploadReplace(fsys storagePathChecker, target string, canWrite bool) error {
+	entry, err := statExisting(fsys, target)
 	if err != nil {
-		return mapStorageError(err)
+		return err
 	}
-	if entry.IsDir {
-		return folderReplaceError()
+	if entry == nil {
+		return nil
 	}
-	if !canWrite {
-		return Errorf(http.StatusForbidden, CodeForbidden,
-			"replacing an existing file requires write permission")
-	}
-	return nil
+	return uploadReplaceRefusal(canWrite)(entry)
 }
 
 // resolveUploadTarget applies the collision policy for an assembled upload.
 func resolveUploadTarget(fsys storagePathChecker, target, policy string, canWrite bool) (string, string, error) {
-	if policy == CollisionReplace {
-		if err := checkUploadReplace(fsys, target, canWrite); err != nil {
-			return "", "", err
-		}
-	}
-	return resolveTarget(fsys, target, policy)
+	return resolveCollisionTarget(fsys, target, policy, uploadReplaceRefusal(canWrite))
 }
 
 // assemble joins all chunks into the target file and cleans up.

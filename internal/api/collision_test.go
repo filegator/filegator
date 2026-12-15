@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/filegator/filegator/internal/api/httpx"
 	"github.com/filegator/filegator/internal/auth"
 	"github.com/filegator/filegator/internal/storage"
 )
@@ -115,6 +116,33 @@ func TestUpcountTwiceCountsUp(t *testing.T) {
 	decode(t, rec, &entry)
 	if entry.Name != "a (2).txt" {
 		t.Errorf("name = %q, want a (2).txt", entry.Name)
+	}
+}
+
+// stubChecker lets a collision test inject storage failures without a backend.
+type stubChecker struct {
+	entry     *storage.Entry
+	statErr   error
+	removeErr error
+}
+
+func (s stubChecker) Stat(string) (*storage.Entry, error) { return s.entry, s.statErr }
+func (s stubChecker) Exists(string) bool                  { return s.entry != nil }
+func (s stubChecker) Remove(string) error                 { return s.removeErr }
+
+func TestResolveTargetMapsStorageErrors(t *testing.T) {
+	_, _, err := resolveFileTarget(stubChecker{statErr: storage.ErrPermission}, "/x", CollisionReplace)
+	var coded *httpx.CodedError
+	if !errors.As(err, &coded) || coded.Status != http.StatusForbidden {
+		t.Errorf("stat error = %v, want a coded 403", err)
+	}
+
+	_, _, err = resolveTarget(stubChecker{
+		entry:     &storage.Entry{Name: "x"},
+		removeErr: storage.ErrPermission,
+	}, "/x", CollisionReplace)
+	if !errors.As(err, &coded) || coded.Status != http.StatusForbidden {
+		t.Errorf("remove error = %v, want a coded 403", err)
 	}
 }
 

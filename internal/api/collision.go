@@ -85,13 +85,44 @@ var compoundExtensions = []string{".tar.gz", ".tar.bz2", ".tar.xz", ".tar.zst"}
 // It returns the path to write and, when the name had to change, the original
 // path so the caller can report it.
 func resolveTarget(fsys storagePathChecker, target string, policy string) (string, string, error) {
-	if !fsys.Exists(target) {
+	return resolveCollisionTarget(fsys, target, policy, nil)
+}
+
+// resolveFileTarget is resolveTarget for a write that creates a file: unlike
+// mkdir, rename, move and copy, "replace" must not remove an existing folder.
+func resolveFileTarget(fsys storagePathChecker, target string, policy string) (string, string, error) {
+	return resolveCollisionTarget(fsys, target, policy, forbidFolderReplace)
+}
+
+// forbidFolderReplace rejects replacing a folder with a file.
+func forbidFolderReplace(entry *storage.Entry) error {
+	if entry.IsDir {
+		return folderReplaceError()
+	}
+	return nil
+}
+
+// resolveCollisionTarget applies policy to target. beforeReplace, when set,
+// sees the existing entry and can refuse the replacement before anything is
+// deleted; it is what keeps a file operation from removing a folder or an
+// upload-only user from overwriting a file.
+func resolveCollisionTarget(fsys storagePathChecker, target string, policy string, beforeReplace func(*storage.Entry) error) (string, string, error) {
+	entry, err := statExisting(fsys, target)
+	if err != nil {
+		return "", "", err
+	}
+	if entry == nil {
 		return target, "", nil
 	}
 	switch policy {
 	case CollisionReplace:
+		if beforeReplace != nil {
+			if err := beforeReplace(entry); err != nil {
+				return "", "", err
+			}
+		}
 		if err := fsys.Remove(target); err != nil {
-			return "", "", err
+			return "", "", mapStorageError(err)
 		}
 		return target, "", nil
 	case CollisionUpcount:
@@ -108,39 +139,23 @@ func resolveTarget(fsys storagePathChecker, target string, policy string) (strin
 	}
 }
 
+// statExisting returns the entry at target, or nil when it does not exist.
+// Other storage errors are mapped for the client.
+func statExisting(fsys storagePathChecker, target string) (*storage.Entry, error) {
+	entry, err := fsys.Stat(target)
+	if errors.Is(err, storage.ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, mapStorageError(err)
+	}
+	return entry, nil
+}
+
 // folderReplaceError is returned when a file operation would replace a folder.
 func folderReplaceError() error {
 	return Errorf(http.StatusBadRequest, CodeBadRequest,
 		"on_collision replace cannot be used for a folder")
-}
-
-// checkReplaceableFile reports whether target may be replaced by a file. A
-// folder is never replaced this way: deleting a tree to put a file in its
-// place is what the collision rules refuse, and an upload-only user has no
-// delete permission to begin with.
-func checkReplaceableFile(fsys storagePathChecker, target string) error {
-	entry, err := fsys.Stat(target)
-	if errors.Is(err, storage.ErrNotFound) {
-		return nil
-	}
-	if err != nil {
-		return mapStorageError(err)
-	}
-	if entry.IsDir {
-		return folderReplaceError()
-	}
-	return nil
-}
-
-// resolveFileTarget is resolveTarget for a write that creates a file: unlike
-// mkdir, rename, move and copy, "replace" must not remove an existing folder.
-func resolveFileTarget(fsys storagePathChecker, target string, policy string) (string, string, error) {
-	if policy == CollisionReplace {
-		if err := checkReplaceableFile(fsys, target); err != nil {
-			return "", "", err
-		}
-	}
-	return resolveTarget(fsys, target, policy)
 }
 
 // storagePathChecker is the slice of storage.FS that collision handling needs.
