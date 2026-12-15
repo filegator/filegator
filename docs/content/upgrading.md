@@ -102,6 +102,10 @@ sure everything works:
 
 - **One binary.** No PHP, no Apache requirement, no `composer`, no
   `npm`. Dependencies are vendored, so it builds and runs offline.
+- **Signed Debian/Ubuntu packages.** A signed APT repository at
+  `packages.filegator.io` installs `filegator` with a systemd unit and keeps
+  application state under `/srv/filegator`. See [Debian and Ubuntu packages
+  (APT)]({{< ref "install.md" >}}#debian-and-ubuntu-packages-apt).
 - **Any folder can be the storage root**, chosen from a folder picker in the
   browser and applied without a restart. The files are managed in place:
   nothing is written into them.

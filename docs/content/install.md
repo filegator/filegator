@@ -3,11 +3,12 @@ title: "Installation"
 weight: 10
 ---
 
-FileGator is a single Go binary. There are three ways to run it: as a
+FileGator is a single Go binary. There are four ways to run it: as a
 **container** (`filegator/filegator`, see [Docker]({{< ref "docker.md" >}})), as
-a **prebuilt binary** from a [GitHub
-release](https://github.com/filegator/filegator/releases), or built from the
-repository.
+a **Debian or Ubuntu package** from the signed APT repository (see [Debian and
+Ubuntu packages](#debian-and-ubuntu-packages-apt)), as a **prebuilt binary**
+from a [GitHub release](https://github.com/filegator/filegator/releases), or
+built from the repository.
 
 ## Download a release
 
@@ -192,6 +193,98 @@ Run the binary on loopback and let nginx, Caddy or Apache terminate TLS. Then:
 
 All of these are on **Admin → Security**, and described in
 [Configuration]({{< ref "configuration.md" >}}).
+
+## Debian and Ubuntu packages (APT)
+
+Signed `.deb` packages for Debian, Ubuntu and derivatives such as Raspberry Pi
+OS are published at `https://packages.filegator.io/apt`, maintained in the
+public [`filegator/packages`](https://github.com/filegator/packages) repository.
+Packages exist for `amd64`, `arm64`, `armhf` (ARMv7) and `i386`; ARMv6 is not
+packaged. Only final releases are published.
+
+### Install
+
+```sh
+sudo curl -fsSL https://packages.filegator.io/apt/filegator-archive-keyring.gpg \
+  -o /usr/share/keyrings/filegator-archive-keyring.gpg
+sudo chmod 0644 /usr/share/keyrings/filegator-archive-keyring.gpg
+
+echo "deb [signed-by=/usr/share/keyrings/filegator-archive-keyring.gpg] https://packages.filegator.io/apt stable main" \
+  | sudo tee /etc/apt/sources.list.d/filegator.list
+sudo apt update
+sudo apt install filegator
+```
+
+The package installs `/usr/bin/filegator` and `filegator.service`, creates the
+`filegator` system user and `/srv/filegator`, and leaves the service disabled.
+It never creates or overwrites `config.json`, `users.json` or stored files.
+
+### Start and configure
+
+```sh
+sudo systemctl enable --now filegator.service
+sudo systemctl status filegator --no-pager
+sudo journalctl -u filegator -f
+```
+
+The unit runs `/usr/bin/filegator -init -addr 127.0.0.1:8080` from
+`/srv/filegator`, so all state lives in `/srv/filegator` (`private/` for config
+and users, `repository/` for files). The default address is plain HTTP on
+loopback: open <http://127.0.0.1:8080>, not `https://`, and put a reverse proxy
+in front for HTTPS as described under [Behind a proxy](#behind-a-proxy).
+
+To change the listen address, override the unit instead of editing the
+package-owned file:
+
+```sh
+sudo systemctl edit filegator.service
+```
+
+```ini
+[Service]
+ExecStart=
+ExecStart=/usr/bin/filegator -init -addr 0.0.0.0:8080
+```
+
+The empty `ExecStart=` clears the packaged command. Replace `0.0.0.0:8080` with
+a specific address if needed, then `sudo systemctl restart filegator`. The
+override survives package upgrades. Binding to `0.0.0.0` serves plain HTTP
+directly — restrict the port with a firewall or keep loopback and use a reverse
+proxy.
+
+Sign in as `admin` with `admin123` and change the password immediately. To set
+it before the first start, add `FILEGATOR_ADMIN_PASSWORD='...'` to
+`/etc/default/filegator` (mode `0600` if it contains a secret; see [Set the
+admin password before the first
+start](#set-the-admin-password-before-the-first-start)) and restart the service.
+
+With the default layout, run admin commands from `/srv/filegator` as the service
+user:
+
+```sh
+cd /srv/filegator
+sudo -u filegator /usr/bin/filegator -config private/config.json -list-admins
+sudo -u filegator /usr/bin/filegator -config private/config.json -reset-admin-password admin
+```
+
+### Update and remove
+
+```sh
+sudo apt update
+sudo apt install --only-upgrade filegator
+sudo systemctl restart filegator   # if it was running
+```
+
+Updates replace only the binary and unit; `/srv/filegator` is untouched. The
+package does not restart a running service.
+
+`sudo apt remove filegator` stops and disables the service and removes the
+package files, but keeps `/srv/filegator`, so reinstalling recovers the
+instance. `sudo apt purge filegator` also keeps it; delete the state manually
+with `sudo rm -rf /srv/filegator` (this deletes all stored files, users,
+settings and keys). To stop using the repository, also remove
+`/etc/apt/sources.list.d/filegator.list` and
+`/usr/share/keyrings/filegator-archive-keyring.gpg`.
 
 ## Forgotten admin password
 
