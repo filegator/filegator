@@ -113,6 +113,7 @@ func TestSetStorageConfigRejectsUnreachableSFTP(t *testing.T) {
 		c.SFTPPort = 1 // nothing listens here
 		c.SFTPUser = "demo"
 		c.SFTPPassword = "pw"
+		c.SFTPKnownHosts = "/etc/known_hosts"
 		c.SFTPTimeout = 1
 		c.Root = "/"
 	}))
@@ -169,6 +170,7 @@ func TestSetStorageConfigKeepsPasswordWhenBlank(t *testing.T) {
 		c.SFTPPort = 1
 		c.SFTPPassword = ""
 		c.SFTPHasPassword = true
+		c.SFTPKnownHosts = "/etc/known_hosts"
 		c.SFTPTimeout = 1
 		c.Root = "/"
 	}))

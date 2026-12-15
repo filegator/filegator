@@ -66,9 +66,10 @@ func TestSFTPValidation(t *testing.T) {
 		c := Default()
 		c.Storage.Type = StorageTypeSFTP
 		c.Storage.SFTP = SFTP{
-			Host:     "example.com",
-			User:     "demo",
-			Password: "secret",
+			Host:       "example.com",
+			User:       "demo",
+			Password:   "secret",
+			KnownHosts: "/etc/filegator/known_hosts",
 		}
 		return c
 	}
@@ -78,10 +79,11 @@ func TestSFTPValidation(t *testing.T) {
 	}
 
 	cases := map[string]func(*Config){
-		"missing host":      func(c *Config) { c.Storage.SFTP.Host = "" },
-		"missing user":      func(c *Config) { c.Storage.SFTP.User = "" },
-		"no credentials":    func(c *Config) { c.Storage.SFTP.Password = "" },
-		"port out of range": func(c *Config) { c.Storage.SFTP.Port = 70000 },
+		"missing host":        func(c *Config) { c.Storage.SFTP.Host = "" },
+		"missing user":        func(c *Config) { c.Storage.SFTP.User = "" },
+		"no credentials":      func(c *Config) { c.Storage.SFTP.Password = "" },
+		"port out of range":   func(c *Config) { c.Storage.SFTP.Port = 70000 },
+		"missing known hosts": func(c *Config) { c.Storage.SFTP.KnownHosts = "" },
 	}
 	for name, mutate := range cases {
 		c := base()
@@ -99,6 +101,7 @@ func TestSFTPKeyOnlyIsAccepted(t *testing.T) {
 		Host:       "example.com",
 		User:       "demo",
 		PrivateKey: "/home/demo/.ssh/id_ed25519",
+		KnownHosts: "/etc/filegator/known_hosts",
 	}
 	if err := c.Validate(); err != nil {
 		t.Errorf("key-only config rejected: %v", err)
@@ -108,7 +111,7 @@ func TestSFTPKeyOnlyIsAccepted(t *testing.T) {
 func TestSFTPDefaultPortAllowed(t *testing.T) {
 	c := Default()
 	c.Storage.Type = StorageTypeSFTP
-	c.Storage.SFTP = SFTP{Host: "h", User: "u", Password: "p"}
+	c.Storage.SFTP = SFTP{Host: "h", User: "u", Password: "p", KnownHosts: "/etc/filegator/known_hosts"}
 	// Port 0 means "use 22".
 	if err := c.Validate(); err != nil {
 		t.Errorf("port 0 rejected: %v", err)

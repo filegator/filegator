@@ -134,6 +134,10 @@ sure everything works:
 - **Database servers have a version floor.** The MySQL driver requires
   **MySQL 8.0 or later, or MariaDB 10.11 or later**; an older server must be
   upgraded before it can be used for authentication. PostgreSQL is unaffected.
+- **SFTP requires host-key verification by default.** `storage.sftp.known_hosts`
+  must be set; a config with it empty now stops startup with an actionable
+  error. Set `storage.sftp.insecure_ignore_host_key` to `true` only to restore
+  the old accept-any behaviour.
 - **LDAP `add_domain` is appended literally.** A directory entry whose
   username already ends with the suffix gets it again (`jo@lab.test` maps to
   `jo@lab.test@lab.test`), so it cannot collide with a separate `uid=jo` entry

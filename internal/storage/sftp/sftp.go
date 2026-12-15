@@ -62,7 +62,7 @@ func New(cfg config.SFTP, root string) (*Backend, error) {
 	if err != nil {
 		return nil, err
 	}
-	hostKey, err := hostKeyCallback(cfg.KnownHosts)
+	hostKey, err := hostKeyCallback(cfg.KnownHosts, cfg.InsecureIgnoreHostKey)
 	if err != nil {
 		return nil, err
 	}
@@ -120,11 +120,14 @@ func authMethods(cfg config.SFTP) ([]ssh.AuthMethod, error) {
 	return methods, nil
 }
 
-// hostKeyCallback returns a known_hosts check when a file is configured, and
-// an accept-any policy otherwise.
-func hostKeyCallback(knownHostsPath string) (ssh.HostKeyCallback, error) {
+// hostKeyCallback returns a known_hosts check when a file is configured, an
+// accept-any policy only when explicitly requested, and an error otherwise.
+func hostKeyCallback(knownHostsPath string, insecure bool) (ssh.HostKeyCallback, error) {
 	if knownHostsPath == "" {
-		return ssh.InsecureIgnoreHostKey(), nil
+		if insecure {
+			return ssh.InsecureIgnoreHostKey(), nil
+		}
+		return nil, errors.New("sftp: known_hosts is required unless insecure_ignore_host_key is set")
 	}
 	callback, err := knownhosts.New(knownHostsPath)
 	if err != nil {

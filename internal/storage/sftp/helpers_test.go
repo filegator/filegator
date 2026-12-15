@@ -183,19 +183,15 @@ func TestAuthMethodsRequiresCredentials(t *testing.T) {
 	}
 }
 
-func TestHostKeyCallbackAcceptsMissingKnownHosts(t *testing.T) {
-	// An empty path means "accept any", which is the documented default.
-	cb, err := hostKeyCallback("")
-	if err != nil {
-		t.Fatalf("empty path: %v", err)
+func TestHostKeyCallbackRequiresKnownHostsOrExplicitInsecure(t *testing.T) {
+	if _, err := hostKeyCallback("", false); err == nil {
+		t.Error("empty known_hosts without insecure flag should be an error")
 	}
-	if cb == nil {
-		t.Error("callback should not be nil")
+	cb, err := hostKeyCallback("", true)
+	if err != nil || cb == nil {
+		t.Fatalf("explicit insecure: cb=%v err=%v", cb, err)
 	}
-
-	// A path that does not exist must fail loudly rather than silently
-	// falling back to an insecure policy.
-	if _, err := hostKeyCallback("/nonexistent/known_hosts"); err == nil {
+	if _, err := hostKeyCallback("/nonexistent/known_hosts", false); err == nil {
 		t.Error("missing known_hosts should be an error")
 	}
 }
@@ -225,9 +221,10 @@ func TestErrorMessagesMentionSftp(t *testing.T) {
 // configSFTP builds a minimal SFTP config for tests.
 func configSFTP(password, key string) config.SFTP {
 	return config.SFTP{
-		Host:       "example.com",
-		User:       "demo",
-		Password:   password,
-		PrivateKey: key,
+		Host:                  "example.com",
+		User:                  "demo",
+		Password:              password,
+		PrivateKey:            key,
+		InsecureIgnoreHostKey: true,
 	}
 }

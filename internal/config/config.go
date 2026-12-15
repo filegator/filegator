@@ -120,10 +120,12 @@ type SFTP struct {
 	Password string `json:"password"`
 	// PrivateKey is a path to an unencrypted PEM/OpenSSH private key.
 	PrivateKey string `json:"private_key"`
-	// KnownHosts is a path to a known_hosts file. When empty, the server's
-	// host key is accepted on first use, which is convenient but not safe
-	// against interception; set this for production.
+	// KnownHosts is a path to a known_hosts file. Required unless
+	// InsecureIgnoreHostKey is set.
 	KnownHosts string `json:"known_hosts"`
+	// InsecureIgnoreHostKey explicitly turns off host-key verification. It
+	// exists for throwaway setups and must be set deliberately.
+	InsecureIgnoreHostKey bool `json:"insecure_ignore_host_key"`
 	// Timeout in seconds for dialling and for individual operations.
 	Timeout int `json:"timeout"`
 }
@@ -765,6 +767,9 @@ func (c *Config) Validate() error {
 		}
 		if p := c.Storage.SFTP.Port; p != 0 && (p < 1 || p > 65535) {
 			return errors.New("config: storage.sftp.port must be between 1 and 65535")
+		}
+		if c.Storage.SFTP.KnownHosts == "" && !c.Storage.SFTP.InsecureIgnoreHostKey {
+			return errors.New("config: storage.sftp.known_hosts is required unless insecure_ignore_host_key is true")
 		}
 	case StorageTypeS3:
 		if c.Storage.S3.Bucket == "" {

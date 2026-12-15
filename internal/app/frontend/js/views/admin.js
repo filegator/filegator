@@ -124,6 +124,18 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     }
     const keyFile = field(sftpBlock, "Private key file", "text", current.sftp_private_key || "");
     const knownHosts = field(sftpBlock, "known_hosts", "text", current.sftp_known_hosts || "");
+    const insecureHostKey = create("input", {
+      className: "checkbox",
+      attrs: { type: "checkbox" },
+    });
+    insecureHostKey.checked = Boolean(current.sftp_insecure_ignore_host_key);
+    sftpBlock.append(
+      labelWrap("Skip host key verification (insecure)", insecureHostKey),
+      create("p", {
+        className: "admin-hint",
+        text: "known_hosts is required unless this is ticked. Skipping it accepts any server key and exposes credentials and files to interception.",
+      })
+    );
     const remoteRoot = field(
       sftpBlock,
       "Remote folder",
@@ -179,6 +191,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
         sftp_has_password: Boolean(current.sftp_has_password),
         sftp_private_key: keyFile.value.trim(),
         sftp_known_hosts: knownHosts.value.trim(),
+        sftp_insecure_ignore_host_key: insecureHostKey.checked,
         sftp_timeout: Number(timeout.value) || 15,
         s3_bucket: bucket.value.trim(),
         s3_region: region.value.trim(),

@@ -74,6 +74,7 @@ and it cannot stop another process on the same machine from filling the disk.
       "password": "",
       "private_key": "/etc/filegator/id_ed25519",
       "known_hosts": "/etc/filegator/known_hosts",
+      "insecure_ignore_host_key": false,
       "timeout": 30
     },
     "root": "/srv/files"
@@ -86,7 +87,8 @@ and it cannot stop another process on the same machine from filling the disk.
 | `host`, `port` | — , `22` | SSH server |
 | `user` | — | Login name |
 | `password` or `private_key` | — | One is required. The key must be unencrypted PEM/OpenSSH |
-| `known_hosts` | `""` | **Set this in production.** Empty accepts the host key on first use, which is convenient and vulnerable to interception |
+| `known_hosts` | `""` | Path to a `known_hosts` file. **Required** unless `insecure_ignore_host_key` is `true`; an empty value without that flag stops startup |
+| `insecure_ignore_host_key` | `false` | Explicitly accepts any server host key. Insecure: credentials and files can be intercepted; use only for throwaway setups |
 | `timeout` | `15` | Seconds for connecting and for individual operations. `0` means the default |
 | `root` | — | Remote folder served as `/` |
 

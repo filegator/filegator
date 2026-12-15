@@ -153,11 +153,12 @@ func newTestBackend(t *testing.T) (*Backend, string) {
 	// The in-process server serves the real filesystem, so the remote root is
 	// the temporary directory itself rather than "/".
 	backend, err := New(config.SFTP{
-		Host:     "127.0.0.1",
-		Port:     srv.port(),
-		User:     "demo",
-		Password: "secret",
-		Timeout:  5,
+		Host:                  "127.0.0.1",
+		Port:                  srv.port(),
+		User:                  "demo",
+		Password:              "secret",
+		Timeout:               5,
+		InsecureIgnoreHostKey: true,
 	}, root)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -466,11 +467,12 @@ func TestSFTPMissingRootFailsFast(t *testing.T) {
 	srv := startServer(t, root)
 
 	if _, err := New(config.SFTP{
-		Host:     "127.0.0.1",
-		Port:     srv.port(),
-		User:     "demo",
-		Password: "secret",
-		Timeout:  5,
+		Host:                  "127.0.0.1",
+		Port:                  srv.port(),
+		User:                  "demo",
+		Password:              "secret",
+		Timeout:               5,
+		InsecureIgnoreHostKey: true,
 	}, "/does-not-exist"); err == nil {
 		t.Fatal("expected an error for a missing remote root")
 	}
@@ -481,11 +483,12 @@ func TestSFTPAuthFailure(t *testing.T) {
 	srv := startServer(t, root)
 
 	if _, err := New(config.SFTP{
-		Host:     "127.0.0.1",
-		Port:     srv.port(),
-		User:     "demo",
-		Password: "wrong",
-		Timeout:  5,
+		Host:                  "127.0.0.1",
+		Port:                  srv.port(),
+		User:                  "demo",
+		Password:              "wrong",
+		Timeout:               5,
+		InsecureIgnoreHostKey: true,
 	}, "/"); err == nil {
 		t.Fatal("expected an authentication error")
 	}

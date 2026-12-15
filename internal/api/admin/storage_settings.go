@@ -23,12 +23,13 @@ type StorageConfig struct {
 	Type string `json:"type"`
 	Root string `json:"root"`
 
-	SFTPHost       string `json:"sftp_host"`
-	SFTPPort       int    `json:"sftp_port"`
-	SFTPUser       string `json:"sftp_user"`
-	SFTPPrivateKey string `json:"sftp_private_key"`
-	SFTPKnownHosts string `json:"sftp_known_hosts"`
-	SFTPTimeout    int    `json:"sftp_timeout"`
+	SFTPHost                  string `json:"sftp_host"`
+	SFTPPort                  int    `json:"sftp_port"`
+	SFTPUser                  string `json:"sftp_user"`
+	SFTPPrivateKey            string `json:"sftp_private_key"`
+	SFTPKnownHosts            string `json:"sftp_known_hosts"`
+	SFTPInsecureIgnoreHostKey bool   `json:"sftp_insecure_ignore_host_key"`
+	SFTPTimeout               int    `json:"sftp_timeout"`
 	// SFTPPassword is write-only. An empty value keeps the stored password.
 	SFTPPassword    string `json:"sftp_password,omitempty"`
 	SFTPHasPassword bool   `json:"sftp_has_password"`
@@ -48,15 +49,16 @@ type StorageConfig struct {
 func (h *Handler) GetStorage(w http.ResponseWriter, r *http.Request, _ router.Params) {
 	cfg := h.Core.Config.Get().Storage
 	httpx.WriteJSON(w, http.StatusOK, StorageConfig{
-		Type:            cfg.Type,
-		Root:            cfg.Root,
-		SFTPHost:        cfg.SFTP.Host,
-		SFTPPort:        cfg.SFTP.Port,
-		SFTPUser:        cfg.SFTP.User,
-		SFTPPrivateKey:  cfg.SFTP.PrivateKey,
-		SFTPKnownHosts:  cfg.SFTP.KnownHosts,
-		SFTPTimeout:     cfg.SFTP.Timeout,
-		SFTPHasPassword: cfg.SFTP.Password != "",
+		Type:                      cfg.Type,
+		Root:                      cfg.Root,
+		SFTPHost:                  cfg.SFTP.Host,
+		SFTPPort:                  cfg.SFTP.Port,
+		SFTPUser:                  cfg.SFTP.User,
+		SFTPPrivateKey:            cfg.SFTP.PrivateKey,
+		SFTPKnownHosts:            cfg.SFTP.KnownHosts,
+		SFTPInsecureIgnoreHostKey: cfg.SFTP.InsecureIgnoreHostKey,
+		SFTPTimeout:               cfg.SFTP.Timeout,
+		SFTPHasPassword:           cfg.SFTP.Password != "",
 
 		S3Bucket:       cfg.S3.Bucket,
 		S3Region:       cfg.S3.Region,
@@ -101,13 +103,14 @@ func (h *Handler) SetStorage(w http.ResponseWriter, r *http.Request, _ router.Pa
 		Type: req.Type,
 		Root: strings.TrimSpace(req.Root),
 		SFTP: config.SFTP{
-			Host:       strings.TrimSpace(req.SFTPHost),
-			Port:       req.SFTPPort,
-			User:       strings.TrimSpace(req.SFTPUser),
-			Password:   req.SFTPPassword,
-			PrivateKey: strings.TrimSpace(req.SFTPPrivateKey),
-			KnownHosts: strings.TrimSpace(req.SFTPKnownHosts),
-			Timeout:    req.SFTPTimeout,
+			Host:                  strings.TrimSpace(req.SFTPHost),
+			Port:                  req.SFTPPort,
+			User:                  strings.TrimSpace(req.SFTPUser),
+			Password:              req.SFTPPassword,
+			PrivateKey:            strings.TrimSpace(req.SFTPPrivateKey),
+			KnownHosts:            strings.TrimSpace(req.SFTPKnownHosts),
+			InsecureIgnoreHostKey: req.SFTPInsecureIgnoreHostKey,
+			Timeout:               req.SFTPTimeout,
 		},
 		S3: config.S3{
 			Bucket:       strings.TrimSpace(req.S3Bucket),
@@ -135,6 +138,9 @@ func (h *Handler) SetStorage(w http.ResponseWriter, r *http.Request, _ router.Pa
 		return
 	}
 	if _, err := backend.Scope("/"); err != nil {
+		if closer, ok := backend.(interface{ Close() error }); ok {
+			_ = closer.Close()
+		}
 		httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest, "cannot read the storage root: "+err.Error()))
 		return
 	}
@@ -147,6 +153,9 @@ func (h *Handler) SetStorage(w http.ResponseWriter, r *http.Request, _ router.Pa
 		return nil
 	}); err != nil {
 		if !errors.Is(err, config.ErrReadOnly) {
+			if closer, ok := backend.(interface{ Close() error }); ok {
+				_ = closer.Close()
+			}
 			httpx.WriteError(w, err)
 			return
 		}
@@ -162,15 +171,16 @@ func (h *Handler) SetStorage(w http.ResponseWriter, r *http.Request, _ router.Pa
 	h.Core.LogAdmin(r, logger.EventAdminStorageChanged, "storage backend changed",
 		logger.Fields{"type": candidate.Type, "description": backend.Description()})
 	httpx.WriteJSON(w, http.StatusOK, StorageConfig{
-		Type:            candidate.Type,
-		Root:            candidate.Root,
-		SFTPHost:        candidate.SFTP.Host,
-		SFTPPort:        candidate.SFTP.Port,
-		SFTPUser:        candidate.SFTP.User,
-		SFTPPrivateKey:  candidate.SFTP.PrivateKey,
-		SFTPKnownHosts:  candidate.SFTP.KnownHosts,
-		SFTPTimeout:     candidate.SFTP.Timeout,
-		SFTPHasPassword: candidate.SFTP.Password != "",
+		Type:                      candidate.Type,
+		Root:                      candidate.Root,
+		SFTPHost:                  candidate.SFTP.Host,
+		SFTPPort:                  candidate.SFTP.Port,
+		SFTPUser:                  candidate.SFTP.User,
+		SFTPPrivateKey:            candidate.SFTP.PrivateKey,
+		SFTPKnownHosts:            candidate.SFTP.KnownHosts,
+		SFTPInsecureIgnoreHostKey: candidate.SFTP.InsecureIgnoreHostKey,
+		SFTPTimeout:               candidate.SFTP.Timeout,
+		SFTPHasPassword:           candidate.SFTP.Password != "",
 
 		S3Bucket:       candidate.S3.Bucket,
 		S3Region:       candidate.S3.Region,
