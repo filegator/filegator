@@ -248,9 +248,9 @@ func (h *Handler) SetPassword(w http.ResponseWriter, r *http.Request, params rou
 		return
 	}
 
-	// Copy so the write-back cannot be an alias of the stored record.
-	value := *target
-	if _, err := h.Core.Users().Update(username, &value, req.Password); err != nil {
+	// Only the password is written; role, home, permissions and name are left
+	// as stored, even if another administrator changes them concurrently.
+	if _, err := h.Core.Users().SetPassword(username, req.Password); err != nil {
 		httpx.WriteError(w, httpx.MapUserError(err))
 		return
 	}

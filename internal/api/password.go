@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/filegator/filegator/internal/api/httpx"
 	"github.com/filegator/filegator/internal/auth"
 	"github.com/filegator/filegator/internal/logger"
 	"github.com/filegator/filegator/internal/router"
@@ -48,10 +47,11 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request, _ router
 		return
 	}
 
-	// Verify the current password against the stored hash. The returned user
-	// is the stored record; the session's own user may carry an SSO policy or
-	// a promotion that must not be written back to the account.
-	stored, err := s.Users().Authenticate(u.Username, req.CurrentPassword)
+	// Verify the current password and write the new one in a single provider
+	// operation. The provider updates only the password hash, so a concurrent
+	// administrator change to the role, home folder, permissions or password
+	// is never overwritten by a stale account snapshot.
+	updated, err := s.Users().ChangePassword(u.Username, req.CurrentPassword, req.NewPassword)
 	if err != nil {
 		if errors.Is(err, auth.ErrInvalidPassword) || errors.Is(err, auth.ErrUserNotFound) {
 			// A wrong current password on a live session is worth a warning:
@@ -61,12 +61,6 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request, _ router
 			return
 		}
 		WriteError(w, err)
-		return
-	}
-
-	updated, err := s.Users().Update(u.Username, stored, req.NewPassword)
-	if err != nil {
-		WriteError(w, httpx.MapUserError(err))
 		return
 	}
 

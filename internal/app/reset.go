@@ -68,9 +68,9 @@ func ResetAdminPassword(configPath, username string, in io.Reader, out io.Writer
 		return err
 	}
 
-	// Update writes only the password when the rest of the account is passed
-	// back unchanged.
-	if _, err := users.Update(u.Username, u, password); err != nil {
+	// SetPassword touches only the password, so a concurrent administrator
+	// edit to the account is never written back from this stale snapshot.
+	if _, err := users.SetPassword(u.Username, password); err != nil {
 		return fmt.Errorf("write password: %w", err)
 	}
 	fmt.Fprintf(out, "password for %q in %s was changed\n", username, store.Get().Auth.UsersFile)

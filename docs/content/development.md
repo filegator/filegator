@@ -306,6 +306,12 @@ Implement `auth.Provider`. Unsupported operations return `auth.ErrUnsupported`,
 and `Capabilities` tells the admin UI which actions to hide — that is how LDAP
 disables user management without a special case in the handlers.
 
+`SetPassword` and `ChangePassword` change only the stored password. Never
+implement a password change by reading a user and writing it back through
+`Update`: that stamps stale role, home and permission fields over a concurrent
+administrator edit. `ChangePassword` verifies the current password and writes
+the new one atomically, so a concurrent administrator reset is not overwritten.
+
 `SessionFingerprint` must change whenever something that matters to
 authorisation changes, so existing sessions are invalidated.
 

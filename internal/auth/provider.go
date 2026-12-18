@@ -22,6 +22,14 @@ type Provider interface {
 	Add(u *User, password string) (*User, error)
 	Update(oldUsername string, u *User, password string) (*User, error)
 	Delete(username string) error
+	// SetPassword replaces only the stored password. Account fields changed
+	// concurrently (role, home, permissions, name) are left alone.
+	SetPassword(username, password string) (*User, error)
+	// ChangePassword verifies the current password and replaces only the
+	// stored password, atomically with the verification. A concurrent
+	// password reset is reported as ErrInvalidPassword rather than
+	// overwritten.
+	ChangePassword(username, currentPassword, newPassword string) (*User, error)
 	Guest() *User
 
 	// SessionFingerprint returns a value that changes whenever the user's

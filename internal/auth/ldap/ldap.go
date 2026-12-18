@@ -187,6 +187,16 @@ func (p *Provider) Update(string, *auth.User, string) (*auth.User, error) {
 	return nil, auth.ErrUnsupported
 }
 
+// SetPassword is not supported: change the password in the directory instead.
+func (p *Provider) SetPassword(string, string) (*auth.User, error) {
+	return nil, auth.ErrUnsupported
+}
+
+// ChangePassword is not supported: change the password in the directory instead.
+func (p *Provider) ChangePassword(string, string, string) (*auth.User, error) {
+	return nil, auth.ErrUnsupported
+}
+
 // Delete is not supported: remove the account in the directory instead.
 func (p *Provider) Delete(string) error { return auth.ErrUnsupported }
 

@@ -357,6 +357,12 @@ func TestUnsupportedOperations(t *testing.T) {
 	if _, err := p.Update("alice", u, "pw"); err != auth.ErrUnsupported {
 		t.Errorf("Update: %v", err)
 	}
+	if _, err := p.SetPassword("alice", "pw"); err != auth.ErrUnsupported {
+		t.Errorf("SetPassword: %v", err)
+	}
+	if _, err := p.ChangePassword("alice", "pw", "pw2"); err != auth.ErrUnsupported {
+		t.Errorf("ChangePassword: %v", err)
+	}
 	if err := p.Delete("alice"); err != auth.ErrUnsupported {
 		t.Errorf("Delete: %v", err)
 	}

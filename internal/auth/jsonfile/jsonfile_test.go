@@ -388,6 +388,113 @@ func TestUpdateUnknownUser(t *testing.T) {
 	}
 }
 
+func TestSetPasswordLeavesAccountFieldsAlone(t *testing.T) {
+	f := newTestFile(t)
+
+	// Demote and restrict the account, then set its password. The write must
+	// not resurrect the role, home or permissions from an earlier snapshot.
+	u, err := f.Find("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Role = auth.RoleUser
+	u.HomeDir = "/limited"
+	u.Permissions = []auth.Permission{auth.PermRead}
+	if _, err := f.Update("admin", u, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	updated, err := f.SetPassword("admin", "newpassword")
+	if err != nil {
+		t.Fatalf("SetPassword: %v", err)
+	}
+	for _, got := range []*auth.User{updated, mustFind(t, f, "admin")} {
+		if got.Role != auth.RoleUser || got.HomeDir != "/limited" {
+			t.Errorf("account fields changed: %+v", got)
+		}
+		if len(got.Permissions) != 1 || got.Permissions[0] != auth.PermRead {
+			t.Errorf("permissions = %v, want read only", got.Permissions)
+		}
+	}
+	if _, err := f.Authenticate("admin", "newpassword"); err != nil {
+		t.Errorf("new password rejected: %v", err)
+	}
+	if _, err := f.Authenticate("admin", "admin123"); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Errorf("old password still accepted: %v", err)
+	}
+}
+
+func TestChangePasswordLeavesAccountFieldsAlone(t *testing.T) {
+	f := newTestFile(t)
+
+	u, err := f.Find("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Role = auth.RoleUser
+	u.HomeDir = "/limited"
+	u.Permissions = []auth.Permission{auth.PermRead}
+	if _, err := f.Update("admin", u, ""); err != nil {
+		t.Fatal(err)
+	}
+
+	updated, err := f.ChangePassword("admin", "admin123", "newpassword")
+	if err != nil {
+		t.Fatalf("ChangePassword: %v", err)
+	}
+	if updated.Role != auth.RoleUser || updated.HomeDir != "/limited" {
+		t.Errorf("account fields changed: %+v", updated)
+	}
+	if len(updated.Permissions) != 1 || updated.Permissions[0] != auth.PermRead {
+		t.Errorf("permissions = %v, want read only", updated.Permissions)
+	}
+}
+
+func TestChangePasswordRejectsConcurrentReset(t *testing.T) {
+	f := newTestFile(t)
+	if _, err := f.ChangePassword("admin", "admin123", "adminReset"); err != nil {
+		t.Fatal(err)
+	}
+	// A change verified against the old password must not undo the reset.
+	if _, err := f.ChangePassword("admin", "admin123", "attackerpass"); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Fatalf("got %v, want ErrInvalidPassword", err)
+	}
+	if _, err := f.Authenticate("admin", "adminReset"); err != nil {
+		t.Errorf("administrator reset lost: %v", err)
+	}
+	if _, err := f.Authenticate("admin", "attackerpass"); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Errorf("attacker password was accepted: %v", err)
+	}
+}
+
+func TestSetPasswordValidation(t *testing.T) {
+	f := newTestFile(t)
+	if _, err := f.SetPassword("ghost", "newpassword"); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Errorf("unknown user: got %v", err)
+	}
+	if _, err := f.SetPassword("admin", ""); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Errorf("empty password: got %v", err)
+	}
+	if _, err := f.ChangePassword("admin", "wrong", "newpassword"); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Errorf("wrong current password: got %v", err)
+	}
+	if _, err := f.ChangePassword("admin", "admin123", ""); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Errorf("empty new password: got %v", err)
+	}
+	if _, err := f.ChangePassword("ghost", "old", "new"); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Errorf("unknown user: got %v", err)
+	}
+}
+
+func mustFind(t *testing.T, f *UsersFile, username string) *auth.User {
+	t.Helper()
+	u, err := f.Find(username)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}
+
 func TestDelete(t *testing.T) {
 	f := newTestFile(t)
 	if err := f.Delete("guest"); err != nil {

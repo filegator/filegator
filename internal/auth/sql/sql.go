@@ -361,6 +361,77 @@ func (p *Provider) Update(oldUsername string, u *auth.User, password string) (*a
 	return updated, err
 }
 
+// SetPassword replaces only the stored password, leaving every other field of
+// the account untouched. Callers that change a password must use this rather
+// than writing back a User snapshot through Update, which would overwrite a
+// concurrent administrator change to the role, home or permissions.
+func (p *Provider) SetPassword(username, password string) (*auth.User, error) {
+	if username == "" || password == "" {
+		return nil, auth.ErrInvalidPassword
+	}
+	hash, err := jsonfile.HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+
+	query := fmt.Sprintf("UPDATE %s SET password = %s WHERE username = %s",
+		p.quotedTable(), p.dialect.Placeholder(1), p.dialect.Placeholder(2))
+
+	ctx, cancel := p.context()
+	defer cancel()
+
+	result, err := p.db.ExecContext(ctx, query, hash, username)
+	if err != nil {
+		return nil, fmt.Errorf("sql: set password: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		return nil, auth.ErrUserNotFound
+	}
+	p.invalidate()
+	updated, _, err := p.fetch(username)
+	return updated, err
+}
+
+// ChangePassword verifies currentPassword and replaces only the stored
+// password. The UPDATE matches the password hash that was verified, so a
+// concurrent administrator reset makes it affect no row instead of being
+// overwritten by the in-flight change.
+func (p *Provider) ChangePassword(username, currentPassword, newPassword string) (*auth.User, error) {
+	if username == "" || currentPassword == "" || newPassword == "" {
+		return nil, auth.ErrInvalidPassword
+	}
+	u, hash, err := p.fetch(username)
+	if err != nil {
+		return nil, err
+	}
+	if !jsonfile.VerifyPassword(currentPassword, hash) {
+		return nil, auth.ErrInvalidPassword
+	}
+	newHash, err := jsonfile.HashPassword(newPassword)
+	if err != nil {
+		return nil, err
+	}
+
+	query := fmt.Sprintf("UPDATE %s SET password = %s WHERE username = %s AND password = %s",
+		p.quotedTable(), p.dialect.Placeholder(1), p.dialect.Placeholder(2), p.dialect.Placeholder(3))
+
+	ctx, cancel := p.context()
+	defer cancel()
+
+	result, err := p.db.ExecContext(ctx, query, newHash, username, hash)
+	if err != nil {
+		return nil, fmt.Errorf("sql: change password: %w", err)
+	}
+	if affected, _ := result.RowsAffected(); affected == 0 {
+		// The stored hash no longer matches the one just verified: the account
+		// was reset, renamed or deleted while this request was in flight.
+		return nil, auth.ErrInvalidPassword
+	}
+	p.invalidate()
+	updated, _, err := p.fetch(u.Username)
+	return updated, err
+}
+
 // Delete removes a user.
 func (p *Provider) Delete(username string) error {
 	ctx, cancel := p.context()

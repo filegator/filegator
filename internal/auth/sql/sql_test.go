@@ -87,11 +87,27 @@ func (s *fakeStmt) Exec(args []driver.Value) (driver.Result, error) {
 		if len(args) == 0 {
 			return fakeResult(0), nil
 		}
-		old := args[len(args)-1].(string)
+		// The fake understands the two WHERE shapes this provider issues:
+		// WHERE username = ? and WHERE username = ? AND password = ?.
+		wherePart := q[strings.Index(q, "where")+len("where"):]
+		whereArgs := 1
+		if strings.Contains(wherePart, "password") {
+			whereArgs = 2
+		}
+		if len(args) < whereArgs {
+			return fakeResult(0), nil
+		}
+		old := args[len(args)-whereArgs].(string)
 		key := s.d.key(old)
 		existing, ok := s.d.rows[key]
 		if !ok {
 			return fakeResult(0), nil
+		}
+		if whereArgs == 2 {
+			wantPassword, _ := args[len(args)-1].(string)
+			if existing[0].password != wantPassword {
+				return fakeResult(0), nil
+			}
 		}
 		// Apply the fields present in the SET clause, in order.
 		setPart := q[strings.Index(q, "set")+3:]
@@ -99,7 +115,7 @@ func (s *fakeStmt) Exec(args []driver.Value) (driver.Result, error) {
 		cur := existing[0]
 		ai := 0
 		for _, col := range cols {
-			if ai >= len(args)-1 {
+			if ai >= len(args)-whereArgs {
 				break
 			}
 			v, _ := args[ai].(string)
@@ -375,6 +391,99 @@ func TestCacheKeepsUsernameCaseSeparate(t *testing.T) {
 	}
 	if _, err := p.Authenticate("admin", "secret"); err != nil {
 		t.Errorf("Authenticate(admin): %v", err)
+	}
+}
+
+func TestSetPasswordLeavesAccountFieldsAlone(t *testing.T) {
+	oldHash := hashFor(t, "oldpass")
+	p, d := newFakeProvider(t, MySQL, map[string]row{
+		"alice": {username: "alice", name: "Alice", role: "admin", perms: "read|write", homedir: "/", password: oldHash},
+	})
+	if _, err := p.SetPassword("alice", "newpassword"); err != nil {
+		t.Fatalf("SetPassword: %v", err)
+	}
+	u, err := p.Find("alice")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Role != auth.RoleAdmin || u.HomeDir != "/" {
+		t.Errorf("account fields changed: %+v", u)
+	}
+	if got := auth.EncodePermissions(u.Permissions); got != "read|write" {
+		t.Errorf("permissions = %q", got)
+	}
+	if _, err := p.Authenticate("alice", "newpassword"); err != nil {
+		t.Errorf("new password rejected: %v", err)
+	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	for _, q := range d.queries {
+		if strings.HasPrefix(strings.ToLower(q), "update") && strings.Contains(strings.ToLower(q), "role") {
+			t.Errorf("SetPassword wrote account fields: %s", q)
+		}
+	}
+}
+
+func TestChangePasswordLeavesAccountFieldsAlone(t *testing.T) {
+	oldHash := hashFor(t, "oldpass")
+	p, _ := newFakeProvider(t, Postgres, map[string]row{
+		"alice": {username: "alice", name: "Alice", role: "user", perms: "read", homedir: "/alice", password: oldHash},
+	})
+	updated, err := p.ChangePassword("alice", "oldpass", "newpassword")
+	if err != nil {
+		t.Fatalf("ChangePassword: %v", err)
+	}
+	if updated.Role != auth.RoleUser || updated.HomeDir != "/alice" {
+		t.Errorf("account fields changed: %+v", updated)
+	}
+	if got := auth.EncodePermissions(updated.Permissions); got != "read" {
+		t.Errorf("permissions = %q", got)
+	}
+	if _, err := p.Authenticate("alice", "newpassword"); err != nil {
+		t.Errorf("new password rejected: %v", err)
+	}
+	if _, err := p.Authenticate("alice", "oldpass"); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Errorf("old password still accepted: %v", err)
+	}
+}
+
+func TestChangePasswordRejectsConcurrentReset(t *testing.T) {
+	oldHash := hashFor(t, "oldpass")
+	resetHash := hashFor(t, "resetpass")
+	p, d := newFakeProvider(t, MySQL, map[string]row{
+		"alice": {username: "alice", name: "Alice", role: "user", perms: "read", homedir: "/alice", password: oldHash},
+	})
+	// Warm the cache so the provider verifies the old hash, then change the
+	// stored hash behind its back to model an administrator reset landing
+	// between verification and the UPDATE.
+	if _, err := p.Find("alice"); err != nil {
+		t.Fatal(err)
+	}
+	d.mu.Lock()
+	d.rows["alice"][0].password = resetHash
+	d.mu.Unlock()
+
+	if _, err := p.ChangePassword("alice", "oldpass", "attackerpass"); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Fatalf("got %v, want ErrInvalidPassword", err)
+	}
+	d.mu.Lock()
+	got := d.rows["alice"][0].password
+	d.mu.Unlock()
+	if got != resetHash {
+		t.Error("concurrent administrator reset was overwritten")
+	}
+}
+
+func TestSetPasswordValidation(t *testing.T) {
+	p, _ := newFakeProvider(t, MySQL, nil)
+	if _, err := p.SetPassword("ghost", "newpassword"); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Errorf("unknown user: got %v", err)
+	}
+	if _, err := p.SetPassword("alice", ""); !errors.Is(err, auth.ErrInvalidPassword) {
+		t.Errorf("empty password: got %v", err)
+	}
+	if _, err := p.ChangePassword("ghost", "old", "new"); !errors.Is(err, auth.ErrUserNotFound) {
+		t.Errorf("unknown user: got %v", err)
 	}
 }
 

@@ -449,6 +449,83 @@ func (f *UsersFile) Update(oldUsername string, u *auth.User, password string) (*
 	return f.findLocked(u.Username)
 }
 
+// SetPassword replaces only the stored password, leaving every other field of
+// the account untouched. Callers that change a password must use this rather
+// than reading a User and writing it back through Update: a concurrent
+// administrator change would otherwise be overwritten by the stale snapshot.
+func (f *UsersFile) SetPassword(username, password string) (*auth.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if password == "" {
+		return nil, auth.ErrInvalidPassword
+	}
+	recs, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	id := findID(recs, username)
+	if id == "" {
+		return nil, auth.ErrUserNotFound
+	}
+	hash, err := HashPassword(password)
+	if err != nil {
+		return nil, err
+	}
+	rec := recs[id]
+	rec.Password = toPHPBcrypt(hash)
+	recs[id] = rec
+	if err := f.write(recs); err != nil {
+		return nil, err
+	}
+	return f.findLocked(username)
+}
+
+// ChangePassword verifies currentPassword and replaces only the stored
+// password in one lock-held read-modify-write. A concurrent password reset
+// makes the old currentPassword fail, so it cannot be undone by racing this
+// call.
+func (f *UsersFile) ChangePassword(username, currentPassword, newPassword string) (*auth.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if currentPassword == "" || newPassword == "" {
+		return nil, auth.ErrInvalidPassword
+	}
+	recs, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	id := findID(recs, username)
+	if id == "" {
+		return nil, auth.ErrUserNotFound
+	}
+	rec := recs[id]
+	if !VerifyPassword(currentPassword, rec.Password) {
+		return nil, auth.ErrInvalidPassword
+	}
+	hash, err := HashPassword(newPassword)
+	if err != nil {
+		return nil, err
+	}
+	rec.Password = toPHPBcrypt(hash)
+	recs[id] = rec
+	if err := f.write(recs); err != nil {
+		return nil, err
+	}
+	return f.findLocked(username)
+}
+
+// findID returns the record key for username, or "" when absent.
+func findID(recs map[string]Record, username string) string {
+	for id, r := range recs {
+		if r.Username == username {
+			return id
+		}
+	}
+	return ""
+}
+
 // Delete removes the user with the given username.
 func (f *UsersFile) Delete(username string) error {
 	f.mu.Lock()

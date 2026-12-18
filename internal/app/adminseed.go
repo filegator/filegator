@@ -69,9 +69,9 @@ func applyAdminPasswordSeed(users *jsonfile.UsersFile) (bool, error) {
 		if u.Role != auth.RoleAdmin || u.Username == "guest" {
 			continue
 		}
-		// Update rewrites only what changes when the password is the only
-		// field set, and it re-hashes with the PHP-compatible bcrypt prefix.
-		if _, err := users.Update(u.Username, u, raw); err != nil {
+		// SetPassword rewrites only the stored password and re-hashes with the
+		// PHP-compatible bcrypt prefix.
+		if _, err := users.SetPassword(u.Username, raw); err != nil {
 			return false, fmt.Errorf("%s: set password for %q: %w", adminPasswordEnv, u.Username, err)
 		}
 		applied++
