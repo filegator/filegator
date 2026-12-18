@@ -30,6 +30,7 @@ import { SORT_KEYS, nextDirection, sortEntries } from "../modules/sort.js";
 import { createTreeView, openFolderTree } from "../modules/tree.js";
 import { backEntry, isBack, parentOf } from "../modules/back_entry.js";
 import { openPermissions } from "../modules/permissions_dialog.js";
+import { downloadTarget } from "../modules/download_selection.js";
 import { isArchive, nameAction, rowActions } from "../modules/row_actions.js";
 import { closeRowMenu, onRowMenuChange, openRowMenu } from "../modules/row_menu.js";
 import { openEditor } from "./editor.js";
@@ -247,6 +248,12 @@ export function createBrowser({ onLogout, canShare = () => false }) {
       setVisible(btnUnzip, isSupportedArchive);
     }
 
+    // Download is a direct file request for one file, and a batch archive for
+    // a folder or several entries. Hide it when the user lacks the permission
+    // the chosen target requires.
+    const target = downloadTarget(selectedEntries(), can);
+    setVisible(btnBatch, Boolean(target));
+
     // Row checkboxes update themselves on change; only "select all" needs
     // recalculating here.
     selectAll.checked = count > 0 && count === total;
@@ -366,14 +373,25 @@ export function createBrowser({ onLogout, canShare = () => false }) {
     }
   }
 
-  /** Downloads the selection as one zip, streamed by the server. */
+  /** Returns the selected entries in listing order. */
+  function selectedEntries() {
+    return [...selected]
+      .map((path) => entriesByPath.get(path))
+      .filter(Boolean);
+  }
+
+  /** Downloads one file directly, or the selection as one zip archive. */
   function downloadSelection() {
-    if (!selected.size) {
+    const target = downloadTarget(selectedEntries(), can);
+    if (!target) {
       return;
     }
-    // The server streams the archive; it opens in a new tab so the listing
-    // stays put, as every other download does.
-    api.openDownload(api.batchUrl([...selected]));
+    // Downloads open in a new tab so the listing stays put.
+    if (target.kind === "file") {
+      api.openDownload(api.downloadUrl(target.path));
+    } else {
+      api.openDownload(api.batchUrl(target.paths));
+    }
   }
 
   function renderEntry(entry) {
@@ -1091,9 +1109,10 @@ export function createBrowser({ onLogout, canShare = () => false }) {
       setVisible(el("tree-panel"), false);
       setVisible(el("tree-backdrop"), false);
     }
-    // Zip/unzip need the zip permission; batch download needs its own.
+    // Zip/unzip need the zip permission; the selection Download button is
+    // shown per selection by syncSelection based on its target's permission.
     setVisible(btnZip, can("zip") && can("write"));
-    setVisible(btnBatch, can("batchdownload"));
+    setVisible(btnBatch, false);
     setVisible(btnBatchCopy, can("write"));
     setVisible(btnBatchMove, can("write"));
     // Deleting in bulk is destructive, so it needs the same write permission

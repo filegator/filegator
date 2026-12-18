@@ -628,10 +628,10 @@ func TestDownloadsOpenInANewTab(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The three download entry points: the name link, the row menu and the
-	// batch download.
-	if got := strings.Count(string(browserJS), "api.openDownload("); got != 3 {
-		t.Errorf("browser.js uses openDownload %d times, want 3 (name, row menu, batch)", got)
+	// The four download entry points: the name link, the row menu, selection
+	// of one file, and the selection batch archive.
+	if got := strings.Count(string(browserJS), "api.openDownload("); got != 4 {
+		t.Errorf("browser.js uses openDownload %d times, want 4 (name, row menu, one file, batch)", got)
 	}
 
 	// The gallery no longer renders its own Download link: Download is one of
@@ -704,6 +704,49 @@ func TestAPIClientUsesURL(t *testing.T) {
 // browser rebuilds it when the user changes, and app.js asks for both on
 // logout — including the URL, which would otherwise be restored on the next
 // show() and 404.
+func TestSelectionDownloadUsesDirectFileOrArchive(t *testing.T) {
+	read := func(name string) string {
+		t.Helper()
+		data, err := fs.ReadFile(frontendRoot(), name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+
+	module := read("js/modules/download_selection.js")
+	for _, want := range []string{
+		`entries.length === 1 && entries[0].type === "file"`,
+		`return can("download")`,
+		`{ kind: "file", path: entries[0].path }`,
+		`if (!can("download") || !can("batchdownload"))`,
+		`{ kind: "archive", paths: entries.map((entry) => entry.path) }`,
+	} {
+		if !strings.Contains(module, want) {
+			t.Errorf("download_selection.js missing %q", want)
+		}
+	}
+
+	browser := read("js/views/browser.js")
+	if !strings.Contains(browser, `import { downloadTarget } from "../modules/download_selection.js";`) {
+		t.Error("browser.js does not import downloadTarget")
+	}
+	if !strings.Contains(browser, "setVisible(btnBatch, Boolean(target));") {
+		t.Error("selection toolbar does not show Download based on the chosen target")
+	}
+	for _, want := range []string{
+		`api.openDownload(api.downloadUrl(target.path));`,
+		`api.openDownload(api.batchUrl(target.paths));`,
+	} {
+		if !strings.Contains(browser, want) {
+			t.Errorf("browser.js missing download branch %q", want)
+		}
+	}
+	if strings.Contains(browser, "api.batchUrl([...selected])") {
+		t.Error("selection Download still always uses the batch archive endpoint")
+	}
+}
+
 func TestTreeIsResetBetweenAccounts(t *testing.T) {
 	read := func(name string) string {
 		t.Helper()
