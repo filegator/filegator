@@ -149,6 +149,22 @@ func (s *Server) requirePermission(u *auth.User, perms ...auth.Permission) (stor
 // mapStorageError converts a storage error into a client-safe API error.
 func mapStorageError(err error) error { return httpx.MapStorageError(err) }
 
+// writeStorageError maps a storage failure for the client and logs any error
+// that is not a known storage sentinel, with the operation and target path, so
+// an unexpected filesystem failure is visible in the server log instead of
+// disappearing behind a generic 500.
+func (s *Server) writeStorageError(w http.ResponseWriter, r *http.Request, op, path string, err error) {
+	mapped := httpx.MapStorageError(err)
+	var coded *httpx.CodedError
+	if !errors.As(mapped, &coded) && s.Log != nil {
+		fields := logger.RequestFields(r)
+		fields["operation"] = op
+		fields["path"] = path
+		s.Log.Error(logger.EventServerError, "storage operation failed", fields)
+	}
+	WriteError(w, mapped)
+}
+
 // ListDir handles GET /api/files?path=/.
 func (s *Server) ListDir(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	fsys, err := s.requirePermission(u, auth.PermRead)
@@ -163,7 +179,7 @@ func (s *Server) ListDir(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 	entries, err := fsys.ReadDir(dir)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "read directory", dir, err)
 		return
 	}
 
@@ -198,7 +214,7 @@ func (s *Server) Stat(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 	e, err := fsys.Stat(p)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat", p, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, toEntry(e))
@@ -225,7 +241,7 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 	}
 	e, err := fsys.Stat(p)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat for download", p, err)
 		return
 	}
 	if e.IsDir {
@@ -274,7 +290,7 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys storage.
 
 	f, err := fsys.Open(p)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "open for download", p, err)
 		return
 	}
 	defer f.Close()

@@ -430,6 +430,29 @@ func TestListDirMissingHome(t *testing.T) {
 	}
 }
 
+func TestListDirPermissionDenied(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("cannot test permission errors as root")
+	}
+	e := newEnv(t)
+	e.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead)
+	session := e.login("alice", "pw-alice")
+
+	locked := filepath.Join(e.root.Dir(), "alice", "docs")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+	rec := e.do(http.MethodGet, "/api/files?path=/docs", "", session)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403 body %s", rec.Code, rec.Body)
+	}
+	if !strings.Contains(rec.Body.String(), `"message":"permission denied"`) {
+		t.Errorf("body = %s, want permission denied", rec.Body)
+	}
+}
+
 func TestDownload(t *testing.T) {
 	e := newEnv(t)
 	e.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead, auth.PermDownload)

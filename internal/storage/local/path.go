@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -11,6 +12,28 @@ import (
 
 	"github.com/filegator/filegator/internal/storage"
 )
+
+// mapFileError converts an OS filesystem error into a shared storage sentinel.
+// An error that matches none of the sentinels is logged with the operation and
+// path before it is returned, so an unexpected failure is visible in the
+// container log even though the client only gets a generic internal error.
+func mapFileError(op, path string, err error) error {
+	if err == nil {
+		return nil
+	}
+	switch {
+	case errors.Is(err, storage.ErrInsufficientStorage):
+		return err
+	case errors.Is(err, fs.ErrNotExist):
+		return storage.ErrNotFound
+	case errors.Is(err, fs.ErrExist):
+		return storage.ErrExists
+	case errors.Is(err, fs.ErrPermission):
+		return storage.ErrPermission
+	}
+	log.Printf("storage: %s %s: %v", op, path, err)
+	return err
+}
 
 // view holds the constraints shared by Root and Scope.
 type view struct {
@@ -78,6 +101,9 @@ func (v view) resolve(p string) (string, string, error) {
 func (v view) realWithin(abs string) (string, error) {
 	real, err := filepath.EvalSymlinks(abs)
 	if err != nil {
+		if errors.Is(err, fs.ErrPermission) {
+			return "", storage.ErrPermission
+		}
 		if !errors.Is(err, fs.ErrNotExist) {
 			return "", storage.ErrInvalidPath
 		}
@@ -85,7 +111,13 @@ func (v view) realWithin(abs string) (string, error) {
 		// can be created safely.
 		parent, perr := filepath.EvalSymlinks(filepath.Dir(abs))
 		if perr != nil {
-			return "", storage.ErrNotFound
+			if errors.Is(perr, fs.ErrPermission) {
+				return "", storage.ErrPermission
+			}
+			if errors.Is(perr, fs.ErrNotExist) {
+				return "", storage.ErrNotFound
+			}
+			return "", mapFileError("resolve parent", filepath.Dir(abs), perr)
 		}
 		if !withinRoot(v.real, parent) {
 			return "", v.outside()
@@ -106,10 +138,7 @@ func (v view) Stat(p string) (*storage.Entry, error) {
 	}
 	info, err := os.Lstat(abs)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, storage.ErrNotFound
-		}
-		return nil, err
+		return nil, mapFileError("stat", abs, err)
 	}
 	return toEntry(clean, info), nil
 }
@@ -122,10 +151,7 @@ func (v view) ReadDir(dir string) ([]*storage.Entry, error) {
 	}
 	items, err := os.ReadDir(abs)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, storage.ErrNotFound
-		}
-		return nil, err
+		return nil, mapFileError("read directory", abs, err)
 	}
 	entries := make([]*storage.Entry, 0, len(items))
 	for _, item := range items {
@@ -153,10 +179,7 @@ func (v view) Open(p string) (io.ReadCloser, error) {
 	}
 	f, err := os.Open(abs)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, storage.ErrNotFound
-		}
-		return nil, err
+		return nil, mapFileError("open", abs, err)
 	}
 	return f, nil
 }
@@ -172,13 +195,8 @@ func (v view) Create(p string) (io.WriteCloser, error) {
 	// overwritten — that race is exactly what two concurrent uploads of the
 	// same name produce.
 	f, err := os.OpenFile(abs, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return nil, storage.ErrNotFound
-	case errors.Is(err, fs.ErrExist):
-		return nil, storage.ErrExists
-	case err != nil:
-		return nil, err
+	if err != nil {
+		return nil, mapFileError("create", abs, err)
 	}
 	return f, nil
 }
@@ -191,10 +209,7 @@ func (v view) OpenWrite(p string) (io.WriteCloser, error) {
 	}
 	f, err := os.OpenFile(abs, os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return nil, storage.ErrNotFound
-		}
-		return nil, err
+		return nil, mapFileError("open for writing", abs, err)
 	}
 	return f, nil
 }
@@ -206,13 +221,7 @@ func (v view) Mkdir(p string) error {
 		return err
 	}
 	if err := os.Mkdir(abs, 0o755); err != nil {
-		if errors.Is(err, fs.ErrExist) {
-			return storage.ErrExists
-		}
-		if errors.Is(err, fs.ErrNotExist) {
-			return storage.ErrNotFound
-		}
-		return err
+		return mapFileError("mkdir", abs, err)
 	}
 	return nil
 }
@@ -247,7 +256,7 @@ func (v view) MkdirAll(p string) error {
 			return err
 		}
 	}
-	return os.MkdirAll(abs, 0o755)
+	return mapFileError("mkdir all", abs, os.MkdirAll(abs, 0o755))
 }
 
 // Rename moves src to dst, refusing to replace an existing target.
@@ -264,10 +273,7 @@ func (v view) Rename(src, dst string) error {
 		return storage.ErrExists
 	}
 	if err := os.Rename(absSrc, absDst); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return storage.ErrNotFound
-		}
-		return err
+		return mapFileError("rename", absSrc, err)
 	}
 	return nil
 }
@@ -319,7 +325,7 @@ func (v view) Remove(p string) error {
 		return v.outside()
 	}
 	if err := os.RemoveAll(abs); err != nil {
-		return err
+		return mapFileError("remove", abs, err)
 	}
 	return nil
 }
@@ -342,10 +348,7 @@ func (v view) Chmod(p string, mode fs.FileMode) error {
 		return v.outside()
 	}
 	if err := os.Chmod(abs, mode.Perm()); err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return storage.ErrNotFound
-		}
-		return err
+		return mapFileError("chmod", abs, err)
 	}
 	return nil
 }
@@ -363,20 +366,17 @@ func (v view) copyTree(src, dst string, budget *int64) error {
 	}
 	info, err := os.Lstat(src)
 	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			return storage.ErrNotFound
-		}
-		return err
+		return mapFileError("stat for copy", src, err)
 	}
 	if !info.IsDir() {
 		return copyFile(src, dst, info, budget)
 	}
 	if err := os.Mkdir(dst, info.Mode().Perm()|0o700); err != nil {
-		return err
+		return mapFileError("mkdir for copy", dst, err)
 	}
 	items, err := os.ReadDir(src)
 	if err != nil {
-		return err
+		return mapFileError("read directory for copy", src, err)
 	}
 	for _, item := range items {
 		if err := v.copyTree(filepath.Join(src, item.Name()), filepath.Join(dst, item.Name()), budget); err != nil {
@@ -394,13 +394,13 @@ func copyFile(src, dst string, info fs.FileInfo, budget *int64) error {
 	}
 	in, err := os.Open(src)
 	if err != nil {
-		return err
+		return mapFileError("open source for copy", src, err)
 	}
 	defer in.Close()
 
 	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, info.Mode().Perm())
 	if err != nil {
-		return err
+		return mapFileError("create copy", dst, err)
 	}
 	var writer io.Writer = out
 	if budget != nil {
@@ -408,9 +408,9 @@ func copyFile(src, dst string, info fs.FileInfo, budget *int64) error {
 	}
 	if _, err := io.Copy(writer, in); err != nil {
 		out.Close()
-		return err
+		return mapFileError("copy data", dst, err)
 	}
-	return out.Close()
+	return mapFileError("close copy", dst, out.Close())
 }
 
 // budgetWriter stops a copy before it writes past the space it was allowed.

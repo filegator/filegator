@@ -126,7 +126,7 @@ func (s *Server) CreateShare(w http.ResponseWriter, r *http.Request, u *auth.Use
 	}
 	entry, err := fsys.Stat(clean)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat share target", clean, err)
 		return
 	}
 	if entry.IsDir {

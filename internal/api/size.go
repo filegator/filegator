@@ -36,7 +36,7 @@ func (s *Server) FolderSize(w http.ResponseWriter, r *http.Request, u *auth.User
 	}
 	entry, err := fsys.Stat(p)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat for size", p, err)
 		return
 	}
 	if !entry.IsDir {
@@ -55,7 +55,7 @@ func (s *Server) FolderSize(w http.ResponseWriter, r *http.Request, u *auth.User
 			"calculating the folder size took too long"))
 		return
 	default:
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "read directory for size", p, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, SizeResponse{Path: p, Size: total})

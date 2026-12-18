@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -66,6 +67,31 @@ func findEvent(records []map[string]any, name string) map[string]any {
 		}
 	}
 	return nil
+}
+
+func TestLogsUnexpectedStorageError(t *testing.T) {
+	e, path := logEnv(t)
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/api/files?path=/docs", nil)
+	r.RemoteAddr = "127.0.0.1:12345"
+
+	e.srv.writeStorageError(rec, r, "read directory", "/docs", errors.New("disk exploded"))
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	record := findEvent(events(t, path), logger.EventServerError)
+	if record == nil {
+		t.Fatal("unexpected storage error was not logged")
+	}
+	if record["operation"] != "read directory" {
+		t.Errorf("operation = %v", record["operation"])
+	}
+	if record["path"] != "/docs" {
+		t.Errorf("path = %v", record["path"])
+	}
+	if record["level"] != "ERROR" {
+		t.Errorf("level = %v, want ERROR", record["level"])
+	}
 }
 
 func TestLogsSuccessfulLogin(t *testing.T) {

@@ -122,25 +122,25 @@ func (s *Server) Zip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 
 	dst, err := fsys.Create(target)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "create archive", target, err)
 		return
 	}
 	dst = budget.wrap(dst)
 	if _, err := io.Copy(dst, tmp); err != nil {
 		dst.Close()
 		fsys.Remove(target)
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "write archive", target, err)
 		return
 	}
 	if err := dst.Close(); err != nil {
 		fsys.Remove(target)
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "close archive", target, err)
 		return
 	}
 
 	entry, err := fsys.Stat(target)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat archive", target, err)
 		return
 	}
 	s.logEvent(r, u, logger.EventZip, "archive created",
@@ -172,7 +172,7 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 
 	entry, err := fsys.Stat(req.Path)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat archive to extract", req.Path, err)
 		return
 	}
 	if entry.IsDir {
@@ -188,7 +188,7 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	// and storage backends only offer a stream.
 	src, err := fsys.Open(req.Path)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "open archive to extract", req.Path, err)
 		return
 	}
 	defer src.Close()
@@ -257,7 +257,7 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		return
 	}
 	if err := fsys.MkdirAll(target); err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "create extraction folder", target, err)
 		return
 	}
 

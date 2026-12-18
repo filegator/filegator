@@ -112,7 +112,7 @@ func (r *Root) EnsureDir(p string) error {
 	if _, err := r.realWithin(existing); err != nil {
 		return err
 	}
-	return os.MkdirAll(abs, 0o755)
+	return mapFileError("mkdir all", abs, os.MkdirAll(abs, 0o755))
 }
 
 // Scope is a user's confined view of the storage.

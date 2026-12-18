@@ -125,12 +125,12 @@ func (s *Server) Mkdir(w http.ResponseWriter, r *http.Request, u *auth.User, fsy
 		return
 	}
 	if err := fsys.Mkdir(target); err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "mkdir", target, err)
 		return
 	}
 	e, err := fsys.Stat(target)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat after mkdir", target, err)
 		return
 	}
 	s.logEvent(r, u, logger.EventFileCreated, "folder created",
@@ -166,7 +166,7 @@ func (s *Server) Create(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 	}
 	f, err := fsys.Create(target)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "create", target, err)
 		return
 	}
 	if err := f.Close(); err != nil {
@@ -175,7 +175,7 @@ func (s *Server) Create(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 	}
 	e, err := fsys.Stat(target)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat after create", target, err)
 		return
 	}
 	s.logEvent(r, u, logger.EventFileCreated, "file created",
@@ -206,12 +206,12 @@ func (s *Server) Rename(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 		return
 	}
 	if err := fsys.Rename(req.From, to); err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "rename", req.From, err)
 		return
 	}
 	e, err := fsys.Stat(to)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat after rename", to, err)
 		return
 	}
 	s.logEvent(r, u, logger.EventFileRenamed, "entry renamed or moved",
@@ -256,12 +256,12 @@ func (s *Server) Move(w http.ResponseWriter, r *http.Request, u *auth.User, fsys
 			return
 		}
 		if err := fsys.Rename(src, dst); err != nil {
-			WriteError(w, mapStorageError(err))
+			s.writeStorageError(w, r, "move", src, err)
 			return
 		}
 		e, err := fsys.Stat(dst)
 		if err != nil {
-			WriteError(w, mapStorageError(err))
+			s.writeStorageError(w, r, "stat after move", dst, err)
 			return
 		}
 		moved = append(moved, toEntry(e))
@@ -328,12 +328,12 @@ func (s *Server) Copy(w http.ResponseWriter, r *http.Request, u *auth.User, fsys
 			// The destination is new (or was removed by "replace"), so a
 			// failed copy must not leave a partial tree behind.
 			fsys.Remove(dst)
-			WriteError(w, mapStorageError(copyErr))
+			s.writeStorageError(w, r, "copy", src, copyErr)
 			return
 		}
 		e, err := fsys.Stat(dst)
 		if err != nil {
-			WriteError(w, mapStorageError(err))
+			s.writeStorageError(w, r, "stat after copy", dst, err)
 			return
 		}
 		copied = append(copied, toEntry(e))
@@ -361,7 +361,7 @@ func (s *Server) Delete(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 	}
 	for _, p := range req.Paths {
 		if err := fsys.Remove(p); err != nil {
-			WriteError(w, mapStorageError(err))
+			s.writeStorageError(w, r, "remove", p, err)
 			return
 		}
 	}
@@ -405,13 +405,13 @@ func (s *Server) Chmod(w http.ResponseWriter, r *http.Request, u *auth.User, fsy
 		}
 		if applyToListed {
 			if err := fsys.Chmod(p, mode); err != nil {
-				WriteError(w, mapStorageError(err))
+				s.writeStorageError(w, r, "chmod", p, err)
 				return
 			}
 		}
 		if recursive != "" {
 			if err := chmodTree(fsys, p, mode, recursive); err != nil {
-				WriteError(w, mapStorageError(err))
+				s.writeStorageError(w, r, "chmod tree", p, err)
 				return
 			}
 		}
@@ -496,22 +496,22 @@ func (s *Server) Save(w http.ResponseWriter, r *http.Request, u *auth.User, fsys
 	// of creating: Create is exclusive now, which would refuse every save.
 	f, err := fsys.OpenWrite(req.Path)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "open for save", req.Path, err)
 		return
 	}
 	out := budget.wrap(f)
 	if _, err := io.WriteString(out, req.Content); err != nil {
 		f.Close()
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "write", req.Path, err)
 		return
 	}
 	if err := out.Close(); err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "close after save", req.Path, err)
 		return
 	}
 	e, err := fsys.Stat(req.Path)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, "stat after save", req.Path, err)
 		return
 	}
 	s.logEvent(r, u, logger.EventFileSaved, "file saved",
