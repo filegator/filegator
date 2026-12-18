@@ -281,12 +281,12 @@ directions — a new default must be added there in the same change. The options
 inside `sftp`, `s3`, `ldap` and `sql` are exempt from that check because their
 own pages document them; the example still has to name each backend.
 
-A first start records what it created as **startup notes** — the configuration
-file, the storage folder, the users file copied from the sample — and the
-cases it could not resolve: a read-only configuration, a users file that cannot
-be created. They appear in the notice bar for administrators and are empty on a
-warm start. Because they travel in `/api/config`, a note must never name a
-configured users file.
+A first start logs what it created — the configuration file, the storage folder,
+the users file copied from the sample — and logs warnings for the cases it could
+not resolve: a read-only configuration, a users file that cannot be created.
+Warm starts log no creation lines. The administrator notice bar is reserved for
+current status such as the default password and a read-only configuration or
+users file, not for startup history.
 
 The first start is a **decision**: the binary asks before creating anything, and
 `-init` creates without asking. Answering no, or having no terminal and no

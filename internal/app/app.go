@@ -44,9 +44,6 @@ type App struct {
 	// logLevel is the level the logger was built with, so a settings change
 	// only rebuilds the logger when the level actually differs.
 	logLevel atomic.Value
-	// startup records what this start created or could not resolve, shown to
-	// administrators in the interface (see startup_notes.go).
-	startup *StartupLog
 }
 
 // New builds an application from a configuration store.
@@ -81,12 +78,7 @@ func New(cfg *config.Store, basePath string) (*App, error) {
 		staleFrontend: staleVersion,
 		ctx:           ctx,
 		cancel:        cancel,
-		startup:       &StartupLog{},
 	}
-	// How the configuration was found decides what an operator sees in the
-	// interface: a missing file on a writable volume is created by the session
-	// key below, which is a very different situation from a read-only one.
-	a.startup.RecordConfigSource(cfg)
 	a.router.SetBasePath(router.NormalizeBasePath(basePath))
 	if err := a.initAPI(); err != nil {
 		cancel()
@@ -128,16 +120,8 @@ func (a *App) initAPI() error {
 			// be created.
 			log.Printf("warning: cannot save the session key in %s: %s; sessions will not survive a restart",
 				a.config.Path(), readOnlyReason(a.config))
-			a.startup.add(noteWarning, "config.no_session_key",
-				"Cannot save the session key in "+a.config.Path()+": "+readOnlyReason(a.config)+
-					". Every restart signs everybody out.")
 		} else if !hadFile {
 			log.Printf("created %s with a new session key", a.config.Path())
-			// The "missing" note from the start of New is resolved: replace it
-			// with what actually happened, so the admin sees one line, not two.
-			a.startup.removeKey("config.missing")
-			a.startup.add(noteInfo, "config.created",
-				"Created "+a.config.Path()+" with a new session key.")
 		}
 		cfg = a.config.Get()
 	}
@@ -172,9 +156,6 @@ func (a *App) initAPI() error {
 			// be verified after a restart.
 			log.Printf("warning: cannot save the sharing key in %s: %s; share links will not survive a restart",
 				a.config.Path(), readOnlyReason(a.config))
-			a.startup.add(noteWarning, "sharing.key_unsaved",
-				"Cannot save the sharing key in "+a.config.Path()+": "+readOnlyReason(a.config)+
-					". Share links will stop working after a restart.")
 		}
 		cfg = a.config.Get()
 	}
@@ -204,12 +185,12 @@ func (a *App) initAPI() error {
 	if err != nil {
 		return err
 	}
-	root, err := openStorage(cfg.Storage, a.startup)
+	root, err := openStorage(cfg.Storage)
 	if err != nil {
 		return err
 	}
 
-	users, err := openAuth(cfg.Auth, a.startup)
+	users, err := openAuth(cfg.Auth)
 	if err != nil {
 		return err
 	}
@@ -222,7 +203,6 @@ func (a *App) initAPI() error {
 		IPFilter: ipFilter,
 	}
 	a.api.SetUsers(users)
-	a.api.SetStartupNotes(a.startup.Notes)
 	// Signed handoffs from other applications. The endpoint only answers when
 	// at least one application is configured.
 	a.api.SSO = sso.NewVerifier()

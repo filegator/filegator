@@ -6,7 +6,6 @@ import (
 
 	"github.com/filegator/filegator/internal/api/httpx"
 
-	"github.com/filegator/filegator/internal/api"
 	"github.com/filegator/filegator/internal/config"
 	"github.com/filegator/filegator/internal/logger"
 	"github.com/filegator/filegator/internal/router"
@@ -243,8 +242,6 @@ type SystemStatus struct {
 	StorageChmod bool `json:"storage_chmod"`
 	// StorageServerBrowse reports whether the admin can pick a local folder.
 	StorageServerBrowse bool `json:"storage_server_browse"`
-	// StartupNotes describes what this start created or could not resolve.
-	StartupNotes []api.StartupNote `json:"startup_notes,omitempty"`
 }
 
 // Status handles GET /api/admin/status.
@@ -270,6 +267,5 @@ func (h *Handler) Status(w http.ResponseWriter, r *http.Request, _ router.Params
 		AuthChangePassword:      authCaps.ChangePassword,
 		StorageChmod:            storageCaps.Chmod,
 		StorageServerBrowse:     storageCaps.ServerBrowse,
-		StartupNotes:            h.Core.StartupNotes(),
 	})
 }

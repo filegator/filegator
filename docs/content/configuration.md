@@ -370,14 +370,13 @@ first start with the configuration inside it.
 ## What a first start creates
 
 A binary started in an empty folder needs nothing prepared: it creates what it
-needs — **after asking** — and **tells the administrator what it did**. The
-notes appear in the notice bar on the next sign-in and name every path involved:
+needs — **after asking** — and **logs what it did** at startup:
 
-| What | When | Note |
-|------|------|------|
-| `config.json` | the first start was allowed and the file is missing, written with a new session key | "Created … with a new session key" |
-| the storage root (`repository/`) | it does not exist | "Created the storage folder …" |
-| the users file | it is missing and `users.json.sample` is next to it | "Created private/users.json with the default accounts" |
+| What | When | Log message |
+|------|------|-------------|
+| `config.json` | the first start was allowed and the file is missing, written with a new session key | "created … with a new session key" |
+| the storage root (`repository/`) | it does not exist | "created the storage folder …" |
+| the users file | it is missing and `users.json.sample` is next to it | "created … from the sample template" |
 | — | the users file cannot be created | *warning*: the built-in accounts are in use and nothing is saved to disk |
 | — | the configuration cannot be written | *warning*: settings are lost on restart |
 
@@ -385,8 +384,8 @@ Nothing is created without consent: the first start in an empty folder asks
 first, and `-init` answers in advance. Answering no creates nothing and stops the
 start — see [Installing]({{< ref "install.md" >}}). A missing `config.json` on a
 **read-only** folder is not an error: the server runs on the built-in defaults
-and the note says why the file is absent. On a folder that has run before, no
-notes appear — they describe the current start, not the history of the instance.
+and logs why the file is absent. On a folder that has run before, no creation
+messages are logged.
 
 One file is enough. The configuration is written **once, on the first start
 that was allowed**, so the second start finds everything in place, and a missing

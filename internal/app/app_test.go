@@ -104,9 +104,6 @@ func TestSessionKeyIsWrittenWithoutAnEarlierUpdate(t *testing.T) {
 	if reloaded.Get().Security.SessionKey == "" {
 		t.Error("the created file has no session key")
 	}
-	if !hasNote(a.startup.Notes(), "config.created") {
-		t.Error("the first start should be reported as having created the file")
-	}
 }
 
 func newTestApp(t *testing.T) *App {

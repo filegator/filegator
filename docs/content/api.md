@@ -427,26 +427,6 @@ settings, but they are lost on restart: a save from the admin area then answers
 Changing the storage root or the auth provider behaves the same way — the switch
 applies to the running server, the call is refused.
 
-`startup_notes` describes what **this start** of the server created or could not
-resolve, for example:
-
-```json
-{
-  "startup_notes": [
-    {
-      "kind": "info",
-      "key": "users.created",
-      "text": "Created private/users.json with the default accounts (admin and guest). The default password is published: change it on Users."
-    }
-  ]
-}
-```
-
-They are shown in the notice bar to administrators, and are empty on a server
-that has been running for a while. The text is written by the server, so it is
-in English and names the paths involved; a configured users file is never named
-here.
-
 ## Administration
 
 These routes require an administrator session. `POST` also requires the CSRF

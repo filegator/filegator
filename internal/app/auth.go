@@ -13,10 +13,10 @@ import (
 )
 
 // openAuth builds the auth provider selected by the configuration.
-func openAuth(cfg config.Auth, notes *StartupLog) (auth.Provider, error) {
+func openAuth(cfg config.Auth) (auth.Provider, error) {
 	switch cfg.Type {
 	case "", config.AuthTypeJSON:
-		return openUsersFile(cfg, notes)
+		return openUsersFile(cfg)
 	case config.AuthTypeMySQL:
 		provider, err := sqlprovider.New(cfg.SQL, sqlprovider.MySQL)
 		if err != nil {
@@ -45,37 +45,20 @@ func openAuth(cfg config.Auth, notes *StartupLog) (auth.Provider, error) {
 
 // openUsersFile prepares the JSON users provider: it materialises the file
 // from the shipped sample on first run and refuses a read-only store.
-//
-// notes records what was created, so the administrator sees it in the
-// interface rather than only in a startup log nobody was watching.
-func openUsersFile(cfg config.Auth, notes *StartupLog) (auth.Provider, error) {
+func openUsersFile(cfg config.Auth) (auth.Provider, error) {
 	users := jsonfile.NewUsersFile(cfg.UsersFile)
 
 	if created, err := users.EnsureFromTemplate(cfg.UsersFile + ".sample"); err != nil {
 		if os.IsNotExist(err) {
 			log.Printf("warning: no %s.sample found; using built-in default accounts", cfg.UsersFile)
-			notes.add(noteWarning, "users.builtin",
-				"No users file could be created from the sample: the built-in default accounts are in use and are not saved to disk.")
 		} else {
 			// A read-only volume must not stop the server: fall back to the
 			// built-in defaults so administrators can still sign in.
 			log.Printf("warning: cannot create %s: %v", cfg.UsersFile, err)
-			notes.add(noteWarning, "users.unwritable",
-				"The users file could not be created ("+err.Error()+"); the built-in default accounts are in use for this run only.")
 		}
 	} else if created {
 		log.Printf("created %s from the sample template (default login: admin / %s)",
 			cfg.UsersFile, jsonfile.DefaultAdminPassword)
-		// The configured users file is one of the things the public
-		// configuration must never name, so the path is only mentioned when
-		// it is the default the docs already print.
-		where := cfg.UsersFile
-		if where != config.DefaultUsersFile {
-			where = config.DefaultUsersFile
-		}
-		notes.add(noteInfo, "users.created",
-			"Created "+where+" with the default accounts (admin and guest). "+
-				"The default password is published: change it on Users.")
 	}
 
 	// A read-only users file is fatal: password and permission changes would

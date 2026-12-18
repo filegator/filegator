@@ -38,23 +38,6 @@ export function noticesFor(status) {
 }
 
 /**
- * Builds the notices for what this start created or could not resolve.
- *
- * These arrive only from the admin-only status endpoint, because the notes name
- * absolute paths; regular visitors never see them.
- */
-export function startupNotices(notes) {
-  const items = [];
-  for (const note of notes || []) {
-    if (!note || !note.text) {
-      continue;
-    }
-    items.push({ kind: note.kind === "warning" ? "warning" : "info", text: note.text });
-  }
-  return items;
-}
-
-/**
  * Creates the global notice bar.
  *
  * options:
@@ -115,9 +98,7 @@ export function createNotices({ onChangePassword, user: initialUser }) {
         render();
         return;
       }
-      // Start-up notices come first: they describe the state of the server,
-      // while the rest are settings the administrator can change here.
-      current = [...startupNotices(status.startup_notes), ...noticesFor(status)];
+      current = noticesFor(status);
       if (status.default_admin_password && onChangePassword) {
         const password = current.find((n) => n.key === "default_admin_password");
         if (password) {

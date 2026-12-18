@@ -246,12 +246,10 @@ Follow the surrounding style. These are patterns already used throughout:
   still name each backend, as `{}` if need be. `config.json` is strict JSON with
   no comment support, so the block never carries comments; explanations go in
   the prose around it.
-- A first start records what it created or could not resolve as **startup
-  notes** (`internal/app/startup_notes.go`): the configuration file, the storage
-  folder, the users file copied from the sample, and the read-only cases. They
-  travel in `/api/config`, are shown in the notice bar to administrators, and
-  are empty on a warm start. A note that will be in that public payload must
-  never name a configured users file: `TestPublicConfigOmitsSecrets` fails.
+- A first start logs what it created or could not resolve: the configuration
+  file, the storage folder, the users file copied from the sample, and the
+  read-only cases. The log line must never name a configured users file;
+  `TestPublicConfigOmitsSecrets` guards the public configuration payload.
 - **The first start is a decision, not a side effect.** A binary in an empty
   folder must not create folders behind the operator's back: it asks on the
   terminal (default: no), and `-init` answers yes up front. There is **no flag
@@ -279,7 +277,7 @@ Follow the surrounding style. These are patterns already used throughout:
 - `private/` and `repository/` are created as needed **once the first start is
   allowed**, so a binary started in an empty folder works on the first run. That
   is also what makes a wrong `-config` path look like a working instance: the
-  startup notes are how the administrator finds out.
+  startup log names the paths it created or resolved.
 
 ## Containers
 

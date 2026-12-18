@@ -29,10 +29,7 @@ func LocalRoot(cfg config.Storage) string {
 // Only the local backend is writable through the admin UI at runtime; a remote
 // backend is chosen in the configuration file, so its connection settings live
 // there rather than in a path picker.
-//
-// notes records a root that had to be created, since an unexpected storage
-// folder is the first thing that looks wrong on a fresh install.
-func openStorage(cfg config.Storage, notes *StartupLog) (storage.Storage, error) {
+func openStorage(cfg config.Storage) (storage.Storage, error) {
 	switch cfg.Type {
 	case "", config.StorageTypeLocal:
 		abs, err := filepath.Abs(cfg.Root)
@@ -41,11 +38,8 @@ func openStorage(cfg config.Storage, notes *StartupLog) (storage.Storage, error)
 		}
 		// Checked before opening: local.NewRoot creates the folder, so
 		// afterwards there is no way to tell whether it was there already.
-		_, statErr := os.Stat(abs)
-		if os.IsNotExist(statErr) {
-			notes.add(noteInfo, "storage.created",
-				"Created the storage folder "+abs+". If that is not where your files are, "+
-					"set the right one on Repository.")
+		if _, statErr := os.Stat(abs); os.IsNotExist(statErr) {
+			log.Printf("created the storage folder %s", abs)
 		}
 		return local.NewRoot(cfg.Root)
 	case config.StorageTypeS3:

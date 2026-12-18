@@ -68,54 +68,28 @@ func (r InitRequest) NeedsInit() bool {
 
 // Describe lists what will be created, one per line, for the prompt and the log.
 func (r InitRequest) Describe() []string {
-	return r.lines(true)
+	return r.lines()
 }
 
-// StartupNote turns the request into the note an administrator sees when the
-// first start was declined. Nothing was created yet, so the note says what a
-// later save will create; a declined start is not a broken one.
-//
-// A configured users file is one of the things /api/config must never name, so
-// the note says "the users file" and leaves the path to the log.
-func (r InitRequest) StartupNote() (key string, paths []string) {
-	lines := r.lines(false)
-	if len(lines) == 0 {
-		lines = []string{"startup files"}
-	}
-	return "init.declined", lines
-}
-
-// lines lists what is missing. With detail it also names the configuration and
-// users file paths, which belong in the prompt and the log but not in a note
-// that is served to the browser.
-func (r InitRequest) lines(detail bool) []string {
+// lines lists what is missing, naming the paths the operator is about to create.
+func (r InitRequest) lines() []string {
 	var lines []string
-	configPath := r.ConfigPath
-	usersPath := r.UsersFile
-	if !detail {
-		configPath = "the configuration file"
-		usersPath = "the users file"
-	}
 	if _, err := os.Stat(r.ConfigPath); errors.Is(err, os.ErrNotExist) {
-		lines = append(lines, configPath+" (with a new session key)")
+		lines = append(lines, r.ConfigPath+" (with a new session key)")
 	}
 	if _, err := os.Stat(filepath.Dir(r.ConfigPath)); errors.Is(err, os.ErrNotExist) {
 		lines = append(lines, "the folder "+filepath.Dir(r.ConfigPath))
 	}
 	if _, err := os.Stat(r.UsersFile); errors.Is(err, os.ErrNotExist) {
 		if _, err := os.Stat(r.UsersFile + ".sample"); err == nil {
-			lines = append(lines, usersPath+" (copied from its .sample template)")
+			lines = append(lines, r.UsersFile+" (copied from its .sample template)")
 		} else if !containsPrefix(lines, "the folder "+filepath.Dir(r.UsersFile)) {
 			lines = append(lines, "the folder "+filepath.Dir(r.UsersFile))
 		}
 	}
 	if r.StorageRoot != "" {
 		if _, err := os.Stat(r.StorageRoot); errors.Is(err, os.ErrNotExist) {
-			if detail {
-				lines = append(lines, "the storage folder "+r.StorageRoot)
-			} else {
-				lines = append(lines, "the storage folder")
-			}
+			lines = append(lines, "the storage folder "+r.StorageRoot)
 		}
 	}
 	if len(lines) == 0 {
