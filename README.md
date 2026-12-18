@@ -110,6 +110,8 @@ If you discover a security vulnerability, please report it privately via GitHub 
 
 https://github.com/filegator/filegator/security/advisories
 
+Read [SECURITY.md](SECURITY.md) for the security model, what reports qualify for an advisory or CVE, and what to include in a report.
+
 ## License
 
 Copyright (c) 2026 [Milos Stojanovic](https://github.com/alcalbg) and contributors.

@@ -1,6 +1,6 @@
 # Code of Conduct
 
-Any violations of the code of conduct may be reported to Milos Stojanovic (alcalbg@gmail.com):
+Any violations of the code of conduct may be reported to Milos Stojanovic (milos@interactive32.com):
 
 - Participants will be tolerant of opposing views.
 - Participants must ensure that their language and actions are free of personal attacks and disparaging personal remarks.
