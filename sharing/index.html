@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sharing — FileGator</title>
+<meta name="description" content="FileGator can create public links to single files. A link works without an account until it expires, and nothing about it is stored on the server: the token carries the file path, the expiry and the sharer&#39;s display name. That keeps the feature database-free, but it also shapes what it can and cannot do, so the limits are listed below.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a class="active" aria-current="page" href="../sharing/index.html">Sharing</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>FileGator can create <strong>public links to single files</strong>. A link works without an
+account until it expires, and nothing about it is stored on the server: the
+token carries the file path, the expiry and the sharer&#39;s display name. That
+keeps the feature database-free, but it also shapes what it can and cannot do,
+so the limits are listed below.</p>
+<p>Sharing is <strong>off by default</strong>.</p>
+<h2 id="turning-it-on">Turning it on</h2>
+<p>Open <strong>Admin → Sharing</strong>:</p>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Setting</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Enable file sharing</strong></td><td>The switch. When off, the Share action is hidden and every existing link answers <code>404</code></td></tr>
+<tr><td><strong>Who can create sharing links</strong></td><td><strong>Administrators only</strong>, or <strong>Administrators and users</strong>. A user also needs the <code>download</code> permission</td></tr>
+<tr><td><strong>Link lifetime (days)</strong></td><td>How long every <strong>new</strong> link stays valid</td></tr>
+</tbody>
+</table>
+</div>
+<p>Saving with sharing enabled for the first time generates a <strong>sharing key</strong>.
+The key is stored in <code>config.json</code>, is never returned by an API, and is
+separate from the session key: rotating it ends links, not sessions.</p>
+<h2 id="creating-a-link">Creating a link</h2>
+<p>In the file browser, open a file&#39;s <strong>⋯</strong> menu and choose <strong>Share</strong>. The link is
+copied to the clipboard and a confirmation appears. No dialog is needed: the
+lifetime is the administrator&#39;s setting and applies to every link.</p>
+<p>If the browser cannot use the clipboard (an installation served over plain
+HTTP, for example), a dialog shows the link so it can be copied by hand.</p>
+<p>The copied URL uses the address the sharer is browsing. An administrator who
+opens FileGator on an internal hostname creates links on that hostname; share
+from the public address if the link is meant for someone outside.</p>
+<h2 id="what-the-recipient-sees">What the recipient sees</h2>
+<p>The link opens a small page with:</p>
+<ul>
+<li>the file name, size and modification time;</li>
+<li><strong>Shared by</strong> the sharer&#39;s display name;</li>
+<li>when the link expires;</li>
+<li>a <strong>Download</strong> button, or <strong>View</strong> and <strong>Download</strong> for types listed in <code>download_inline</code> (PDFs and images by default). View opens the file in the tab; Download saves it under its name.</li>
+</ul>
+<p>An expired link says so. An invalid, rotated or wrong-storage link answers the
+same <code>404</code> as an unknown one. A file deleted after the link was created shows
+&#34;the file is no longer available&#34;.</p>
+<h2 id="revoking-links">Revoking links</h2>
+<p>There is <strong>no per-link revocation and no list of active links</strong>. The key is the
+only state, which is what keeps the feature free of a database.</p>
+<ul>
+<li><strong>Rotate key</strong> replaces the key and invalidates <strong>every</strong> existing link immediately. Sessions are not affected; users stay signed in.</li>
+<li><strong>Disabling</strong> file sharing clears the key, so re-enabling cannot revive links that were already handed out.</li>
+<li><strong>Changing the lifetime</strong> affects new links only. Existing links keep the expiry they were created with.</li>
+</ul>
+<p>An administrator who needs one link to stop should rotate the key and let the
+recipients ask for a new one.</p>
+<h2 id="who-can-share">Who can share</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Account</th><th>Can create a link</th></tr></thead>
+<tbody>
+<tr><td>Administrator</td><td>Yes, whenever sharing is enabled</td></tr>
+<tr><td>User with <code>download</code></td><td>Yes, when <strong>Administrators and users</strong> is selected</td></tr>
+<tr><td>User without <code>download</code></td><td>No</td></tr>
+<tr><td>Guest / anonymous visitor</td><td><strong>Never</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p>The guest restriction is deliberate: there is no accountable owner behind an
+anonymous session. Guest access still publishes its folder as before; it does
+not create links. See <a href="../guest-access/index.html">Guest access</a>.</p>
+<p>There is no separate <code>share</code> permission. To stop one person sharing without
+changing the installation&#39;s policy, remove their <code>download</code> permission — the
+same permission that lets them download at all.</p>
+<h2 id="security">Security</h2>
+<p>A link is a <strong>bearer capability</strong>: anyone holding it can download the file
+until it expires. Pass it the way you would pass the file.</p>
+<ul>
+<li>Links are AES-256-GCM encrypted with the sharing key. The path and the login name are not readable from the URL, browser history or proxy logs.</li>
+<li>The token is never written to the event log; access entries identify the link by an opaque id and the owner&#39;s account, not by the URL.</li>
+<li>The landing page is served with <code>no-store</code>, <code>noindex</code> and <code>no-referrer</code>.</li>
+<li>A link is bound to the storage backend that created it. Changing the storage root or backend makes old links answer <code>404</code> instead of resolving a same-named path in another store.</li>
+<li>There is <strong>no password protection</strong>. A password would have to travel in the URL, where anyone holding the link could attack it offline.</li>
+</ul>
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li><strong>Moving, renaming or deleting a file outside FileGator</strong> breaks its link. The next request answers <code>404</code>. Doing it inside FileGator breaks it the same way; the token is fixed when the link is created.</li>
+<li><strong>Deleting the owner or removing their permissions does not revoke their existing links.</strong> They run until expiry. Rotate the key when offboarding someone.</li>
+<li><strong>Changing the lifetime does not shorten existing links.</strong> Rotate the key to end them now.</li>
+<li><strong>Restoring an old <code>config.json</code> from a backup restores its sharing key</strong>, so links from that period can become valid again until their expiry.</li>
+<li><strong>Several servers must share the same configuration and a correct clock.</strong> The key, and therefore every link, is only meaningful where the same <code>config.json</code> is in use.</li>
+<li><strong>Folder links, upload requests and download limits are not implemented.</strong> The token already carries a kind, so folder links can be added later without changing existing links.</li>
+</ul>
+<h2 id="compared-with-version-7">Compared with version 7</h2>
+<p>Version 7 had no share links. Its <strong>Copy link</strong> produced
+<code>?r=/download&amp;path=&lt;base64&gt;</code>, which only worked for a signed-in user or for the
+guest account, and had no expiry or revocation. Version 8&#39;s links are new: they
+work for anyone holding the URL, expire, and can be revoked all at once by
+rotating the key. The token format, the storage binding and the redacted logs
+are also new. See <a href="../upgrading/index.html">Upgrading</a>.</p>
+<h2 id="configuration">Configuration</h2>
+<p>The same settings are in <code>config.json</code>; the <strong>Admin → Sharing</strong> page edits them.</p>
+<pre><code class="language-json">{
+  &#34;sharing&#34;: {
+    &#34;enabled&#34;: true,
+    &#34;allow_users&#34;: true,
+    &#34;lifetime&#34;: 604800,
+    &#34;key&#34;: &#34;…&#34;
+  }
+}
+</code></pre>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Key</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>enabled</code></td><td>The switch. Off means no link is created and no link works</td></tr>
+<tr><td><code>allow_users</code></td><td><code>true</code> lets users with <code>download</code> create links; <code>false</code> restricts it to administrators</td></tr>
+<tr><td><code>lifetime</code></td><td>Seconds every new link stays valid</td></tr>
+<tr><td><code>key</code></td><td>32 bytes as 64 hex characters, generated on first enable. <strong>Write-only</strong></td></tr>
+</tbody>
+</table>
+</div>
+<p><code>key</code> is removed from the public configuration and from every response. The
+admin page shows only a short fingerprint, so a rotation is visible without
+exposing the key. The full option reference is in
+<a href="../configuration/index.html#sharing">Configuration</a>.</p>
+<h2 id="http-api">HTTP API</h2>
+<p>Creating and revoking links are ordinary authenticated endpoints; using a link
+needs no session. The generated tables in <a href="../api/index.html#sharing">HTTP API</a>
+list them, including the error codes for an expired link (<code>share_expired</code>) and
+a deleted file (<code>share_gone</code>).</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#turning-it-on">Turning it on</a></li>
+<li><a href="#creating-a-link">Creating a link</a></li>
+<li><a href="#what-the-recipient-sees">What the recipient sees</a></li>
+<li><a href="#revoking-links">Revoking links</a></li>
+<li><a href="#who-can-share">Who can share</a></li>
+<li><a href="#security">Security</a></li>
+<li><a href="#limitations">Limitations</a></li>
+<li><a href="#compared-with-version-7">Compared with version 7</a></li>
+<li><a href="#configuration">Configuration</a></li>
+<li><a href="#http-api">HTTP API</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../guest-access/index.html"><span>Previous</span>Guest access</a>
+<a class="next" href="../sso/index.html"><span>Next</span>Single sign-on from other apps</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>
