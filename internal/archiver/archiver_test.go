@@ -272,7 +272,8 @@ func TestSuggestFolder(t *testing.T) {
 	cases := map[string]string{
 		"photos.zip":     "photos",
 		"/path/docs.zip": "docs",
-		"archive.tar.gz": "archive.tar",
+		"archive.tar.gz": "archive",
+		"archive.tgz":    "archive",
 		"noext":          "noext",
 		".zip":           ".zip", // a dotfile name is valid as-is
 		"weird/..":       "extracted",

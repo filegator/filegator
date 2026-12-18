@@ -1212,6 +1212,12 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
 
     const archiveName = field(form, "Default archive name", "text", settings.default_archive_name);
     archiveName.placeholder = "archive.zip";
+    form.append(
+      create("p", {
+        className: "admin-hint",
+        text: "The extension selects the archive format: .zip, .tar, .tar.gz or .tgz, or single-file .gz. A folder or multi-file selection named .gz is created as .tar.gz.",
+      })
+    );
     const editable = field(form, "Editable file extensions", "text", settings.editable.join(", "));
     editable.placeholder = ".txt, .css, .js, .html, .json, .md";
     form.append(

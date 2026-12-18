@@ -356,6 +356,15 @@ GET /api/files/search?path=/docs&q=report
 Archives use the three generated endpoints `POST /api/files/zip`,
 `POST /api/files/unzip` and `GET /api/files/batch`, each described above.
 
+The archive format is chosen by the requested file name:
+
+- `.zip` — zip
+- `.tar` — uncompressed tar
+- `.tar.gz` or `.tgz` — gzip-compressed tar
+- `.gz` — single-file gzip. If the selection contains a folder or more than one
+  path, the archive is created as `.tar.gz` and the returned name is changed
+  automatically (`backup.gz` → `backup.tar.gz`).
+
 ```http
 POST /api/files/zip
 { "paths": ["/docs"], "destination": "/", "name": "docs.zip" }
@@ -371,18 +380,24 @@ POST /api/files/unzip
 ```
 
 Extraction always happens **inside a new subfolder**, named after the archive
-(`docs.zip` → `docs`) unless `folder` is given, so loose files never spill into
-the current directory. An existing folder is refused with `409`. Entry names
-containing `..`, absolute paths or anything resolving outside the destination
-reject the whole archive with `400` (zip-slip protection), as does a corrupt
-file. Requires `read`, `write` and `zip`.
+(`docs.zip` → `docs`, `docs.tar.gz` → `docs`) unless `folder` is given, so loose
+files never spill into the current directory. An existing folder is refused
+with `409`. Zip, tar, tar.gz/tgz and single-file gzip archives are supported by
+extension; a single-file gzip writes the decompressed file named after the
+archive inside the folder. Entry names containing `..`, absolute paths or
+anything resolving outside the destination, plus symlinks, hard links and
+device entries, reject the whole archive with `400` (zip-slip/tar-slip
+protection), as does a corrupt or truncated file. Requires `read`, `write` and
+`zip`.
 
 ```http
 GET /api/files/batch?path=/a.txt&path=/docs&name=pick.zip
 ```
 
-Streams `application/zip` directly; no temporary archive is created and no
-archive id is issued. Requires `read`, `download` and `batchdownload`.
+Streams the selected entries directly; no temporary archive is created and no
+archive id is issued. `name` chooses the format with the same extensions as
+`/api/files/zip`; without `name` it uses `archive.zip`. Requires `read`,
+`download` and `batchdownload`.
 
 ## Configuration and languages
 

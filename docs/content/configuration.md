@@ -124,7 +124,7 @@ The remaining top-level keys:
 | `upload_max_size` | 100 MB | Largest accepted file, in bytes. `0` means no limit. **Admin → Files** |
 | `upload_chunk_size` | 1 MB | Chunk size; larger means fewer requests, more memory per upload. `0` uses the 1 MB default. **Admin → Files** |
 | `upload_simultaneous` | `3` | Files uploaded at once. **Admin → Files** |
-| `default_archive_name` | `archive.zip` | Name offered when zipping. **Admin → Files** |
+| `default_archive_name` | `archive.zip` | Name offered when zipping. The extension chooses the archive format (`.zip`, `.tar`, `.tar.gz`/`.tgz`, or single-file `.gz`; `.gz` becomes `.tar.gz` for a folder or multiple entries). **Admin → Files** |
 | `editable` | `[".txt", ".css", …]` | Extensions the editor may open. **Admin → Files** |
 | `guest_redirection` | `""` | See below |
 | `search_simultaneous` | `5` | **Unused.** It throttles concurrent browser-side search requests, which the server-side search does not make |

@@ -1,11 +1,13 @@
-// Package archiver creates and extracts zip archives over a storage backend.
+// Package archiver creates and extracts zip, tar and gzip archives over a
+// storage backend.
 //
 // It works through the storage.FS interface, so archives can be built from and
 // extracted into local, SFTP or S3 storage without knowing which is in use.
 //
 // Extraction validates every entry name: an archive containing "../" entries
 // must not be able to write outside the destination folder (the "zip slip"
-// vulnerability).
+// vulnerability). The same rule applies to tar and tar.gz archives, and
+// symlinks, hard links and device entries are rejected.
 package archiver
 
 import (
@@ -30,8 +32,8 @@ var (
 	// ErrUnsafeEntry is returned when an archive entry would escape the
 	// destination folder.
 	ErrUnsafeEntry = errors.New("archiver: archive entry is outside the destination")
-	// ErrInvalidArchive is returned when the payload is not a usable zip.
-	ErrInvalidArchive = errors.New("archiver: not a valid zip archive")
+	// ErrInvalidArchive is returned when the payload is not a usable archive.
+	ErrInvalidArchive = errors.New("archiver: not a valid archive")
 )
 
 // Write serialises the given paths into w as a zip.
@@ -233,6 +235,14 @@ func extractFile(fsys storage.FS, file *zip.File, target string) error {
 // extracting into the archive's own directory: "photos.zip" gives "photos".
 func SuggestFolder(archiveName string) string {
 	base := path.Base(archiveName)
+	lower := strings.ToLower(base)
+	for _, suffix := range []string{".tar.gz", ".tgz"} {
+		if strings.HasSuffix(lower, suffix) && len(base) > len(suffix) {
+			base = base[:len(base)-len(suffix)]
+			lower = strings.ToLower(base)
+			break
+		}
+	}
 	// A leading dot is part of the name, not an extension marker, so ".zip"
 	// yields nothing usable and falls back below.
 	if i := strings.LastIndex(base, "."); i > 0 {

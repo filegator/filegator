@@ -1,7 +1,6 @@
 package api
 
 import (
-	"archive/zip"
 	"errors"
 	"io"
 	"net/http"
@@ -75,6 +74,26 @@ func (s *Server) Zip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest, "invalid archive name"))
 		return
 	}
+	format, ok := archiver.ParseFormat(name)
+	if !ok {
+		// Preserve the old behavior for an arbitrary name: zip is the default.
+		format = archiver.FormatZip
+	}
+	if format == archiver.FormatGzip {
+		singleFile := len(req.Paths) == 1
+		if singleFile {
+			entry, err := fsys.Stat(req.Paths[0])
+			if err != nil {
+				s.writeStorageError(w, r, u, "stat archive input", req.Paths[0], err)
+				return
+			}
+			singleFile = !entry.IsDir
+		}
+		if !singleFile {
+			name = archiver.UpgradeGzipName(name)
+			format = archiver.FormatTarGz
+		}
+	}
 
 	target := path.Join(dest, name)
 	if fsys.Exists(target) {
@@ -87,9 +106,9 @@ func (s *Server) Zip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 
 	// Write into a temporary file first: the archive size is unknown until it
-	// is complete, and a failure must not leave a half-written zip in the
+	// is complete, and a failure must not leave a half-written archive in the
 	// user's folder.
-	tmp, err := os.CreateTemp("", "filegator-zip-*")
+	tmp, err := os.CreateTemp("", "filegator-archive-*")
 	if err != nil {
 		WriteError(w, Errorf(http.StatusInternalServerError, CodeInternal, "cannot create the archive"))
 		return
@@ -97,7 +116,7 @@ func (s *Server) Zip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	defer os.Remove(tmp.Name())
 	defer tmp.Close()
 
-	if err := archiver.Write(fsys, tmp, req.Paths); err != nil {
+	if err := archiver.WriteFormat(fsys, tmp, req.Paths, format); err != nil {
 		s.writeStorageError(w, r, u, "write archive entries", target, mapArchiveError(err))
 		return
 	}
@@ -170,6 +189,12 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		return
 	}
 
+	format, ok := archiver.ParseFormat(req.Path)
+	if !ok {
+		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest, "unsupported archive type"))
+		return
+	}
+
 	entry, err := fsys.Stat(req.Path)
 	if err != nil {
 		s.writeStorageError(w, r, u, "stat archive to extract", req.Path, err)
@@ -213,18 +238,15 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 
 	// Reserve the declared uncompressed size before writing anything. The
 	// archive can lie, so the extraction itself runs behind a byte budget too.
-	zr, err := zip.NewReader(tmp, size)
+	need, known, err := archiver.ExtractSize(tmp, size, format)
 	if err != nil {
-		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest, "the file is not a valid zip archive"))
+		s.writeStorageError(w, r, u, "read archive entries", req.Path, mapArchiveError(err))
 		return
 	}
-	var need int64
-	for _, f := range zr.File {
-		if f.UncompressedSize64 > uint64(maxInt64-need) {
-			need = maxInt64
-			break
-		}
-		need += int64(f.UncompressedSize64)
+	if !known {
+		// A single-file gzip stream has no trustworthy size; reserve the
+		// space the free-space guard leaves and rely on the write budget.
+		need = 0
 	}
 	allowance, guarded, err := s.checkFreeSpace(need)
 	if err != nil {
@@ -261,7 +283,7 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		return
 	}
 
-	created, err := archiver.Extract(budgetFS{FS: fsys, budget: budget}, tmp, size, target)
+	created, err := archiver.ExtractFormat(budgetFS{FS: fsys, budget: budget}, tmp, size, target, req.Path, format)
 	if err != nil {
 		// The target did not exist before this request; remove whatever was
 		// extracted so a refusal leaves no partial tree behind.
@@ -307,6 +329,15 @@ func (s *Server) Batch(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	if name == "" {
 		name = "archive.zip"
 	}
+	format, ok := archiver.ParseFormat(name)
+	if !ok {
+		format = archiver.FormatZip
+	}
+	// A batch is always multiple entries, so a .gz name upgrades to tar.gz.
+	if format == archiver.FormatGzip {
+		name = archiver.UpgradeGzipName(name)
+		format = archiver.FormatTarGz
+	}
 
 	// A batch download is recorded even though the body is the payload: the
 	// administrator needs to know what left the server.
@@ -314,11 +345,11 @@ func (s *Server) Batch(w http.ResponseWriter, r *http.Request, u *auth.User) {
 
 	// Headers must be set before the first byte of the body is written.
 	noStore(w)
-	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Content-Type", archiver.ContentType(format))
 	w.Header().Set("Content-Disposition", contentDisposition("attachment", name))
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 
-	if err := archiver.Write(fsys, w, paths); err != nil {
+	if err := archiver.WriteFormat(fsys, w, paths, format); err != nil {
 		// The body is already partially written, so the status cannot change.
 		// Log-worthy, but nothing more can be done for the client.
 		return
@@ -340,8 +371,14 @@ func mapArchiveError(err error) error {
 	case errors.Is(err, archiver.ErrUnsafeEntry):
 		return Errorf(http.StatusBadRequest, CodeBadRequest,
 			"the archive contains an entry outside the destination")
+	case errors.Is(err, archiver.ErrUnsupportedEntry):
+		return Errorf(http.StatusBadRequest, CodeBadRequest,
+			"the archive contains an unsupported entry type")
+	case errors.Is(err, archiver.ErrGzipSingleFile):
+		return Errorf(http.StatusBadRequest, CodeBadRequest,
+			"gzip archives a single file")
 	case errors.Is(err, archiver.ErrInvalidArchive):
-		return Errorf(http.StatusBadRequest, CodeBadRequest, "the file is not a valid zip archive")
+		return Errorf(http.StatusBadRequest, CodeBadRequest, "the file is not a valid archive")
 	}
 	// Storage errors are returned raw so the caller can map and log them.
 	return err

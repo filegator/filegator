@@ -293,6 +293,13 @@ The first start is a **decision**: the binary asks before creating anything, and
 `-init`, means it does not start at all. `app.ResolveInit` holds the rule and is
 tested without a terminal.
 
+## Archives
+
+`internal/archiver` supports `.zip`, `.tar`, `.tar.gz`/`.tgz` and single-file
+`.gz`, chosen by the requested archive name. A folder or multi-entry request
+named `.gz` becomes `.tar.gz`. Extraction validates entry paths and rejects
+symlinks, hard links and device entries.
+
 ## Adding a storage backend
 
 Implement `storage.Storage` (`Scope`, `EnsureDir`, `Description`,

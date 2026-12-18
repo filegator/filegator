@@ -193,6 +193,142 @@ func TestUnzipRejectsNonArchive(t *testing.T) {
 	}
 }
 
+func TestArchiveFormatsAndExtraction(t *testing.T) {
+	cases := []struct {
+		name      string
+		paths     string
+		archive   string
+		folder    string
+		wantFiles map[string]string
+	}{
+		{
+			name:      "tar",
+			paths:     `["/notes.md","/docs/report.txt"]`,
+			archive:   "pack.tar",
+			folder:    "/pack",
+			wantFiles: map[string]string{"/pack/notes.md": "notes", "/pack/docs/report.txt": "alice report"},
+		},
+		{
+			name:      "tar.gz",
+			paths:     `["/notes.md","/docs/report.txt"]`,
+			archive:   "pack.tar.gz",
+			folder:    "/pack",
+			wantFiles: map[string]string{"/pack/notes.md": "notes", "/pack/docs/report.txt": "alice report"},
+		},
+		{
+			name:      "tgz",
+			paths:     `["/notes.md"]`,
+			archive:   "notes.tgz",
+			folder:    "/notes",
+			wantFiles: map[string]string{"/notes/notes.md": "notes"},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := archiveEnv(t)
+			rec := w.archivePOST("/api/files/zip",
+				`{"paths":`+tc.paths+`,"destination":"/","name":"`+tc.archive+`"}`)
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("zip: status %d body %s", rec.Code, rec.Body)
+			}
+			rec = w.archivePOST("/api/files/unzip", `{"path":"/`+tc.archive+`"}`)
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("unzip: status %d body %s", rec.Code, rec.Body)
+			}
+			var result struct {
+				Folder string `json:"folder"`
+			}
+			decode(t, rec, &result)
+			if result.Folder != tc.folder {
+				t.Errorf("folder = %q, want %q", result.Folder, tc.folder)
+			}
+			for p, want := range tc.wantFiles {
+				data, err := os.ReadFile(filepath.Join(w.root.Dir(), "alice", strings.TrimPrefix(p, "/")))
+				if err != nil {
+					t.Errorf("%s: %v", p, err)
+					continue
+				}
+				if string(data) != want {
+					t.Errorf("%s = %q, want %q", p, data, want)
+				}
+			}
+		})
+	}
+}
+
+func TestGzipSingleFileAndFolderUpgrade(t *testing.T) {
+	w := archiveEnv(t)
+
+	// A single regular file with .gz stays a gzip stream.
+	rec := w.archivePOST("/api/files/zip",
+		`{"paths":["/notes.md"],"destination":"/","name":"notes.gz"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("single gzip: status %d body %s", rec.Code, rec.Body)
+	}
+	var entry Entry
+	decode(t, rec, &entry)
+	if entry.Name != "notes.gz" {
+		t.Errorf("single gzip name = %q", entry.Name)
+	}
+	rec = w.archivePOST("/api/files/unzip", `{"path":"/notes.gz"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("extract gzip: status %d body %s", rec.Code, rec.Body)
+	}
+	data, err := os.ReadFile(filepath.Join(w.root.Dir(), "alice", "notes", "notes"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "notes" {
+		t.Errorf("extracted gzip content = %q", data)
+	}
+
+	// A folder (or multiple entries) named .gz becomes .tar.gz automatically.
+	rec = w.archivePOST("/api/files/zip",
+		`{"paths":["/docs"],"destination":"/","name":"pack.gz"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("folder gzip: status %d body %s", rec.Code, rec.Body)
+	}
+	entry = Entry{}
+	decode(t, rec, &entry)
+	if entry.Name != "pack.tar.gz" {
+		t.Fatalf("folder gzip name = %q, want pack.tar.gz", entry.Name)
+	}
+	rec = w.archivePOST("/api/files/unzip", `{"path":"/pack.tar.gz"}`)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("extract upgraded archive: status %d body %s", rec.Code, rec.Body)
+	}
+	data, err = os.ReadFile(filepath.Join(w.root.Dir(), "alice", "pack", "docs", "report.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "alice report" {
+		t.Errorf("extracted folder content = %q", data)
+	}
+}
+
+func TestUnzipRejectsUnsupportedExtension(t *testing.T) {
+	w := archiveEnv(t)
+	w.write("alice/broken.rar", "not supported")
+	rec := w.archivePOST("/api/files/unzip", `{"path":"/broken.rar"}`)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status %d, want 400", rec.Code)
+	}
+}
+
+func TestBatchStreamsTarGz(t *testing.T) {
+	w := archiveEnv(t)
+	rec := w.getAs("/api/files/batch?path=/notes.md&name=pack.tar.gz")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body)
+	}
+	if ct := rec.Header().Get("Content-Type"); ct != "application/gzip" {
+		t.Errorf("content type = %q", ct)
+	}
+	if len(rec.Body.Bytes()) == 0 {
+		t.Error("empty archive body")
+	}
+}
+
 func TestBatchStreamsZip(t *testing.T) {
 	w := archiveEnv(t)
 	rec := w.getAs("/api/files/batch?path=/notes.md&path=/docs/report.txt")

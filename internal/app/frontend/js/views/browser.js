@@ -30,7 +30,7 @@ import { SORT_KEYS, nextDirection, sortEntries } from "../modules/sort.js";
 import { createTreeView, openFolderTree } from "../modules/tree.js";
 import { backEntry, isBack, parentOf } from "../modules/back_entry.js";
 import { openPermissions } from "../modules/permissions_dialog.js";
-import { nameAction, rowActions } from "../modules/row_actions.js";
+import { isArchive, nameAction, rowActions } from "../modules/row_actions.js";
 import { closeRowMenu, onRowMenuChange, openRowMenu } from "../modules/row_menu.js";
 import { openEditor } from "./editor.js";
 import { isImage, openGallery } from "./gallery.js";
@@ -238,13 +238,13 @@ export function createBrowser({ onLogout, canShare = () => false }) {
     // bar suggests otherwise; v7 disabled the row buttons for the same reason.
     view.classList.toggle("is-selecting", active);
 
-    // Unzip only makes sense for a single .zip file.
+    // Unzip only makes sense for a single supported archive file.
     const paths = [...selected];
     const only = paths.length === 1 ? entriesByPath.get(paths[0]) : null;
-    const isZip = Boolean(only) && only.type === "file" &&
-      only.name.toLowerCase().endsWith(".zip");
+    const isSupportedArchive = Boolean(only) && only.type === "file" &&
+      isArchive(only.name);
     if (can("zip")) {
-      setVisible(btnUnzip, isZip);
+      setVisible(btnUnzip, isSupportedArchive);
     }
 
     // Row checkboxes update themselves on change; only "select all" needs

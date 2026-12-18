@@ -6,8 +6,8 @@
  * module returns plain data that can be checked without a DOM.
  */
 
-/** Archive extensions v7 offered to extract. */
-const ARCHIVE_EXTENSIONS = [".zip", ".tar", ".gz", ".bz2", ".xz", ".7z", ".rar"];
+/** Supported archive extensions. */
+const ARCHIVE_EXTENSIONS = [".zip", ".tar", ".gz", ".tgz"];
 
 /** Reports whether a name looks like an archive that can be extracted. */
 export function isArchive(name) {
