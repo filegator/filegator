@@ -37,11 +37,11 @@ func (s *Server) checkFreeSpace(need int64) (allowance int64, guarded bool, err 
 	// Split the multiplication so a large total cannot overflow uint64.
 	reserve := total/100*uint64(percent) + total%100*uint64(percent)/100
 	if free <= reserve {
-		return 0, true, mapStorageError(storage.ErrInsufficientStorage)
+		return 0, true, storage.ErrInsufficientStorage
 	}
 	allowance = int64(free - reserve)
 	if need > 0 && uint64(need) > uint64(allowance) {
-		return 0, true, mapStorageError(storage.ErrInsufficientStorage)
+		return 0, true, storage.ErrInsufficientStorage
 	}
 	return allowance, true, nil
 }

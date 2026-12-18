@@ -146,9 +146,6 @@ func (s *Server) requirePermission(u *auth.User, perms ...auth.Permission) (stor
 	return s.userFS(u)
 }
 
-// mapStorageError converts a storage error into a client-safe API error.
-func mapStorageError(err error) error { return httpx.MapStorageError(err) }
-
 // writeStorageError maps a storage failure for the client and logs errors the
 // administrator needs to see: permission and path violations, free-space
 // refusals, unsupported operations, and any error that is not a known storage

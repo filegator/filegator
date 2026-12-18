@@ -122,7 +122,7 @@ func resolveCollisionTarget(fsys storagePathChecker, target string, policy strin
 			}
 		}
 		if err := fsys.Remove(target); err != nil {
-			return "", "", mapStorageError(err)
+			return "", "", err
 		}
 		return target, "", nil
 	case CollisionUpcount:
@@ -140,14 +140,14 @@ func resolveCollisionTarget(fsys storagePathChecker, target string, policy strin
 }
 
 // statExisting returns the entry at target, or nil when it does not exist.
-// Other storage errors are mapped for the client.
+// Storage errors are returned raw so the caller's handler can map and log them.
 func statExisting(fsys storagePathChecker, target string) (*storage.Entry, error) {
 	entry, err := fsys.Stat(target)
 	if errors.Is(err, storage.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, mapStorageError(err)
+		return nil, err
 	}
 	return entry, nil
 }

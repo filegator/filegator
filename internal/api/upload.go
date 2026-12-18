@@ -98,7 +98,7 @@ func (s *Server) Upload(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 		return
 	}
 	if _, _, err := s.checkFreeSpace(meta.totalSize); err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", path.Join(meta.destDir, meta.fileName), err)
 		return
 	}
 
@@ -116,7 +116,7 @@ func (s *Server) Upload(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 			// can never be replaced and overwriting a file needs write, so
 			// refuse before staging when either is already known.
 			if err := checkUploadReplace(fsys, target, u.Can(auth.PermWrite)); err != nil {
-				WriteError(w, err)
+				s.writeStorageError(w, r, u, "check upload target", target, err)
 				return
 			}
 		default:
@@ -156,7 +156,7 @@ func (s *Server) Upload(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 	}
 	if _, _, err := s.checkFreeSpace(stagedBytes); err != nil {
 		s.removeStagedChunk(meta)
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", path.Join(meta.destDir, meta.fileName), err)
 		return
 	}
 	if !complete {
@@ -170,7 +170,7 @@ func (s *Server) Upload(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 
 	entry, err := s.assemble(meta, fsys, u.Can(auth.PermWrite))
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "assemble upload", path.Join(meta.destDir, meta.fileName), err)
 		return
 	}
 	s.logEvent(r, u, logger.EventFileUpload, "upload stored",
@@ -594,22 +594,22 @@ func (s *Server) assemble(meta chunkMeta, fsys storage.FS, canWrite bool) (*Entr
 
 	dst, err := fsys.Create(target)
 	if err != nil {
-		return nil, mapStorageError(err)
+		return nil, err
 	}
 	dst = budget.wrap(dst)
 	if _, err := io.Copy(dst, in); err != nil {
 		dst.Close()
 		fsys.Remove(target)
-		return nil, mapStorageError(err)
+		return nil, err
 	}
 	if err := dst.Close(); err != nil {
 		fsys.Remove(target)
-		return nil, mapStorageError(err)
+		return nil, err
 	}
 
 	entry, err := fsys.Stat(target)
 	if err != nil {
-		return nil, mapStorageError(err)
+		return nil, err
 	}
 	return ptrEntry(toEntry(entry)), nil
 }

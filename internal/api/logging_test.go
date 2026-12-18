@@ -137,6 +137,47 @@ func TestLogsStorageSentinelErrors(t *testing.T) {
 	}
 }
 
+func TestLogsPermissionDeniedOnCopyMoveAndZip(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("cannot test permission errors as root")
+	}
+	cases := []struct {
+		name string
+		path string
+		body string
+	}{
+		{"copy", "/api/files/copy", `{"paths":["/top.txt"],"target":"/alice/docs"}`},
+		{"move", "/api/files/move", `{"paths":["/top.txt"],"target":"/alice/docs"}`},
+		{"zip", "/api/files/zip", `{"paths":["/alice/docs"],"destination":"/","name":"out.zip"}`},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			e, path := logEnv(t)
+			session := e.login("admin", "admin123")
+			locked := filepath.Join(e.root.Dir(), "alice", "docs")
+			if err := os.Chmod(locked, 0); err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(locked, 0o755) })
+
+			rec := e.do(http.MethodPost, tc.path, tc.body, session)
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want 403 body %s", rec.Code, rec.Body)
+			}
+			record := findEvent(events(t, path), logger.EventStoragePermission)
+			if record == nil {
+				t.Fatalf("%s: permission error was not logged", tc.name)
+			}
+			if record["user"] != "admin" {
+				t.Errorf("%s: user = %v, want admin", tc.name, record["user"])
+			}
+			if record["operation"] == "" || record["path"] == "" {
+				t.Errorf("%s: operation/path missing: %v", tc.name, record)
+			}
+		})
+	}
+}
+
 func TestDoesNotLogRoutineStorageErrors(t *testing.T) {
 	e, path := logEnv(t)
 	rec := httptest.NewRecorder()

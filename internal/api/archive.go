@@ -82,7 +82,7 @@ func (s *Server) Zip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		return
 	}
 	if _, _, err := s.checkFreeSpace(0); err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", target, err)
 		return
 	}
 
@@ -98,7 +98,7 @@ func (s *Server) Zip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	defer tmp.Close()
 
 	if err := archiver.Write(fsys, tmp, req.Paths); err != nil {
-		WriteError(w, mapArchiveError(err))
+		s.writeStorageError(w, r, u, "write archive entries", target, mapArchiveError(err))
 		return
 	}
 	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
@@ -112,7 +112,7 @@ func (s *Server) Zip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 	allowance, guarded, err := s.checkFreeSpace(info.Size())
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", target, err)
 		return
 	}
 	var budget *writeBudget
@@ -180,7 +180,7 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		return
 	}
 	if _, _, err := s.checkFreeSpace(0); err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", req.Path, err)
 		return
 	}
 
@@ -228,7 +228,7 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 	allowance, guarded, err := s.checkFreeSpace(need)
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", req.Path, err)
 		return
 	}
 	var budget *writeBudget
@@ -266,7 +266,7 @@ func (s *Server) Unzip(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		// The target did not exist before this request; remove whatever was
 		// extracted so a refusal leaves no partial tree behind.
 		fsys.Remove(target)
-		WriteError(w, mapArchiveError(err))
+		s.writeStorageError(w, r, u, "extract archive entries", target, mapArchiveError(err))
 		return
 	}
 
@@ -343,7 +343,8 @@ func mapArchiveError(err error) error {
 	case errors.Is(err, archiver.ErrInvalidArchive):
 		return Errorf(http.StatusBadRequest, CodeBadRequest, "the file is not a valid zip archive")
 	}
-	return mapStorageError(err)
+	// Storage errors are returned raw so the caller can map and log them.
+	return err
 }
 
 // ArchiveRoutes registers the archiver endpoints.

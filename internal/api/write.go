@@ -121,7 +121,7 @@ func (s *Server) Mkdir(w http.ResponseWriter, r *http.Request, u *auth.User, fsy
 	}
 	target, renamedFrom, err := resolveTarget(fsys, target, policy)
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "resolve mkdir target", target, err)
 		return
 	}
 	if err := fsys.Mkdir(target); err != nil {
@@ -157,11 +157,11 @@ func (s *Server) Create(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 	}
 	target, renamedFrom, err := resolveFileTarget(fsys, target, policy)
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "resolve create target", target, err)
 		return
 	}
 	if _, _, err := s.checkFreeSpace(0); err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", target, err)
 		return
 	}
 	f, err := fsys.Create(target)
@@ -202,7 +202,7 @@ func (s *Server) Rename(w http.ResponseWriter, r *http.Request, u *auth.User, fs
 	}
 	to, renamedFrom, err := resolveTarget(fsys, req.To, policy)
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "resolve rename target", req.To, err)
 		return
 	}
 	if err := fsys.Rename(req.From, to); err != nil {
@@ -250,9 +250,10 @@ func (s *Server) Move(w http.ResponseWriter, r *http.Request, u *auth.User, fsys
 	}
 	moved := make([]Entry, 0, len(req.Paths))
 	for _, src := range req.Paths {
-		dst, _, err := resolveTarget(fsys, path.Join(target, path.Base(src)), policy)
+		candidate := path.Join(target, path.Base(src))
+		dst, _, err := resolveTarget(fsys, candidate, policy)
 		if err != nil {
-			WriteError(w, err)
+			s.writeStorageError(w, r, u, "resolve move target", candidate, err)
 			return
 		}
 		if err := fsys.Rename(src, dst); err != nil {
@@ -299,15 +300,16 @@ func (s *Server) Copy(w http.ResponseWriter, r *http.Request, u *auth.User, fsys
 	// it would cross the reserve.
 	allowance, guarded, err := s.checkFreeSpace(0)
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", target, err)
 		return
 	}
 	remaining := allowance
 	copied := make([]Entry, 0, len(req.Paths))
 	for _, src := range req.Paths {
-		dst, _, err := resolveTarget(fsys, path.Join(target, path.Base(src)), policy)
+		candidate := path.Join(target, path.Base(src))
+		dst, _, err := resolveTarget(fsys, candidate, policy)
 		if err != nil {
-			WriteError(w, err)
+			s.writeStorageError(w, r, u, "resolve copy target", candidate, err)
 			return
 		}
 		var copyErr error
@@ -485,7 +487,7 @@ func (s *Server) Save(w http.ResponseWriter, r *http.Request, u *auth.User, fsys
 	}
 	allowance, guarded, err := s.checkFreeSpace(int64(len(req.Content)))
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, u, "check free space", req.Path, err)
 		return
 	}
 	var budget *writeBudget

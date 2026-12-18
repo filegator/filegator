@@ -121,7 +121,7 @@ func (s *Server) CreateShare(w http.ResponseWriter, r *http.Request, u *auth.Use
 	}
 	clean, err := storage.CleanPath(p)
 	if err != nil {
-		WriteError(w, mapStorageError(err))
+		s.writeStorageError(w, r, u, "clean share path", p, err)
 		return
 	}
 	entry, err := fsys.Stat(clean)
@@ -205,7 +205,7 @@ func (s *Server) ShareInfo(w http.ResponseWriter, r *http.Request, p router.Para
 	}
 	fsys, err := s.shareFS()
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, nil, "open share storage", "/", err)
 		return
 	}
 	entry, err := fsys.Stat(grant.Path)
@@ -246,7 +246,7 @@ func (s *Server) DownloadShare(w http.ResponseWriter, r *http.Request, p router.
 	}
 	fsys, err := s.shareFS()
 	if err != nil {
-		WriteError(w, err)
+		s.writeStorageError(w, r, nil, "open share storage", "/", err)
 		return
 	}
 	entry, err := fsys.Stat(grant.Path)
@@ -279,7 +279,7 @@ func (s *Server) shareFS() (storage.FS, error) {
 	}
 	fsys, err := root.Scope("/")
 	if err != nil {
-		return nil, mapStorageError(err)
+		return nil, err
 	}
 	return fsys, nil
 }
