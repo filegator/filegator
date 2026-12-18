@@ -272,11 +272,12 @@ sudo -u filegator /usr/bin/filegator -config private/config.json -reset-admin-pa
 ```sh
 sudo apt update
 sudo apt install --only-upgrade filegator
-sudo systemctl restart filegator   # if it was running
 ```
 
-Updates replace only the binary and unit; `/srv/filegator` is untouched. The
-package does not restart a running service.
+Updates replace only the binary and unit; `/srv/filegator` is untouched. If the
+service was running, the package restarts it automatically after the upgrade
+so it uses the new binary. A stopped or disabled service is left stopped, and a
+fresh install still does not enable or start it.
 
 `sudo apt remove filegator` stops and disables the service and removes the
 package files, but keeps `/srv/filegator`, so reinstalling recovers the
