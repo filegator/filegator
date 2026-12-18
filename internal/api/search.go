@@ -61,7 +61,7 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request, u *auth.User) {
 		root = "/"
 	}
 	if entry, err := fsys.Stat(root); err != nil {
-		s.writeStorageError(w, r, "stat for search", root, err)
+		s.writeStorageError(w, r, u, "stat for search", root, err)
 		return
 	} else if !entry.IsDir {
 		WriteError(w, Errorf(http.StatusBadRequest, CodeBadRequest, "path must be a directory"))
@@ -82,7 +82,7 @@ func (s *Server) Search(w http.ResponseWriter, r *http.Request, u *auth.User) {
 			"the search took too long, try a narrower term"))
 		return
 	default:
-		s.writeStorageError(w, r, "search directory", root, err)
+		s.writeStorageError(w, r, u, "search directory", root, err)
 		return
 	}
 

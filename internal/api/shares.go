@@ -126,7 +126,7 @@ func (s *Server) CreateShare(w http.ResponseWriter, r *http.Request, u *auth.Use
 	}
 	entry, err := fsys.Stat(clean)
 	if err != nil {
-		s.writeStorageError(w, r, "stat share target", clean, err)
+		s.writeStorageError(w, r, u, "stat share target", clean, err)
 		return
 	}
 	if entry.IsDir {
@@ -266,7 +266,7 @@ func (s *Server) DownloadShare(w http.ResponseWriter, r *http.Request, p router.
 	// "View" and "Download" both point here; ?download=1 turns a PDF or image
 	// into a saved file for the separate button on the landing page.
 	forceDownload := r.URL.Query().Get("download") != ""
-	s.serveFile(w, r, fsys, entry, grant.Path, scope, forceDownload)
+	s.serveFile(w, r, nil, fsys, entry, grant.Path, scope, forceDownload)
 }
 
 // shareFS returns a view over the whole storage root. The token path is fixed

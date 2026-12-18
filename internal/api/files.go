@@ -149,18 +149,46 @@ func (s *Server) requirePermission(u *auth.User, perms ...auth.Permission) (stor
 // mapStorageError converts a storage error into a client-safe API error.
 func mapStorageError(err error) error { return httpx.MapStorageError(err) }
 
-// writeStorageError maps a storage failure for the client and logs any error
-// that is not a known storage sentinel, with the operation and target path, so
-// an unexpected filesystem failure is visible in the server log instead of
-// disappearing behind a generic 500.
-func (s *Server) writeStorageError(w http.ResponseWriter, r *http.Request, op, path string, err error) {
+// writeStorageError maps a storage failure for the client and logs errors the
+// administrator needs to see: permission and path violations, free-space
+// refusals, unsupported operations, and any error that is not a known storage
+// sentinel. Each entry carries the operation, target path and, when signed in,
+// the user. Routine not-found and collision results stay silent.
+func (s *Server) writeStorageError(w http.ResponseWriter, r *http.Request, u *auth.User, op, path string, err error) {
 	mapped := httpx.MapStorageError(err)
 	var coded *httpx.CodedError
-	if !errors.As(mapped, &coded) && s.Log != nil {
+	event, message := "", ""
+	level := "warn"
+	if !errors.As(mapped, &coded) {
+		event, message, level = logger.EventServerError, "storage operation failed", "error"
+	} else {
+		switch {
+		case errors.Is(err, storage.ErrPermission):
+			event, message = logger.EventStoragePermission, "storage permission denied"
+		case errors.Is(err, storage.ErrOutsideRoot), errors.Is(err, storage.ErrOutsideScope):
+			event, message = logger.EventStorageOutside, "storage path outside the allowed scope"
+		case errors.Is(err, storage.ErrInvalidPath):
+			event, message = logger.EventStorageInvalidPath, "invalid storage path"
+		case errors.Is(err, storage.ErrInsufficientStorage):
+			event, message = logger.EventStorageLowSpace, "storage free-space guard refused a write"
+		case errors.Is(err, storage.ErrUnsupported):
+			event, message = logger.EventStorageUnsupported, "storage operation not supported"
+		}
+	}
+	if event != "" && s.Log != nil {
 		fields := logger.RequestFields(r)
 		fields["operation"] = op
 		fields["path"] = path
-		s.Log.Error(logger.EventServerError, "storage operation failed", fields)
+		if u != nil {
+			fields = logger.UserFields(fields, u.Username)
+		}
+		fields["error"] = err.Error()
+		switch level {
+		case "error":
+			s.Log.Error(event, message, fields)
+		default:
+			s.Log.Warn(event, message, fields)
+		}
 	}
 	WriteError(w, mapped)
 }
@@ -179,7 +207,7 @@ func (s *Server) ListDir(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 	entries, err := fsys.ReadDir(dir)
 	if err != nil {
-		s.writeStorageError(w, r, "read directory", dir, err)
+		s.writeStorageError(w, r, u, "read directory", dir, err)
 		return
 	}
 
@@ -214,7 +242,7 @@ func (s *Server) Stat(w http.ResponseWriter, r *http.Request, u *auth.User) {
 	}
 	e, err := fsys.Stat(p)
 	if err != nil {
-		s.writeStorageError(w, r, "stat", p, err)
+		s.writeStorageError(w, r, u, "stat", p, err)
 		return
 	}
 	WriteJSON(w, http.StatusOK, toEntry(e))
@@ -241,7 +269,7 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 	}
 	e, err := fsys.Stat(p)
 	if err != nil {
-		s.writeStorageError(w, r, "stat for download", p, err)
+		s.writeStorageError(w, r, u, "stat for download", p, err)
 		return
 	}
 	if e.IsDir {
@@ -253,7 +281,7 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 	// one. The user's name and home are there too: the same URL can serve
 	// different files to different accounts.
 	scope := u.Username + "|" + u.HomeDir + "|" + s.StorageDescription()
-	s.serveFile(w, r, fsys, e, p, scope, false)
+	s.serveFile(w, r, u, fsys, e, p, scope, false)
 }
 
 // serveFile streams one storage entry with the download policy shared by the
@@ -264,7 +292,7 @@ func (s *Server) Download(w http.ResponseWriter, r *http.Request, u *auth.User) 
 // validator (or one share link's) cannot be answered from another's copy.
 // forceDownload turns an inline-listed type into an attachment, which is what
 // the share page's separate Download button asks for.
-func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys storage.FS, e *storage.Entry, p, etagScope string, forceDownload bool) {
+func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, u *auth.User, fsys storage.FS, e *storage.Entry, p, etagScope string, forceDownload bool) {
 	listed := s.isInline(e.Name)
 	inline := listed && !forceDownload
 	contentType := "application/octet-stream"
@@ -290,7 +318,7 @@ func (s *Server) serveFile(w http.ResponseWriter, r *http.Request, fsys storage.
 
 	f, err := fsys.Open(p)
 	if err != nil {
-		s.writeStorageError(w, r, "open for download", p, err)
+		s.writeStorageError(w, r, u, "open for download", p, err)
 		return
 	}
 	defer f.Close()

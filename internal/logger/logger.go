@@ -62,6 +62,11 @@ const (
 	EventAdminStorageChanged = "admin.storage_changed"
 	EventAdminAuthChanged    = "admin.auth_changed"
 	EventServerError         = "server.error"
+	EventStoragePermission   = "storage.permission_denied"
+	EventStorageOutside      = "storage.path_outside"
+	EventStorageInvalidPath  = "storage.invalid_path"
+	EventStorageLowSpace     = "storage.insufficient_space"
+	EventStorageUnsupported  = "storage.unsupported"
 )
 
 // Fields carries structured detail for one event. A nil map is valid, so a

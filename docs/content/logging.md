@@ -21,6 +21,11 @@ be read with `tail`, `jq` or a log shipper without a custom parser.
 | `security.csrf_failed` | A state-changing request without a valid CSRF token |
 | `security.ip_blocked` | A request refused by the IP allow/deny lists |
 | `security.permission_denied` | A user tried an action they lack permission for |
+| `storage.permission_denied` | The storage backend refused access to a path |
+| `storage.path_outside` | A storage path escaped the root or the user's home |
+| `storage.invalid_path` | A malformed or invalid storage path was rejected |
+| `storage.insufficient_space` | The free-space guard refused a write |
+| `storage.unsupported` | The backend does not support the requested operation |
 | `file.create`, `file.delete`, `file.rename`, `file.copy` | File and folder changes |
 | `file.save` | A file saved in the editor |
 | `file.upload` | An upload completed |
@@ -37,11 +42,17 @@ be read with `tail`, `jq` or a log shipper without a custom parser.
 | `server.error` | An unexpected server-side failure |
 
 Plain folder listings and single-file downloads are **not** logged: they are
-the bulk of normal use and would bury the events that matter. A **share link**
-is the exception: its landing page and download are logged because a link is a
-public capability, and the record names the link id and its owner rather than
-the URL. `file.batch_download`, `file.zip` and `file.unzip` are logged because
-they take a whole selection at once.
+the bulk of normal use and would bury the events that matter:
+
+- The storage error events above carry the `operation`, target `path`, and
+  acting `user` when there is one, so an administrator can see which folder or
+  file was refused and why. Routine `path not found` and `target already
+  exists` results are not logged.
+- A **share link** is the exception to the plain-listing rule: its landing page
+  and download are logged because a link is a public capability, and the record
+  names the link id and its owner rather than the URL.
+- `file.batch_download`, `file.zip` and `file.unzip` are logged because they
+  take a whole selection at once.
 
 Passwords never appear in the log, and neither does file content. A share token
 is treated like a password: it is never written to the log, not even in the

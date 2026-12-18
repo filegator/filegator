@@ -15,6 +15,7 @@ import (
 	"github.com/filegator/filegator/internal/config"
 	"github.com/filegator/filegator/internal/logger"
 	"github.com/filegator/filegator/internal/security"
+	"github.com/filegator/filegator/internal/storage"
 )
 
 // logEnv returns an environment whose server writes events to a temp file.
@@ -75,7 +76,7 @@ func TestLogsUnexpectedStorageError(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/api/files?path=/docs", nil)
 	r.RemoteAddr = "127.0.0.1:12345"
 
-	e.srv.writeStorageError(rec, r, "read directory", "/docs", errors.New("disk exploded"))
+	e.srv.writeStorageError(rec, r, nil, "read directory", "/docs", errors.New("disk exploded"))
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", rec.Code)
 	}
@@ -91,6 +92,62 @@ func TestLogsUnexpectedStorageError(t *testing.T) {
 	}
 	if record["level"] != "ERROR" {
 		t.Errorf("level = %v, want ERROR", record["level"])
+	}
+}
+
+func TestLogsStorageSentinelErrors(t *testing.T) {
+	cases := []struct {
+		err   error
+		event string
+		code  int
+	}{
+		{storage.ErrPermission, logger.EventStoragePermission, http.StatusForbidden},
+		{storage.ErrOutsideScope, logger.EventStorageOutside, http.StatusForbidden},
+		{storage.ErrOutsideRoot, logger.EventStorageOutside, http.StatusForbidden},
+		{storage.ErrInvalidPath, logger.EventStorageInvalidPath, http.StatusBadRequest},
+		{storage.ErrInsufficientStorage, logger.EventStorageLowSpace, http.StatusInsufficientStorage},
+		{storage.ErrUnsupported, logger.EventStorageUnsupported, http.StatusBadRequest},
+	}
+	for _, tc := range cases {
+		t.Run(tc.event, func(t *testing.T) {
+			e, path := logEnv(t)
+			rec := httptest.NewRecorder()
+			r := httptest.NewRequest(http.MethodGet, "/api/files?path=/docs", nil)
+			r.RemoteAddr = "127.0.0.1:12345"
+			u := &auth.User{Username: "alice"}
+
+			e.srv.writeStorageError(rec, r, u, "read directory", "/docs", tc.err)
+			if rec.Code != tc.code {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.code)
+			}
+			record := findEvent(events(t, path), tc.event)
+			if record == nil {
+				t.Fatalf("%s was not logged", tc.event)
+			}
+			if record["level"] != "WARN" {
+				t.Errorf("level = %v, want WARN", record["level"])
+			}
+			if record["operation"] != "read directory" || record["path"] != "/docs" {
+				t.Errorf("operation/path = %v/%v", record["operation"], record["path"])
+			}
+			if record["user"] != "alice" {
+				t.Errorf("user = %v, want alice", record["user"])
+			}
+		})
+	}
+}
+
+func TestDoesNotLogRoutineStorageErrors(t *testing.T) {
+	e, path := logEnv(t)
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodGet, "/api/files?path=/docs", nil)
+	r.RemoteAddr = "127.0.0.1:12345"
+	e.srv.writeStorageError(rec, r, &auth.User{Username: "alice"}, "stat", "/docs", storage.ErrNotFound)
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
+	}
+	if records := events(t, path); len(records) != 0 {
+		t.Errorf("routine not-found was logged: %v", records)
 	}
 }
 

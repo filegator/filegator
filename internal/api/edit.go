@@ -49,7 +49,7 @@ func (s *Server) ReadContent(w http.ResponseWriter, r *http.Request, u *auth.Use
 
 	entry, err := fsys.Stat(p)
 	if err != nil {
-		s.writeStorageError(w, r, "stat", p, err)
+		s.writeStorageError(w, r, u, "stat", p, err)
 		return
 	}
 	if entry.IsDir {
@@ -63,7 +63,7 @@ func (s *Server) ReadContent(w http.ResponseWriter, r *http.Request, u *auth.Use
 
 	f, err := fsys.Open(p)
 	if err != nil {
-		s.writeStorageError(w, r, "open for edit", p, err)
+		s.writeStorageError(w, r, u, "open for edit", p, err)
 		return
 	}
 	defer f.Close()
