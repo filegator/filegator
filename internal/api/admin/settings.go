@@ -75,6 +75,9 @@ type Settings struct {
 	IPDenylist      *[]string          `json:"ip_denylist"`
 	TrustedIPHeader *string            `json:"trusted_ip_header"`
 	Headers         *map[string]string `json:"headers"`
+	// FrameAncestors is the CSP frame-ancestors source list for the interface
+	// pages; 'self' only allows same-origin framing.
+	FrameAncestors *string `json:"frame_ancestors"`
 	// AllowPasswordChange lets users change their own password. When false the
 	// profile button is hidden and POST /api/auth/password is refused.
 	AllowPasswordChange *bool `json:"allow_password_change"`
@@ -127,6 +130,7 @@ func settingsFrom(c *config.Config) Settings {
 		IPDenylist:          ptr(c.Security.IPDenylist),
 		TrustedIPHeader:     ptr(c.Security.TrustedIPHeader),
 		Headers:             ptr(c.Security.Headers),
+		FrameAncestors:      ptr(c.Security.FrameAncestors),
 		AllowPasswordChange: ptr(c.Security.AllowPasswordChange),
 		AllowLogout:         ptr(c.Security.AllowLogout),
 		MaxWidth:            ptr(c.Frontend.MaxWidth),
@@ -324,6 +328,9 @@ func applySettings(c *config.Config, req *SettingsIn) {
 	}
 	if req.set("headers") {
 		c.Security.Headers = maps.Clone(*req.Headers)
+	}
+	if req.set("frame_ancestors") {
+		c.Security.FrameAncestors = strings.TrimSpace(*req.FrameAncestors)
 	}
 	if req.set("allow_password_change") {
 		c.Security.AllowPasswordChange = *req.AllowPasswordChange
@@ -526,6 +533,7 @@ type SettingsView struct {
 	IPDenylist          []string          `json:"ip_denylist"`
 	TrustedIPHeader     string            `json:"trusted_ip_header"`
 	Headers             map[string]string `json:"headers"`
+	FrameAncestors      string            `json:"frame_ancestors"`
 	AllowPasswordChange bool              `json:"allow_password_change"`
 	MaxWidth            int               `json:"max_width"`
 	AllowLogout         bool              `json:"allow_logout"`
@@ -564,6 +572,7 @@ func (s Settings) view() SettingsView {
 		IPDenylist:          emptyIfNil(deref(s.IPDenylist)),
 		TrustedIPHeader:     deref(s.TrustedIPHeader),
 		Headers:             deref(s.Headers),
+		FrameAncestors:      deref(s.FrameAncestors),
 		AllowPasswordChange: deref(s.AllowPasswordChange),
 		MaxWidth:            deref(s.MaxWidth),
 		AllowLogout:         deref(s.AllowLogout),

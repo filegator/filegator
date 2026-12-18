@@ -265,6 +265,13 @@ authenticated user and storage backend, because the URL is the same for every
 user and a browser's private cache is not keyed by session. It is deliberately
 not a content hash: that would read the whole file on every request.
 
+**Framing follows `security.frame_ancestors`.** The interface CSP's
+`frame-ancestors` comes from that setting (default `'self'`), also editable in
+**Admin → Security**. When it allows another origin the default
+`X-Frame-Options` is omitted, because that header cannot express a list;
+`'none'` sends `DENY`, and an explicit `X-Frame-Options` in `security.headers`
+wins.
+
 **There is no `config.json.sample`**, though there is a `users.json.sample`.
 A sample would carry a session key identical on every install, or become a
 second description of the defaults that drifts. The reference is the

@@ -325,7 +325,7 @@ func (a *App) writeIndex(w http.ResponseWriter, r *http.Request, cacheControl st
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", cacheControl)
 	if w.Header().Get("Content-Security-Policy") == "" {
-		w.Header().Set("Content-Security-Policy", contentSecurityPolicy(page))
+		w.Header().Set("Content-Security-Policy", contentSecurityPolicy(page, a.config.Get().Security.FrameAncestors))
 	}
 	w.Write([]byte(page))
 }
@@ -360,12 +360,44 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
 	}
-	for name, value := range security.MergeHeaders(security.DefaultHeaders(), a.config.Get().Security.Headers) {
+	for name, value := range a.responseHeaders() {
 		if value != "" {
 			w.Header().Set(name, value)
 		}
 	}
 	a.serveHTTP(w, r)
+}
+
+// responseHeaders merges the built-in response headers with the configured
+// overrides. X-Frame-Options cannot express more than one allowed origin, so
+// its default follows frame_ancestors: SAMEORIGIN for 'self', DENY for 'none',
+// and omitted when other origins may frame the application (the CSP
+// frame-ancestors directive enforces the list). An explicit X-Frame-Options in
+// security.headers always wins.
+func (a *App) responseHeaders() map[string]string {
+	cfg := a.config.Get()
+	headers := security.MergeHeaders(security.DefaultHeaders(), cfg.Security.Headers)
+	if hasHeader(cfg.Security.Headers, "X-Frame-Options") {
+		return headers
+	}
+	switch strings.TrimSpace(cfg.Security.FrameAncestors) {
+	case security.DefaultFrameAncestors:
+		// SAMEORIGIN is already the default.
+	case "'none'":
+		headers["X-Frame-Options"] = "DENY"
+	default:
+		delete(headers, "X-Frame-Options")
+	}
+	return headers
+}
+
+func hasHeader(headers map[string]string, name string) bool {
+	for key := range headers {
+		if strings.EqualFold(key, name) {
+			return true
+		}
+	}
+	return false
 }
 
 // serveHTTP dispatches a request after the application-wide filters and

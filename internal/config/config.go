@@ -238,6 +238,11 @@ type Security struct {
 	// Headers overrides or adds response headers. Values merged over the
 	// built-in defaults; an empty value removes a default header.
 	Headers map[string]string `json:"headers"`
+	// FrameAncestors is the CSP frame-ancestors source list for the interface
+	// pages. "'self'" (the default) allows framing only by this origin;
+	// "'none'" forbids it; additional origins such as
+	// "https://wiki.example.com" allow embedding in those pages.
+	FrameAncestors string `json:"frame_ancestors"`
 	// AllowPasswordChange lets signed-in users change their own password and
 	// hides the profile button when false. Defaults to true, so a config.json
 	// written before this setting existed keeps working: Load unmarshals into
@@ -439,6 +444,7 @@ func Default() *Config {
 			IPAllowlist:    []string{},
 			IPDenylist:     []string{},
 			Headers:        map[string]string{},
+			FrameAncestors: security.DefaultFrameAncestors,
 			// On by default: turning either off is a deliberate lockdown.
 			AllowPasswordChange: true,
 			AllowLogout:         true,
@@ -860,6 +866,9 @@ func (c *Config) Validate() error {
 		if err := security.ValidateHeaders(map[string]string{name: value}); err != nil {
 			return fmt.Errorf("config: security.headers: %w", err)
 		}
+	}
+	if err := security.ValidateFrameAncestors(c.Security.FrameAncestors); err != nil {
+		return fmt.Errorf("config: security.frame_ancestors: %w", err)
 	}
 	return nil
 }

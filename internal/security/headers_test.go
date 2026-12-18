@@ -56,6 +56,16 @@ func TestHeadersCustomAndAdditional(t *testing.T) {
 	}
 }
 
+func TestHeadersMergeNamesWithoutCase(t *testing.T) {
+	headers := MergeHeaders(DefaultHeaders(), map[string]string{"x-frame-options": "DENY"})
+	h := Headers(headers)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
+	if got := rec.Header().Get("X-Frame-Options"); got != "DENY" {
+		t.Errorf("X-Frame-Options = %q, want DENY", got)
+	}
+}
+
 func TestHeadersRemoveDefault(t *testing.T) {
 	headers := MergeHeaders(DefaultHeaders(), map[string]string{"X-Frame-Options": ""})
 	h := Headers(headers)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))

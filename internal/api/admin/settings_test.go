@@ -95,6 +95,7 @@ func TestUpdateSettings(t *testing.T) {
 		s.Logo = "/img/logo.svg"
 		s.UploadMaxSize = 50 << 20
 		s.IPAllowlist = []string{"10.0.0.0/8"}
+		s.FrameAncestors = "'self' https://wiki.example.com"
 		s.MinFreePercent = 25
 	})
 
@@ -115,6 +116,9 @@ func TestUpdateSettings(t *testing.T) {
 	}
 	if len(cfg.Security.IPAllowlist) != 1 {
 		t.Errorf("allowlist = %v", cfg.Security.IPAllowlist)
+	}
+	if cfg.Security.FrameAncestors != "'self' https://wiki.example.com" {
+		t.Errorf("frame_ancestors = %q", cfg.Security.FrameAncestors)
 	}
 	if cfg.Storage.MinFreePercent != 25 {
 		t.Errorf("minimum free space = %d, want 25", cfg.Storage.MinFreePercent)
@@ -206,6 +210,8 @@ func TestUpdateSettingsValidation(t *testing.T) {
 		"min free above 100": func(s *SettingsView) { s.MinFreePercent = 101 },
 		"bad ip":             func(s *SettingsView) { s.IPAllowlist = []string{"999.1.1.1"} },
 		"bad header name":    func(s *SettingsView) { s.Headers = map[string]string{"Bad Name": "x"} },
+		"empty frame list":   func(s *SettingsView) { s.FrameAncestors = "" },
+		"bad frame source":   func(s *SettingsView) { s.FrameAncestors = "'self'; script-src *" },
 		// A logo is written into an <img src>: a scheme other than http(s) or
 		// a bare relative path either breaks the page or runs script here.
 		"script logo":     func(s *SettingsView) { s.Logo = "javascript:alert(1)" },
@@ -495,7 +501,7 @@ func TestSettingsResponseHasEveryField(t *testing.T) {
 		"search_simultaneous", "filter_entries", "guest_redirection",
 		"frontend_dir", "logging_enabled", "logging_file", "logging_level",
 		"logging_max_size", "csrf_protection", "session_ttl", "secure_cookies",
-		"ip_allowlist", "ip_denylist", "trusted_ip_header", "headers",
+		"ip_allowlist", "ip_denylist", "trusted_ip_header", "headers", "frame_ancestors",
 		"allow_password_change", "max_width", "allow_logout",
 		"lockout_attempts", "lockout_timeout",
 	} {

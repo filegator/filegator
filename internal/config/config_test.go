@@ -45,6 +45,9 @@ func TestLoadPartialFileKeepsDefaults(t *testing.T) {
 	if got.Frontend.UploadChunkSize != 1*1024*1024 {
 		t.Errorf("UploadChunkSize = %d, want default", got.Frontend.UploadChunkSize)
 	}
+	if got.Security.FrameAncestors != "'self'" {
+		t.Errorf("FrameAncestors = %q, want default 'self'", got.Security.FrameAncestors)
+	}
 }
 
 func TestLoadInvalidJSON(t *testing.T) {
@@ -223,6 +226,27 @@ func TestSecurityHeadersConfig(t *testing.T) {
 	c.Security.Headers = map[string]string{"X-Ok": "v\r\nInjected: 1"}
 	if err := c.Validate(); err == nil {
 		t.Error("CRLF header value accepted")
+	}
+}
+
+func TestFrameAncestorsConfig(t *testing.T) {
+	c := Default()
+	if c.Security.FrameAncestors != "'self'" {
+		t.Errorf("default frame_ancestors = %q, want 'self'", c.Security.FrameAncestors)
+	}
+	for _, ok := range []string{"'self'", "'none'", "'self' https://wiki.example.com", "https://*.example.com"} {
+		c = Default()
+		c.Security.FrameAncestors = ok
+		if err := c.Validate(); err != nil {
+			t.Errorf("%q rejected: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"", "   ", "'self'; script-src *", "'self'\r\nX-Evil: 1", "'unsafe-inline'", "javascript:alert(1)"} {
+		c = Default()
+		c.Security.FrameAncestors = bad
+		if err := c.Validate(); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
 	}
 }
 

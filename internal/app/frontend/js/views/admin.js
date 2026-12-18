@@ -1561,6 +1561,15 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
       })
     );
 
+    const frameAncestors = field(form, "Frame ancestors", "text", settings.frame_ancestors);
+    frameAncestors.placeholder = "'self'";
+    form.append(
+      create("p", {
+        className: "admin-hint",
+        text: "CSP frame-ancestors: who may embed FileGator in a frame. 'self' allows only this origin; add another origin to embed it there, for example 'self' https://wiki.example.com. Use 'none' to forbid framing. When another origin is allowed, the default X-Frame-Options header is omitted; an explicit X-Frame-Options under Response headers still wins.",
+      })
+    );
+
     // Sessions
     const sessionTTL = field(form, "Session lifetime (hours)", "number", Math.round(settings.session_ttl / 3600));
     form.append(
@@ -1646,6 +1655,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
         ip_allowlist: splitLines(allowlist.value),
         ip_denylist: splitLines(denylist.value),
         trusted_ip_header: trustedHeader.value.trim(),
+        frame_ancestors: frameAncestors.value.trim(),
         session_ttl: Math.round((Number(sessionTTL.value) || 0) * 3600),
         secure_cookies: secureCookies.checked,
         csrf_protection: csrf.checked,

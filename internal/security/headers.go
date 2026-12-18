@@ -79,14 +79,16 @@ func isHeaderTokenRune(r rune) bool {
 }
 
 // MergeHeaders returns defaults overridden by custom values. A key in custom
-// with an empty value removes that header.
+// with an empty value removes that header. Header names are matched without
+// regard to case, as HTTP does, so "x-frame-options" overrides or removes the
+// default "X-Frame-Options".
 func MergeHeaders(defaults, custom map[string]string) map[string]string {
 	out := make(map[string]string, len(defaults)+len(custom))
 	for k, v := range defaults {
-		out[k] = v
+		out[http.CanonicalHeaderKey(k)] = v
 	}
 	for k, v := range custom {
-		out[k] = v
+		out[http.CanonicalHeaderKey(k)] = v
 	}
 	return out
 }

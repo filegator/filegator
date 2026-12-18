@@ -5,6 +5,8 @@ import (
 	"encoding/base64"
 	"regexp"
 	"strings"
+
+	"github.com/filegator/filegator/internal/security"
 )
 
 var inlineScriptPattern = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</script>`)
@@ -12,7 +14,11 @@ var inlineScriptPattern = regexp.MustCompile(`(?is)<script\b([^>]*)>(.*?)</scrip
 // contentSecurityPolicy builds the CSP for index.html. The two boot scripts
 // in <head> are inline, so their exact content is hashed at render time; the
 // application modules and styles are same-origin files.
-func contentSecurityPolicy(page string) string {
+func contentSecurityPolicy(page, frameAncestors string) string {
+	frameAncestors = strings.TrimSpace(frameAncestors)
+	if frameAncestors == "" {
+		frameAncestors = security.DefaultFrameAncestors
+	}
 	var hashes []string
 	seen := make(map[string]bool)
 	for _, match := range inlineScriptPattern.FindAllStringSubmatch(page, -1) {
@@ -39,5 +45,5 @@ func contentSecurityPolicy(page string) string {
 		"object-src 'none'; " +
 		"base-uri 'self'; " +
 		"form-action 'self'; " +
-		"frame-ancestors 'self'"
+		"frame-ancestors " + frameAncestors
 }

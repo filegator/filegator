@@ -186,6 +186,7 @@ Follow the surrounding style. These are patterns already used throughout:
 - **Password changes write only the password.** Self-service uses `ChangePassword` (verifies and writes atomically) and administrator, CLI and startup password changes use `SetPassword`; neither reads a whole account and writes it back through `Update`, which would overwrite a concurrent role, home folder or permission change with a stale snapshot. Every provider implements both; LDAP returns `ErrUnsupported`.
 - **Capabilities:** backends/providers report what they support; the UI hides
   what is unsupported. Do not special-case a provider in a handler.
+- **Framing is controlled by `security.frame_ancestors`.** The interface CSP's `frame-ancestors` uses that value (default `'self'`); an administrator can add an embedding origin in **Admin → Security** without replacing the generated CSP. When it allows another origin, the default `X-Frame-Options` is omitted because that header cannot express a list; `'none'` sends `DENY`, and an explicitly configured `X-Frame-Options` in `security.headers` always wins.
 - **Share links are zero state, and the key is the revoker.** A link is an
   AES-256-GCM token carrying the storage path, expiry, owner and a storage
   backend fingerprint; there is no shares file, no list and no per-link

@@ -58,6 +58,7 @@ a JSON `null` is treated as absent.
     "ip_denylist": [],
     "trusted_ip_header": "",
     "headers": {},
+    "frame_ancestors": "'self'",
     "allow_password_change": true,
     "allow_logout": true
   },
@@ -267,9 +268,18 @@ may browse, they never see the login screen at all.
 | `ip_allowlist` | `[]` | If non-empty, only these addresses may connect. IPs or CIDR |
 | `ip_denylist` | `[]` | Always refused. **Deny wins over allow** |
 | `trusted_ip_header` | `""` | Header carrying the real client IP behind a proxy (`CF-Connecting-IP`, `X-Real-IP`, `X-Forwarded-For`). Empty uses the socket address. **Only trustworthy when the server cannot be reached except through that proxy** — the header is taken at face value, so a direct client can send it itself. Prefer a header the proxy overwrites over `X-Forwarded-For` |
-| `headers` | `{}` | Extra response headers. An empty value removes a built-in one |
+| `headers` | `{}` | Extra response headers. Names are case-insensitive; an empty value removes a built-in one |
+| `frame_ancestors` | `'self'` | CSP `frame-ancestors` for the interface pages: who may embed FileGator in a frame. Add an origin to allow embedding, e.g. `'self' https://wiki.example.com`; use `'none'` to forbid framing entirely. When another origin is allowed the default `X-Frame-Options` is omitted, because that header cannot express a list. An explicit `X-Frame-Options` in `headers` still wins. **Admin → Security** |
 | `allow_password_change` | `true` | Whether users may change their own password. When `false` the **Change password** item is absent from the account menu **and** the endpoint answers `403`. Administrators can still set any password from **Admin → Users**. **Admin → UI** |
 | `allow_logout` | `true` | Whether **Log out** is offered in the account menu and `POST /api/auth/logout` is accepted. Turn it off for an SSO deployment, where the identity provider holds the session and a local logout only looks broken. The session still expires at `session_ttl`. **Admin → UI** |
+
+To embed the interface in a page on another origin, set `security.frame_ancestors` to the allowed embedding origins alongside `'self'`:
+
+```json
+{ "security": { "frame_ancestors": "'self' https://wiki.example.com" } }
+```
+
+Use `'none'` to forbid framing entirely. When the value allows another origin, FileGator omits the default `X-Frame-Options: SAMEORIGIN`, because that header cannot express a list of origins; the CSP `frame-ancestors` directive enforces the allowed list. If you set `X-Frame-Options` explicitly in `headers`, that value is still sent. A `Content-Security-Policy` in `headers` still replaces the generated policy entirely, including this setting.
 
 Changes saved in **Admin → Security** to the IP lists, the trusted header, the
 lockout and the session lifetime apply immediately, without a restart. A new
