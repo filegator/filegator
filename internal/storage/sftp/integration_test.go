@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -26,6 +27,9 @@ type testServer struct {
 	hostKey  ssh.Signer
 	root     string
 	done     chan struct{}
+
+	mu    sync.Mutex
+	conns map[ssh.Conn]struct{}
 }
 
 // startServer launches a server and returns it with its port.
@@ -41,7 +45,7 @@ func startServer(t *testing.T, root string) *testServer {
 		t.Fatalf("signer: %v", err)
 	}
 
-	srv := &testServer{t: t, hostKey: signer, root: root, done: make(chan struct{})}
+	srv := &testServer{t: t, hostKey: signer, root: root, done: make(chan struct{}), conns: make(map[ssh.Conn]struct{})}
 
 	cfg := &ssh.ServerConfig{
 		PasswordCallback: func(conn ssh.ConnMetadata, pass []byte) (*ssh.Permissions, error) {
@@ -106,7 +110,15 @@ func (s *testServer) serve(conn net.Conn, cfg *ssh.ServerConfig) {
 		conn.Close()
 		return
 	}
-	defer sshConn.Close()
+	s.mu.Lock()
+	s.conns[sshConn] = struct{}{}
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.conns, sshConn)
+		s.mu.Unlock()
+		sshConn.Close()
+	}()
 	go ssh.DiscardRequests(reqs)
 
 	for newChan := range chans {
@@ -144,6 +156,17 @@ func (s *testServer) port() int {
 	return s.listener.Addr().(*net.TCPAddr).Port
 }
 
+// dropConnections closes every live server-side connection, simulating a
+// network failure or server restart while keeping the listener up for the
+// client's reconnect.
+func (s *testServer) dropConnections() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for conn := range s.conns {
+		conn.Close()
+	}
+}
+
 // newTestBackend starts a server and connects the adapter to it.
 func newTestBackend(t *testing.T) (*Backend, string) {
 	t.Helper()
@@ -165,6 +188,54 @@ func newTestBackend(t *testing.T) (*Backend, string) {
 	}
 	t.Cleanup(func() { backend.Close() })
 	return backend, root
+}
+
+func TestSFTPReconnectsAfterConnectionDrop(t *testing.T) {
+	root := t.TempDir()
+	srv := startServer(t, root)
+	b, err := New(config.SFTP{
+		Host:                  "127.0.0.1",
+		Port:                  srv.port(),
+		User:                  "demo",
+		Password:              "secret",
+		Timeout:               5,
+		InsecureIgnoreHostKey: true,
+	}, root)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	t.Cleanup(func() { b.Close() })
+	fsys, err := b.Scope("/")
+	if err != nil {
+		t.Fatalf("Scope: %v", err)
+	}
+	mustCreate(t, fsys, "/before.txt")
+
+	srv.dropConnections()
+
+	// The first operation notices the dropped session and reconnects.
+	entries, err := fsys.ReadDir("/")
+	if err != nil {
+		t.Fatalf("ReadDir after drop: %v", err)
+	}
+	if len(entries) != 1 || entries[0].Name != "before.txt" {
+		t.Errorf("entries after reconnect = %+v", entries)
+	}
+	mustCreate(t, fsys, "/after.txt")
+	if _, err := fsys.Stat("/after.txt"); err != nil {
+		t.Errorf("Stat after reconnect: %v", err)
+	}
+}
+
+func TestSFTPClosedBackendDoesNotReconnect(t *testing.T) {
+	b, _ := newTestBackend(t)
+	fsys, _ := b.Scope("/")
+	if err := b.Close(); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if _, err := fsys.ReadDir("/"); err == nil {
+		t.Error("a closed backend still answered a request")
+	}
 }
 
 func TestSFTPReadWrite(t *testing.T) {

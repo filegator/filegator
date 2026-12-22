@@ -34,13 +34,18 @@ const copyBufferSize = 4 << 20
 // dialTimeoutDefault is used when the config does not set one.
 const dialTimeoutDefault = 15
 
-// Backend talks to a remote server over SFTP.
+// Backend talks to a remote server over SFTP. It keeps the connection
+// parameters so a lost SSH session can be re-established on the next
+// operation instead of requiring a restart.
 type Backend struct {
-	root      string
-	sshClient *ssh.Client
-	client    *pkgsftp.Client
-	mu        sync.Mutex
-	closed    bool
+	root       string
+	addr       string
+	sshCfg     *ssh.ClientConfig
+	remoteAddr string
+	sshClient  *ssh.Client
+	client     *pkgsftp.Client
+	mu         sync.RWMutex
+	closed     bool
 }
 
 // New connects to the configured server and returns a Backend rooted at
@@ -67,34 +72,54 @@ func New(cfg config.SFTP, root string) (*Backend, error) {
 		return nil, err
 	}
 
-	sshCfg := &ssh.ClientConfig{
-		User:            cfg.User,
-		Auth:            auth,
-		HostKeyCallback: hostKey,
-		Timeout:         timeout,
-	}
-	addr := fmt.Sprintf("%s:%d", cfg.Host, port)
-	sshClient, err := ssh.Dial("tcp", addr, sshCfg)
-	if err != nil {
-		return nil, fmt.Errorf("sftp: connect to %s: %w", addr, err)
-	}
-
-	client, err := pkgsftp.NewClient(sshClient)
-	if err != nil {
-		sshClient.Close()
-		return nil, fmt.Errorf("sftp: start session: %w", err)
-	}
-
 	cleanRoot := path.Clean("/" + strings.Trim(root, "/"))
-	b := &Backend{root: cleanRoot, sshClient: sshClient, client: client}
+	b := &Backend{
+		root: cleanRoot,
+		addr: fmt.Sprintf("%s:%d", cfg.Host, port),
+		sshCfg: &ssh.ClientConfig{
+			User:            cfg.User,
+			Auth:            auth,
+			HostKeyCallback: hostKey,
+			Timeout:         timeout,
+		},
+	}
 
 	// Fail fast when the root is missing or unreadable, so startup reports a
 	// clear error instead of every request failing later.
-	if _, err := client.Stat(cleanRoot); err != nil {
-		b.Close()
-		return nil, fmt.Errorf("sftp: cannot read %s: %w", cleanRoot, err)
+	if err := b.dial(); err != nil {
+		return nil, err
 	}
 	return b, nil
+}
+
+// dialLocked opens a fresh SSH and SFTP session and verifies the root is
+// readable. Callers must hold b.mu for writing.
+func (b *Backend) dialLocked() error {
+	sshClient, err := ssh.Dial("tcp", b.addr, b.sshCfg)
+	if err != nil {
+		return fmt.Errorf("sftp: connect to %s: %w", b.addr, err)
+	}
+	client, err := pkgsftp.NewClient(sshClient)
+	if err != nil {
+		sshClient.Close()
+		return fmt.Errorf("sftp: start session: %w", err)
+	}
+	if _, err := client.Stat(b.root); err != nil {
+		client.Close()
+		sshClient.Close()
+		return fmt.Errorf("sftp: cannot read %s: %w", b.root, err)
+	}
+	b.sshClient = sshClient
+	b.client = client
+	b.remoteAddr = sshClient.RemoteAddr().String()
+	return nil
+}
+
+// dial initialises the first connection.
+func (b *Backend) dial() error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.dialLocked()
 }
 
 // authMethods builds the SSH authentication methods from the configuration.
@@ -144,18 +169,23 @@ func (b *Backend) Close() error {
 		return nil
 	}
 	b.closed = true
+	var err error
 	if b.client != nil {
 		b.client.Close()
+		b.client = nil
 	}
 	if b.sshClient != nil {
-		return b.sshClient.Close()
+		err = b.sshClient.Close()
+		b.sshClient = nil
 	}
-	return nil
+	return err
 }
 
 // Description identifies the remote store for the admin UI.
 func (b *Backend) Description() string {
-	return "sftp://" + b.sshClient.RemoteAddr().String() + b.root
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return "sftp://" + b.remoteAddr + b.root
 }
 
 // Capabilities reports what an SFTP server supports. chmod works on Unix
@@ -171,7 +201,7 @@ func (b *Backend) Scope(home string) (storage.FS, error) {
 		return nil, err
 	}
 	abs := b.abs(clean)
-	info, err := b.client.Stat(abs)
+	info, err := b.stat(abs)
 	if err != nil {
 		if isNotExist(err) {
 			return nil, storage.ErrNotFound
@@ -197,10 +227,10 @@ func (b *Backend) EnsureDir(p string) error {
 		return err
 	}
 	abs := b.abs(clean)
-	if _, err := b.client.Stat(abs); err == nil {
+	if _, err := b.stat(abs); err == nil {
 		return storage.ErrExists
 	}
-	if err := b.client.MkdirAll(abs); err != nil {
+	if err := b.mkdirAll(abs); err != nil {
 		if isNotExist(err) {
 			return storage.ErrNotFound
 		}
@@ -256,7 +286,7 @@ func (s *Scope) Stat(p string) (*storage.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, err := s.backend.client.Stat(abs)
+	info, err := s.backend.stat(abs)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -269,7 +299,7 @@ func (s *Scope) ReadDir(dir string) ([]*storage.Entry, error) {
 	if err != nil {
 		return nil, err
 	}
-	items, err := s.backend.client.ReadDir(abs)
+	items, err := s.backend.readDir(abs)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -287,7 +317,7 @@ func (s *Scope) Open(p string) (io.ReadCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	f, err := s.backend.client.Open(abs)
+	f, err := s.backend.open(abs)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -303,10 +333,10 @@ func (s *Scope) Create(p string) (io.WriteCloser, error) {
 	// sftp has no exclusive-create flag, so check first. A racing writer can
 	// still slip in between; the SFTP server would then get two handles on
 	// the same file rather than losing data silently to a truncated one.
-	if _, err := s.backend.client.Stat(abs); err == nil {
+	if _, err := s.backend.stat(abs); err == nil {
 		return nil, storage.ErrExists
 	}
-	f, err := s.backend.client.Create(abs)
+	f, err := s.backend.create(abs)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -319,10 +349,10 @@ func (s *Scope) OpenWrite(p string) (io.WriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	if _, err := s.backend.client.Stat(abs); err != nil {
+	if _, err := s.backend.stat(abs); err != nil {
 		return nil, mapErr(err)
 	}
-	f, err := s.backend.client.Create(abs)
+	f, err := s.backend.create(abs)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -335,10 +365,10 @@ func (s *Scope) Mkdir(p string) error {
 	if err != nil {
 		return err
 	}
-	if _, statErr := s.backend.client.Stat(abs); statErr == nil {
+	if _, statErr := s.backend.stat(abs); statErr == nil {
 		return storage.ErrExists
 	}
-	if err := s.backend.client.Mkdir(abs); err != nil {
+	if err := s.backend.mkdir(abs); err != nil {
 		return mapErr(err)
 	}
 	return nil
@@ -350,7 +380,7 @@ func (s *Scope) MkdirAll(p string) error {
 	if err != nil {
 		return err
 	}
-	if err := s.backend.client.MkdirAll(abs); err != nil {
+	if err := s.backend.mkdirAll(abs); err != nil {
 		return mapErr(err)
 	}
 	return nil
@@ -366,10 +396,10 @@ func (s *Scope) Rename(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, statErr := s.backend.client.Stat(absDst); statErr == nil {
+	if _, statErr := s.backend.stat(absDst); statErr == nil {
 		return storage.ErrExists
 	}
-	if err := s.backend.client.Rename(absSrc, absDst); err != nil {
+	if err := s.backend.rename(absSrc, absDst); err != nil {
 		return mapErr(err)
 	}
 	return nil
@@ -386,7 +416,7 @@ func (s *Scope) Copy(src, dst string) error {
 	if err != nil {
 		return err
 	}
-	if _, statErr := s.backend.client.Stat(absDst); statErr == nil {
+	if _, statErr := s.backend.stat(absDst); statErr == nil {
 		return storage.ErrExists
 	}
 	if within(absSrc, absDst) {
@@ -404,17 +434,17 @@ func (s *Scope) copyTree(src, dst string) error {
 	if err := s.checkAbs(src); err != nil {
 		return err
 	}
-	info, err := s.backend.client.Stat(src)
+	info, err := s.backend.stat(src)
 	if err != nil {
 		return mapErr(err)
 	}
 	if !info.IsDir() {
 		return s.copyFile(src, dst)
 	}
-	if err := s.backend.client.Mkdir(dst); err != nil && !isNotExist(err) {
+	if err := s.backend.mkdir(dst); err != nil && !isNotExist(err) {
 		return mapErr(err)
 	}
-	items, err := s.backend.client.ReadDir(src)
+	items, err := s.backend.readDir(src)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -428,13 +458,13 @@ func (s *Scope) copyTree(src, dst string) error {
 
 // copyFile streams one file, holding at most copyBufferSize in memory.
 func (s *Scope) copyFile(src, dst string) error {
-	in, err := s.backend.client.Open(src)
+	in, err := s.backend.open(src)
 	if err != nil {
 		return mapErr(err)
 	}
 	defer in.Close()
 
-	out, err := s.backend.client.Create(dst)
+	out, err := s.backend.create(dst)
 	if err != nil {
 		return mapErr(err)
 	}
@@ -454,7 +484,7 @@ func (s *Scope) Remove(p string) error {
 	if clean == "/" {
 		return storage.ErrOutsideScope
 	}
-	if err := s.backend.client.RemoveAll(abs); err != nil {
+	if err := s.backend.removeAll(abs); err != nil {
 		return mapErr(err)
 	}
 	return nil
@@ -469,7 +499,7 @@ func (s *Scope) Chmod(p string, mode fs.FileMode) error {
 	if clean == "/" {
 		return storage.ErrOutsideScope
 	}
-	if err := s.backend.client.Chmod(abs, mode.Perm()); err != nil {
+	if err := s.backend.chmod(abs, mode.Perm()); err != nil {
 		return mapErr(err)
 	}
 	return nil

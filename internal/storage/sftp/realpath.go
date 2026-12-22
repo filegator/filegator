@@ -41,7 +41,7 @@ func (b *Backend) realPathFrom(base, rel string) (string, error) {
 			continue
 		}
 		next := path.Join(resolved, comp)
-		info, err := b.client.Lstat(next)
+		info, err := b.lstat(next)
 		if err != nil {
 			if isNotExist(err) {
 				// A missing component cannot be a link, and the names below
@@ -61,7 +61,7 @@ func (b *Backend) realPathFrom(base, rel string) (string, error) {
 		if links > maxSymlinks {
 			return "", storage.ErrInvalidPath
 		}
-		target, err := b.client.ReadLink(next)
+		target, err := b.readLink(next)
 		if err != nil {
 			return "", mapErr(err)
 		}
