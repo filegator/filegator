@@ -38,7 +38,11 @@ const dialTimeoutDefault = 15
 // parameters so a lost SSH session can be re-established on the next
 // operation instead of requiring a restart.
 type Backend struct {
-	root       string
+	root string
+	// realRoot is the symlink-resolved form of root, used to keep a home
+	// folder or a provisioned directory from resolving outside the configured
+	// storage root.
+	realRoot   string
 	addr       string
 	sshCfg     *ssh.ClientConfig
 	remoteAddr string
@@ -92,6 +96,16 @@ func New(cfg config.SFTP, root string) (*Backend, error) {
 	if err := b.dial(); err != nil {
 		return nil, err
 	}
+	// Resolve the configured root once, the way the local backend does. A
+	// home folder or EnsureDir path that follows a symlink outside this
+	// canonical root must be refused even though the webserver cannot create
+	// symlinks itself; remote users and external tools can place them.
+	realRoot, err := b.realPath(b.root)
+	if err != nil {
+		_ = b.Close()
+		return nil, fmt.Errorf("sftp: resolve root %s: %w", b.root, err)
+	}
+	b.realRoot = realRoot
 	return b, nil
 }
 
@@ -234,6 +248,9 @@ func (b *Backend) Scope(home string) (storage.FS, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !within(b.realRoot, real) {
+		return nil, storage.ErrOutsideScope
+	}
 	return &Scope{backend: b, home: clean, realHome: real}, nil
 }
 
@@ -244,8 +261,41 @@ func (b *Backend) EnsureDir(p string) error {
 		return err
 	}
 	abs := b.abs(clean)
-	if _, err := b.stat(abs); err == nil {
+	// Lstat, not Stat: a dangling symlink at the target must be refused rather
+	// than followed by MkdirAll to create its target outside the root.
+	if _, err := b.lstat(abs); err == nil {
 		return storage.ErrExists
+	}
+	// Verify the deepest existing ancestor resolves inside the root before
+	// creating anything, matching local.Root.EnsureDir.
+	existing := path.Dir(abs)
+	for {
+		if _, err := b.lstat(existing); err == nil {
+			break
+		}
+		parent := path.Dir(existing)
+		if parent == existing {
+			return storage.ErrNotFound
+		}
+		existing = parent
+	}
+	// Resolve relative to the cached root so only the part below the root is
+	// walked; re-walking the root's own ancestors on every provisioning check
+	// would add round-trips for no benefit.
+	rel := existing
+	if b.root != "/" {
+		var ok bool
+		rel, ok = strings.CutPrefix(existing, b.root)
+		if !ok || (rel != "" && !strings.HasPrefix(rel, "/")) {
+			return storage.ErrOutsideRoot
+		}
+	}
+	real, err := b.realPathFrom(b.realRoot, strings.TrimPrefix(rel, "/"))
+	if err != nil {
+		return err
+	}
+	if !within(b.realRoot, real) {
+		return storage.ErrOutsideRoot
 	}
 	if err := b.mkdirAll(abs); err != nil {
 		if isNotExist(err) {

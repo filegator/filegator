@@ -452,6 +452,53 @@ func TestSFTPScopeSymlinkEscapeRejected(t *testing.T) {
 	}
 }
 
+// TestSFTPScopeSymlinkedHomeOutsideRootRejected covers a home folder that is
+// itself a symlink pointing outside the configured storage root. Operations
+// inside the home would otherwise be confined to the external target.
+func TestSFTPScopeSymlinkedHomeOutsideRootRejected(t *testing.T) {
+	b, root := newTestBackend(t)
+	outside := t.TempDir()
+	if err := os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("outside"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(root, "alice")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	if _, err := b.Scope("/alice"); !errors.Is(err, storage.ErrOutsideScope) {
+		t.Fatalf("Scope(symlinked home outside root) err = %v, want ErrOutsideScope", err)
+	}
+}
+
+// TestSFTPEnsureDirRefusesSymlinkOutsideRoot keeps home provisioning from
+// creating directories through an existing or dangling symlink outside the
+// storage root.
+func TestSFTPEnsureDirRefusesSymlinkOutsideRoot(t *testing.T) {
+	b, root := newTestBackend(t)
+	outside := t.TempDir()
+
+	if err := os.Symlink(outside, filepath.Join(root, "link")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := b.EnsureDir("/link/newdir"); !errors.Is(err, storage.ErrOutsideRoot) {
+		t.Errorf("EnsureDir through symlink err = %v, want ErrOutsideRoot", err)
+	}
+	if _, err := os.Stat(filepath.Join(outside, "newdir")); !os.IsNotExist(err) {
+		t.Error("EnsureDir created a directory outside the root through a symlink")
+	}
+
+	target := filepath.Join(outside, "created")
+	if err := os.Symlink(target, filepath.Join(root, "dangling")); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+	if err := b.EnsureDir("/dangling"); !errors.Is(err, storage.ErrExists) {
+		t.Errorf("EnsureDir on dangling symlink err = %v, want ErrExists", err)
+	}
+	if _, err := os.Stat(target); !os.IsNotExist(err) {
+		t.Error("EnsureDir followed a dangling symlink outside the root")
+	}
+}
+
 // TestSFTPScopeSymlinkInsideHomeAllowed keeps the confinement from breaking
 // links that point at another place inside the same home.
 func TestSFTPScopeSymlinkInsideHomeAllowed(t *testing.T) {
