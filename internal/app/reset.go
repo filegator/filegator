@@ -10,6 +10,7 @@ import (
 
 	"github.com/filegator/filegator/internal/auth"
 	"github.com/filegator/filegator/internal/auth/jsonfile"
+	sqlprovider "github.com/filegator/filegator/internal/auth/sql"
 	"github.com/filegator/filegator/internal/config"
 )
 
@@ -92,7 +93,7 @@ func ResetAdminMFA(configPath, username string, out io.Writer) error {
 		return err
 	}
 	if store.Get().Auth.Type != config.AuthTypeJSON {
-		return fmt.Errorf("auth type is %q: two-factor secrets for this installation do not live in a users file", store.Get().Auth.Type)
+		return clearAdminMFASQL(store, username, out)
 	}
 	users := jsonfile.NewUsersFile(store.Get().Auth.UsersFile)
 	u, err := users.Find(username)
@@ -118,6 +119,52 @@ func ResetAdminMFA(configPath, username string, out io.Writer) error {
 		return fmt.Errorf("clear two-factor authentication: %w", err)
 	}
 	fmt.Fprintf(out, "two-factor authentication for %q in %s was cleared\n", username, store.Get().Auth.UsersFile)
+	fmt.Fprintln(out, "every session for that account has ended; sign in with the password and set up a new authenticator")
+	return nil
+}
+
+// clearAdminMFASQL handles the database providers: it connects with the
+// configured DSN and clears the columns on one row. A table without the
+// optional TOTP columns is reported as needing the migration, not as a
+// missing enrolment.
+func clearAdminMFASQL(store *config.Store, username string, out io.Writer) error {
+	var dialect sqlprovider.Dialect
+	switch store.Get().Auth.Type {
+	case config.AuthTypeMySQL:
+		dialect = sqlprovider.MySQL
+	case config.AuthTypePostgres:
+		dialect = sqlprovider.Postgres
+	case config.AuthTypeLDAP:
+		return fmt.Errorf("auth type is %q: LDAP accounts do not support two-factor authentication", store.Get().Auth.Type)
+	default:
+		return fmt.Errorf("auth type is %q: two-factor secrets do not live there", store.Get().Auth.Type)
+	}
+	provider, err := sqlprovider.New(store.Get().Auth.SQL, dialect)
+	if err != nil {
+		return err
+	}
+	defer provider.Close()
+	if !provider.Capabilities().MFA {
+		return fmt.Errorf("the SQL users table has no totp_secret, totp_enabled and totp_last_step columns; run the migration in docs/content/database.md first")
+	}
+	u, err := provider.Find(username)
+	if err != nil {
+		if errors.Is(err, auth.ErrUserNotFound) {
+			return fmt.Errorf("no account named %q in the %s users table", username, dialect.Name)
+		}
+		return err
+	}
+	if u.Role == auth.RoleGuest {
+		return fmt.Errorf("%q is the guest account and has no second factor", username)
+	}
+	if !u.MFAEnabled() {
+		fmt.Fprintf(out, "two-factor authentication is not enabled for %q\n", username)
+		return nil
+	}
+	if _, err := provider.ClearMFA(u.Username); err != nil {
+		return fmt.Errorf("clear two-factor authentication: %w", err)
+	}
+	fmt.Fprintf(out, "two-factor authentication for %q in the %s users table was cleared\n", username, dialect.Name)
 	fmt.Fprintln(out, "every session for that account has ended; sign in with the password and set up a new authenticator")
 	return nil
 }

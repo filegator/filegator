@@ -436,12 +436,14 @@ Time-based one-time passwords (TOTP) are **off** by default. See
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `policy` | `"disabled"` | Who may enrol and whose codes are required at login: `"disabled"` turns two-factor authentication off, `"admins"` allows administrators only, and `"users"` allows administrators and ordinary users. Also editable on **Admin → Auth** while the users file provider is selected |
+| `policy` | `"disabled"` | Who may enrol and whose codes are required at login: `"disabled"` turns two-factor authentication off, `"admins"` allows administrators only, and `"users"` allows administrators and ordinary users. Also editable on **Admin → Auth** for the users file and SQL providers |
 
 Changing the policy applies to the running server at the next login: turning it
 on starts requiring codes from accounts that have already enrolled, and turning
 it off stops requiring them without deleting the stored secrets. The secrets
-are stored in `users.json` and are as sensitive as the file itself.
+are stored in `users.json` or in the SQL row and are as sensitive as the
+credentials there. SQL tables need the optional `totp_*` columns before the
+policy can be enabled; LDAP does not support two-factor authentication.
 
 ## `sharing`
 

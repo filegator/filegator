@@ -27,6 +27,8 @@ type fakeDriver struct {
 	rows          map[string][]row
 	caseSensitive bool
 	addErr        error
+	// mfaColumns simulates whether the optional totp columns exist.
+	mfaColumns bool
 }
 
 // key maps a username to the fake table's key the way the dialect compares it.
@@ -39,6 +41,9 @@ func (d *fakeDriver) key(username string) string {
 
 type row struct {
 	username, name, role, perms, homedir, password string
+	totpSecret                                     string
+	totpEnabled                                    bool
+	totpLastStep                                   int64
 }
 
 var fakeDrivers sync.Map
@@ -87,53 +92,149 @@ func (s *fakeStmt) Exec(args []driver.Value) (driver.Result, error) {
 		if len(args) == 0 {
 			return fakeResult(0), nil
 		}
-		// The fake understands the two WHERE shapes this provider issues:
-		// WHERE username = ? and WHERE username = ? AND password = ?.
-		wherePart := q[strings.Index(q, "where")+len("where"):]
-		whereArgs := 1
-		if strings.Contains(wherePart, "password") {
-			whereArgs = 2
+		setStart := strings.Index(q, " set ") + len(" set ")
+		whereStart := strings.Index(q, " where ")
+		setPart := q[setStart:whereStart]
+		wherePart := q[whereStart+len(" where "):]
+
+		// Find the row by the username condition, then check the rest.
+		var existing []row
+		var key string
+		type cond struct {
+			col, op, literal string
+			hasArg           bool
 		}
-		if len(args) < whereArgs {
-			return fakeResult(0), nil
+		var conds []cond
+		for _, raw := range strings.Split(wherePart, " and ") {
+			raw = strings.TrimSpace(raw)
+			op := "="
+			if i := strings.Index(raw, "<"); i > 0 {
+				op = "<"
+			}
+			parts := strings.SplitN(raw, op, 2)
+			c := cond{col: strings.TrimSpace(parts[0]), op: op, literal: strings.TrimSpace(parts[1])}
+			c.hasArg = strings.Contains(c.literal, "?") || strings.Contains(c.literal, "$")
+			conds = append(conds, c)
 		}
-		old := args[len(args)-whereArgs].(string)
-		key := s.d.key(old)
-		existing, ok := s.d.rows[key]
-		if !ok {
-			return fakeResult(0), nil
+		ai := 0
+		// SET assignments consume arguments first.
+		type assign struct {
+			col, literal string
+			hasArg       bool
 		}
-		if whereArgs == 2 {
-			wantPassword, _ := args[len(args)-1].(string)
-			if existing[0].password != wantPassword {
-				return fakeResult(0), nil
+		var assigns []assign
+		for _, raw := range strings.Split(setPart, ",") {
+			parts := strings.SplitN(raw, "=", 2)
+			a := assign{col: strings.TrimSpace(parts[0]), literal: strings.TrimSpace(parts[1])}
+			a.hasArg = strings.Contains(a.literal, "?") || strings.Contains(a.literal, "$")
+			assigns = append(assigns, a)
+			if a.hasArg {
+				ai++
 			}
 		}
-		// Apply the fields present in the SET clause, in order.
-		setPart := q[strings.Index(q, "set")+3:]
-		cols := setColumns(setPart)
-		cur := existing[0]
-		ai := 0
-		for _, col := range cols {
-			if ai >= len(args)-whereArgs {
+		whereArgs := args[ai:]
+		wi := 0
+		for _, c := range conds {
+			var val string
+			if c.hasArg {
+				if wi >= len(whereArgs) {
+					return fakeResult(0), nil
+				}
+				val = fmt.Sprint(whereArgs[wi])
+				wi++
+			} else {
+				val = c.literal
+			}
+			if c.col == "username" && c.op == "=" {
+				key = s.d.key(val)
+				rows, ok := s.d.rows[key]
+				if !ok {
+					return fakeResult(0), nil
+				}
+				existing = rows
 				break
 			}
-			v, _ := args[ai].(string)
-			switch col {
-			case "username":
-				cur.username = v
-			case "name":
-				cur.name = v
-			case "role":
-				cur.role = v
-			case "permissions":
-				cur.perms = v
-			case "homedir":
-				cur.homedir = v
-			case "password":
-				cur.password = v
+		}
+		if existing == nil {
+			return fakeResult(0), nil
+		}
+		cur := existing[0]
+		// Evaluate the remaining conditions against the current row.
+		wi = 0
+		for _, c := range conds {
+			var val string
+			if c.col == "username" && c.op == "=" {
+				if c.hasArg {
+					wi++
+				}
+				continue
 			}
-			ai++
+			if c.hasArg {
+				if wi >= len(whereArgs) {
+					return fakeResult(0), nil
+				}
+				val = fmt.Sprint(whereArgs[wi])
+				wi++
+			} else {
+				val = c.literal
+			}
+			switch c.col {
+			case "password":
+				if cur.password != val {
+					return fakeResult(0), nil
+				}
+			case "totp_secret":
+				if cur.totpSecret != val {
+					return fakeResult(0), nil
+				}
+			case "totp_enabled":
+				want := val == "true" || val == "1"
+				if cur.totpEnabled != want {
+					return fakeResult(0), nil
+				}
+			case "totp_last_step":
+				got := cur.totpLastStep
+				if c.op == "<" {
+					var want int64
+					fmt.Sscan(val, &want)
+					if !(got < want) {
+						return fakeResult(0), nil
+					}
+				}
+			}
+		}
+		// Apply the SET assignments in order.
+		si := 0
+		for _, a := range assigns {
+			val := a.literal
+			if a.hasArg {
+				val = fmt.Sprint(args[si])
+				si++
+			}
+			switch a.col {
+			case "username":
+				cur.username = val
+			case "name":
+				cur.name = val
+			case "role":
+				cur.role = val
+			case "permissions":
+				cur.perms = val
+			case "homedir":
+				cur.homedir = val
+			case "password":
+				cur.password = val
+			case "totp_secret":
+				if val == "''" {
+					val = ""
+				}
+				cur.totpSecret = val
+			case "totp_enabled":
+				cur.totpEnabled = val == "true" || val == "1"
+			case "totp_last_step":
+				cur.totpLastStep = 0
+				fmt.Sscan(val, &cur.totpLastStep)
+			}
 		}
 		delete(s.d.rows, key)
 		s.d.rows[s.d.key(cur.username)] = []row{cur}
@@ -169,20 +270,27 @@ func (s *fakeStmt) Query(args []driver.Value) (driver.Rows, error) {
 	s.d.args = append(s.d.args, args)
 
 	q := strings.ToLower(s.query)
+	withMFA := strings.Contains(q, "totp_secret")
+	if withMFA && !s.d.mfaColumns {
+		return nil, errors.New("Unknown column 'totp_secret' in 'field list'")
+	}
+	if strings.Contains(q, "where 1 = 0") {
+		return &fakeRows{}, nil
+	}
 	if strings.Contains(q, "where username") && len(args) > 0 {
 		key := s.d.key(fmt.Sprint(args[0]))
 		rows, ok := s.d.rows[key]
 		if !ok {
-			return &fakeRows{}, nil
+			return &fakeRows{withMFA: withMFA}, nil
 		}
-		return &fakeRows{rows: rows}, nil
+		return &fakeRows{rows: rows, withMFA: withMFA}, nil
 	}
 	// Full listing.
 	var all []row
 	for _, rs := range s.d.rows {
 		all = append(all, rs...)
 	}
-	return &fakeRows{rows: all}, nil
+	return &fakeRows{rows: all, withMFA: withMFA}, nil
 }
 
 type fakeResult int64
@@ -191,11 +299,15 @@ func (r fakeResult) LastInsertId() (int64, error) { return 0, nil }
 func (r fakeResult) RowsAffected() (int64, error) { return int64(r), nil }
 
 type fakeRows struct {
-	rows []row
-	pos  int
+	rows    []row
+	pos     int
+	withMFA bool
 }
 
 func (r *fakeRows) Columns() []string {
+	if r.withMFA {
+		return []string{"username", "name", "role", "permissions", "homedir", "password", "totp_secret", "totp_enabled", "totp_last_step"}
+	}
 	return []string{"username", "name", "role", "permissions", "homedir", "password"}
 }
 func (r *fakeRows) Close() error { return nil }
@@ -211,14 +323,23 @@ func (r *fakeRows) Next(dest []driver.Value) error {
 	dest[3] = cur.perms
 	dest[4] = cur.homedir
 	dest[5] = cur.password
+	if r.withMFA && len(dest) >= 9 {
+		dest[6] = cur.totpSecret
+		dest[7] = cur.totpEnabled
+		dest[8] = cur.totpLastStep
+	}
 	return nil
 }
 
 // newFakeProvider builds a provider backed by the fake driver.
 func newFakeProvider(t *testing.T, dialect Dialect, seed map[string]row) (*Provider, *fakeDriver) {
+	return newFakeProviderColumns(t, dialect, seed, true)
+}
+
+func newFakeProviderColumns(t *testing.T, dialect Dialect, seed map[string]row, mfa bool) (*Provider, *fakeDriver) {
 	t.Helper()
 
-	d := &fakeDriver{caseSensitive: dialect.Name == "postgres", rows: map[string][]row{}}
+	d := &fakeDriver{caseSensitive: dialect.Name == "postgres", rows: map[string][]row{}, mfaColumns: mfa}
 	for k, v := range seed {
 		d.rows[d.key(k)] = []row{v}
 	}
@@ -241,6 +362,7 @@ func newFakeProvider(t *testing.T, dialect Dialect, seed map[string]row) (*Provi
 		ttl:      DefaultTTL,
 		describe: dialect.Name + ":users",
 		cache:    make(map[string]cacheEntry),
+		mfa:      mfa,
 	}
 	return p, d
 }

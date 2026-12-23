@@ -223,8 +223,8 @@ func TestResetMFARefusals(t *testing.T) {
 	}{
 		{"unknown account", "nobody", config.AuthTypeJSON, "no account named"},
 		{"the guest", "guest", config.AuthTypeJSON, "guest account"},
-		{"ldap", "admin", config.AuthTypeLDAP, "do not live in a users file"},
-		{"sql", "admin", config.AuthTypeMySQL, "do not live in a users file"},
+		{"ldap", "admin", config.AuthTypeLDAP, "do not support two-factor authentication"},
+		{"sql without connection settings", "admin", config.AuthTypeMySQL, "dsn is required"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

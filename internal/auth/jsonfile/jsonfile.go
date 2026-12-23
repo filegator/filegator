@@ -112,16 +112,11 @@ func (f *UsersFile) DefaultAdminPassword() bool {
 // SessionFingerprint returns a value that changes when the user's password,
 // role, home or permissions change, so stale sessions are rejected.
 func (f *UsersFile) SessionFingerprint(u *auth.User) string {
-	cred := u.Credential()
-	// Only an enabled MFA state is mixed in: an account without it keeps the
-	// exact fingerprint it had before this feature existed, so upgrading does
-	// not sign anyone out. Enabling, disabling or clearing MFA ends sessions.
-	if u.MFAEnabled() {
-		cred += "\x00mfa\x00" + u.TOTPSecret()
-	}
+	// Only an enabled MFA state is mixed in, so upgrading does not sign
+	// anyone out; enabling, disabling or clearing MFA ends sessions.
 	return security.Fingerprint(
 		u.Username,
-		cred,
+		u.FingerprintCredential(),
 		string(u.Role),
 		u.HomeDir,
 		auth.EncodePermissions(u.Permissions),

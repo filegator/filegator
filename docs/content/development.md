@@ -348,19 +348,24 @@ the new one atomically, so a concurrent administrator reset is not overwritten.
 authorisation changes, so existing sessions are invalidated.
 
 TOTP two-factor authentication is an optional `auth.MFA` interface next to
-`Provider`, with `Caps.MFA`, so providers that do not store secrets keep
-compiling and stay password-only. The users file provider implements it; the
-secret is stored in clear in `users.json` (0600, like the password hash) and
-feed into `SessionFingerprint` only while enabled, so upgrading does not sign
-anyone out and enabling, disabling or clearing ends the account's sessions.
-A new store implementation must keep the replay guard: `ConsumeMFAStep` accepts
-a time step once and `EnableMFA` records the confirmation step. The policy
-(`config.MFA.Policy`, a three-way `disabled`/`admins`/`users` setting under
-**Admin → Auth**, shown only for the users file provider) decides who may enrol; `"disabled"` is the default and
-never requires a code. There are no recovery codes: an administrator clears
-from the user dialog, and `-reset-admin-mfa <user>` clears from the shell.
-QR rendering lives in `internal/qr` (standard library only, byte mode, level M,
-versions 1–10).
+`Provider`, with `Caps.MFA`, so providers that cannot store secrets keep
+compiling and stay password-only. The users file provider stores the secret in
+clear in `users.json` (0600); the SQL provider stores it in the optional
+`totp_secret`, `totp_enabled` and `totp_last_step` columns of the users table.
+A table without those columns still verifies and works with `Caps.MFA` false;
+the columns are probed at provider open, never migrated by the app. Both mix
+the secret into `SessionFingerprint` only while enabled, so upgrading does not
+sign anyone out and enabling, disabling or clearing ends the account's
+sessions. LDAP does not implement it. A new store implementation must keep the
+replay guard: `ConsumeMFAStep` accepts a time step once and `EnableMFA` records
+the confirmation step atomically with the state change. The policy
+(`config.MFA.Policy`, a three-way `disabled`/`admins`/`users` setting on
+**Admin → Auth**, shown for the users file and SQL providers) decides who may
+enrol; `"disabled"` is the default and never requires a code. There are no
+recovery codes: an administrator clears from the user dialog, and
+`-reset-admin-mfa <user>` clears from the shell for JSON and SQL. QR rendering
+lives in `internal/qr` (standard library only, byte mode, level M, versions
+1–10).
 
 ## Working rules and history
 

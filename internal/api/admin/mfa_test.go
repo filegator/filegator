@@ -2,10 +2,12 @@ package admin
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/filegator/filegator/internal/api"
 	"github.com/filegator/filegator/internal/auth"
+	"github.com/filegator/filegator/internal/config"
 )
 
 func TestAdminClearMFA(t *testing.T) {
@@ -123,6 +125,34 @@ func TestAuthConfigMFAPolicyThreeWay(t *testing.T) {
 	}
 	if got := string(e.srv.Config.Get().MFA.Policy); got != "users" {
 		t.Errorf("invalid policy changed config to %q", got)
+	}
+}
+
+func TestCheckMFAPolicy(t *testing.T) {
+	cases := []struct {
+		name       string
+		authType   string
+		policy     string
+		available  bool
+		wantReject bool
+	}{
+		{"disabled works without columns", "mysql", "disabled", false, false},
+		{"sql without columns refuses enabled policy", "mysql", "users", false, true},
+		{"postgres without columns refuses admins policy", "postgres", "admins", false, true},
+		{"sql with columns accepts", "mysql", "users", true, false},
+		{"json accepts", "json", "admins", true, false},
+		{"ldap is left alone", "ldap", "users", false, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			err := checkMFAPolicy(c.authType, config.MFAPolicy(c.policy), c.available)
+			if (err != nil) != c.wantReject {
+				t.Fatalf("err = %v, wantReject = %v", err, c.wantReject)
+			}
+			if err != nil && !strings.Contains(err.Error(), "database.md") {
+				t.Errorf("refusal lacks migration hint: %v", err)
+			}
+		})
 	}
 }
 

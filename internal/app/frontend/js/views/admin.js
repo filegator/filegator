@@ -850,9 +850,10 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     // Local users file.
     const jsonBlock = create("div", {}, []);
     const usersFile = field(jsonBlock, "Users file", "text", current.users_file || "");
-    // Two-factor authentication is a users-file feature, so its policy sits
-    // inside this block and disappears with the other users-file fields when
-    // another provider is selected.
+
+    // Two-factor authentication applies to the users file and SQL providers,
+    // so its policy is shown for those and hidden for LDAP.
+    const mfaBlock = create("div", {}, []);
     const mfaPolicy = create("select", { className: "select" });
     for (const [value, label] of [
       ["disabled", "Disabled"],
@@ -867,11 +868,11 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
         })
       );
     }
-    jsonBlock.append(labelWrap("Two-factor authentication", mfaPolicy));
-    jsonBlock.append(
+    mfaBlock.append(labelWrap("Two-factor authentication", mfaPolicy));
+    mfaBlock.append(
       create("p", {
         className: "admin-hint",
-        text: "TOTP codes from an authenticator app, on password login only. Disabling stops requiring codes without deleting stored secrets; users who lost their authenticator are cleared from the Users tab.",
+        text: "TOTP codes from an authenticator app, on password login only. For SQL, the users table needs the totp_secret, totp_enabled and totp_last_step columns from the database documentation. Disabling stops requiring codes without deleting stored secrets; users who lost their authenticator are cleared from the Users tab.",
       })
     );
 
@@ -931,6 +932,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
 
     function syncBlocks() {
       jsonBlock.classList.toggle("hidden", type.value !== "json");
+      mfaBlock.classList.toggle("hidden", type.value === "ldap");
       ldapBlock.classList.toggle("hidden", type.value !== "ldap");
       sqlBlock.classList.toggle("hidden", type.value !== "mysql" && type.value !== "postgres");
       // The two drivers take different connection strings. Showing the MySQL
@@ -948,7 +950,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     }
     type.addEventListener("change", syncBlocks);
 
-    form.append(jsonBlock, ldapBlock, sqlBlock, error);
+    form.append(jsonBlock, mfaBlock, ldapBlock, sqlBlock, error);
     form.append(
       create("div", { className: "dialog-actions" }, [
         button("Save", null, "primary", "submit"),

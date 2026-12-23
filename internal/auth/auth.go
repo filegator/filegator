@@ -114,6 +114,17 @@ func (u *User) SetMFA(secret string, enabled bool) {
 	u.mfaEnabled = enabled
 }
 
+// FingerprintCredential returns the credential marker a provider should hash
+// into SessionFingerprint. While MFA is active it also covers the secret, so
+// enabling or clearing it ends sessions; accounts without it return exactly
+// u.Credential() and keep the fingerprint they had before MFA existed.
+func (u *User) FingerprintCredential() string {
+	if !u.mfaEnabled {
+		return u.credential
+	}
+	return u.credential + "\x00mfa\x00" + u.totpSecret
+}
+
 // Credential returns the provider's opaque credential marker. It is used only
 // to build a session fingerprint, never displayed or compared.
 func (u *User) Credential() string { return u.credential }

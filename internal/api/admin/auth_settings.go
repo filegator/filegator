@@ -172,6 +172,10 @@ func (h *Handler) SetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 		httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest, err.Error()))
 		return
 	}
+	if err := checkMFAPolicy(candidate.Type, mfaPolicy, provider.Capabilities().MFA); err != nil {
+		httpx.WriteError(w, err)
+		return
+	}
 
 	// Persist, then swap. A read-only config still switches for this run, but
 	// the caller is told the choice will be lost on restart: answering 200
@@ -222,6 +226,19 @@ func (h *Handler) SetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 		SQLMaxIdleConns:        candidate.SQL.MaxIdleConns,
 		SQLTimeout:             candidate.SQL.Timeout,
 	})
+}
+
+// checkMFAPolicy refuses enabling two-factor authentication on a provider
+// that cannot store it. LDAP is left alone: the policy is hidden there and
+// simply stays inactive, so switching to LDAP is not blocked by a leftover
+// policy. A SQL table without the optional columns is refused with the
+// migration hint, because the admin can choose that provider and fix it.
+func checkMFAPolicy(authType string, policy config.MFAPolicy, mfaAvailable bool) error {
+	if policy == config.MFAPolicyDisabled || authType == config.AuthTypeLDAP || mfaAvailable {
+		return nil
+	}
+	return httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,
+		"two-factor authentication needs the totp_secret, totp_enabled and totp_last_step columns in the SQL users table; run the migration in docs/content/database.md")
 }
 
 // openAuthProvider builds an auth provider without the first-run file setup

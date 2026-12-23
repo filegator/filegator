@@ -148,23 +148,29 @@ form keeps the stored one.
 ## Two-factor authentication
 
 Time-based one-time passwords (TOTP) add a six-digit code from an authenticator
-app after the password, for the **users file provider only**. LDAP and SQL
-accounts have no place to store a secret, so the capability stays off for them
-and the controls are hidden. Enrolment is self-service in the account menu;
-administrators can clear a user's second factor from **Admin → Users** and an
-operator with shell access can clear it with:
+app after the password, for the **users file and SQL providers**. LDAP has no
+place to store a secret here, so the capability stays off for it and the
+controls are hidden. For SQL the users table needs the optional `totp_secret`,
+`totp_enabled` and `totp_last_step` columns — see [Database
+users]({{< ref "database.md" >}}) for the migration of an existing table. A
+table without them still starts and works with two-factor authentication
+unavailable. Enrolment is self-service in the account menu; administrators can
+clear a user's second factor from **Admin → Users** and an operator with shell
+access can clear it with:
 
 ```
 filegator -reset-admin-mfa alice
 ```
 
-There are no recovery codes: a lost authenticator is
-recovered by an administrator or the CLI, both of which end every session of
+The command reads the configured users file or connects to the configured SQL
+database to clear the secret. There are no recovery codes: a lost authenticator
+is recovered by an administrator or the CLI, both of which end every session of
 that account. Changing the password does not remove MFA.
 
 The feature is **off by default**. **Admin → Auth** has one three-way
-setting under the users file provider, `mfa.policy`: `"disabled"`, `"admins"` (administrators only) or
-`"users"` (administrators and ordinary users). While a policy is active,
+setting, `mfa.policy`: `"disabled"`, `"admins"` (administrators only) or
+`"users"` (administrators and ordinary users). It is shown for the users file
+and SQL providers and hidden for LDAP. While a policy is active,
 password logins for accounts that have enrolled stop at a signed, five-minute
 challenge and return no session cookie until the code verifies; accounts that
 have not enrolled keep the ordinary login. Turning the policy off stops
@@ -173,11 +179,11 @@ applies existing enrolments again. Codes are accepted one step either side of
 the server clock and a time step can be used once, which prevents replaying a
 captured code. SSO hand-offs are not password logins and do not ask for a code.
 
-The secret lives in `users.json` in clear, protected by the file's `0600` mode
-like the password hash: treat a copy of that file as a credential. A version of
-FileGator older than this feature ignores the extra fields on read and drops
-them on its next write, so do not point an older binary at an enrolled users
-file.
+The secret lives in `users.json` or in the SQL row, in clear, protected by the
+same permissions or database access as the password hash: treat a copy of that
+file or table as a credential. A version of FileGator older than this feature
+ignores the extra fields in `users.json` on read and drops them on its next
+write, so do not point an older binary at an enrolled users file.
 
 ## Choosing one
 
@@ -186,6 +192,7 @@ file.
 | Set up in the admin UI | yes | yes | yes |
 | Managed from FileGator | yes | **no** | yes |
 | Password changes here | yes | **no** | yes |
+| Two-factor authentication (TOTP) | yes | **no** | yes, with the `totp_*` columns |
 | Best for | small installs | an existing directory | accounts already in an app database |
 
 ## Security notes

@@ -12,8 +12,10 @@
 //	homedir    varchar
 //	password   varchar   (bcrypt hash)
 //
-// The application never creates or migrates the table; see
-// docs/content/database.md for the schema.
+// The optional totp_secret, totp_enabled and totp_last_step columns enable
+// two-factor authentication; they are probed at open and a table without them
+// still works password-only. The application never creates or migrates the
+// table; see docs/content/database.md for the schema and the ALTER TABLE steps.
 package sql
 
 import (
@@ -77,6 +79,9 @@ type Provider struct {
 	timeout  time.Duration
 	ttl      time.Duration
 	describe string
+	// mfa is true when the table has the optional totp columns. A table
+	// without them still works, with two-factor authentication unavailable.
+	mfa bool
 
 	mu    sync.RWMutex
 	cache map[string]cacheEntry
@@ -154,7 +159,25 @@ func (p *Provider) verify() error {
 			p.table, err)
 	}
 	rows.Close()
+
+	// Two-factor columns are optional: an existing table without them keeps
+	// working with MFA unavailable until the documented migration is run.
+	p.mfa = p.detectMFA()
 	return nil
+}
+
+// detectMFA reports whether the users table carries the optional TOTP columns.
+func (p *Provider) detectMFA() bool {
+	ctx, cancel := p.context()
+	defer cancel()
+	query := "SELECT totp_secret, totp_enabled, totp_last_step FROM " +
+		p.quotedTable() + " WHERE 1 = 0"
+	rows, err := p.db.QueryContext(ctx, query)
+	if err != nil {
+		return false
+	}
+	rows.Close()
+	return true
 }
 
 // Close releases the connection pool.
@@ -165,7 +188,7 @@ func (p *Provider) Describe() string { return p.describe }
 
 // Capabilities reports that users are managed here, like the JSON provider.
 func (p *Provider) Capabilities() auth.Caps {
-	return auth.Caps{ManageUsers: true, ChangePassword: true}
+	return auth.Caps{ManageUsers: true, ChangePassword: true, MFA: p.mfa}
 }
 
 // Writable reports whether the table accepts writes.
@@ -191,7 +214,7 @@ func (p *Provider) DefaultAdminPassword() bool {
 func (p *Provider) SessionFingerprint(u *auth.User) string {
 	return security.Fingerprint(
 		u.Username,
-		u.Credential(),
+		u.FingerprintCredential(),
 		string(u.Role),
 		u.HomeDir,
 		auth.EncodePermissions(u.Permissions),
@@ -224,9 +247,7 @@ func (p *Provider) List() ([]*auth.User, error) {
 	ctx, cancel := p.context()
 	defer cancel()
 
-	query := "SELECT username, name, role, permissions, homedir, password FROM " +
-		p.quotedTable() + " ORDER BY username"
-	rows, err := p.db.QueryContext(ctx, query)
+	rows, err := p.db.QueryContext(ctx, p.selectSQL("")+" ORDER BY username")
 	if err != nil {
 		return nil, fmt.Errorf("sql: list users: %w", err)
 	}
@@ -234,7 +255,7 @@ func (p *Provider) List() ([]*auth.User, error) {
 
 	var out []*auth.User
 	for rows.Next() {
-		u, err := scanUser(rows)
+		u, err := scanUser(rows, p.mfa)
 		if err != nil {
 			return nil, err
 		}
@@ -432,6 +453,151 @@ func (p *Provider) ChangePassword(username, currentPassword, newPassword string)
 	return updated, err
 }
 
+// mfaReady guards the auth.MFA methods. The provider satisfies the interface
+// even when the table lacks the columns, so the capability flag alone decides
+// availability and these return ErrUnsupported instead of issuing bad SQL.
+func (p *Provider) mfaReady() error {
+	if !p.mfa {
+		return auth.ErrUnsupported
+	}
+	return nil
+}
+
+// SetMFASecret stores a pending secret for username. Only an account that is
+// not already active can be updated; an enabled secret is never swapped.
+func (p *Provider) SetMFASecret(username, secret string) (*auth.User, error) {
+	if err := p.mfaReady(); err != nil {
+		return nil, err
+	}
+	if secret == "" {
+		return nil, errors.New("sql: TOTP secret must not be empty")
+	}
+	u, err := p.Find(username)
+	if err != nil {
+		return nil, err
+	}
+	if u.IsGuest() {
+		return nil, auth.ErrUnsupported
+	}
+	if u.MFAEnabled() {
+		return nil, auth.ErrMFAAlreadyEnabled
+	}
+	ctx, cancel := p.context()
+	defer cancel()
+	query := fmt.Sprintf(
+		"UPDATE %s SET totp_secret = %s, totp_enabled = FALSE, totp_last_step = 0 WHERE username = %s AND totp_enabled = FALSE",
+		p.quotedTable(), p.dialect.Placeholder(1), p.dialect.Placeholder(2),
+	)
+	if _, err := p.db.ExecContext(ctx, query, secret, username); err != nil {
+		return nil, fmt.Errorf("sql: store MFA secret: %w", err)
+	}
+	p.invalidate()
+	updated, _, err := p.fetch(username)
+	if err != nil {
+		return nil, err
+	}
+	if updated.MFAEnabled() {
+		// Another request enabled MFA between the read and this write; the
+		// conditional UPDATE touched no row.
+		return nil, auth.ErrMFAAlreadyEnabled
+	}
+	return updated, nil
+}
+
+// EnableMFA activates a pending secret and records the confirmation step in
+// the same conditional UPDATE, so a code cannot be confirmed and reused.
+func (p *Provider) EnableMFA(username, secret string, step int64) (*auth.User, error) {
+	if err := p.mfaReady(); err != nil {
+		return nil, err
+	}
+	ctx, cancel := p.context()
+	defer cancel()
+	query := fmt.Sprintf(
+		"UPDATE %s SET totp_enabled = TRUE, totp_last_step = %s WHERE username = %s AND totp_secret = %s AND totp_enabled = FALSE AND totp_last_step < %s",
+		p.quotedTable(), p.dialect.Placeholder(1), p.dialect.Placeholder(2),
+		p.dialect.Placeholder(3), p.dialect.Placeholder(4),
+	)
+	result, err := p.db.ExecContext(ctx, query, step, username, secret, step)
+	if err != nil {
+		return nil, fmt.Errorf("sql: enable MFA: %w", err)
+	}
+	affected, _ := result.RowsAffected()
+	p.invalidate()
+	if affected == 0 {
+		u, findErr := p.Find(username)
+		if findErr != nil {
+			return nil, findErr
+		}
+		switch {
+		case u.MFAEnabled():
+			return nil, auth.ErrMFAAlreadyEnabled
+		case secret == "" || u.TOTPSecret() != secret:
+			return nil, auth.ErrMFANotSetUp
+		default:
+			return nil, auth.ErrMFAStepUsed
+		}
+	}
+	updated, _, err := p.fetch(username)
+	return updated, err
+}
+
+// ConsumeMFAStep records the accepted login step only when it is newer than
+// the stored one and the secret is still the active one. Two concurrent
+// logins with the same code race on this UPDATE; at most one succeeds.
+func (p *Provider) ConsumeMFAStep(username, secret string, step int64) (*auth.User, error) {
+	if err := p.mfaReady(); err != nil {
+		return nil, err
+	}
+	ctx, cancel := p.context()
+	defer cancel()
+	query := fmt.Sprintf(
+		"UPDATE %s SET totp_last_step = %s WHERE username = %s AND totp_secret = %s AND totp_enabled = TRUE AND totp_last_step < %s",
+		p.quotedTable(), p.dialect.Placeholder(1), p.dialect.Placeholder(2),
+		p.dialect.Placeholder(3), p.dialect.Placeholder(4),
+	)
+	result, err := p.db.ExecContext(ctx, query, step, username, secret, step)
+	if err != nil {
+		return nil, fmt.Errorf("sql: record MFA step: %w", err)
+	}
+	affected, _ := result.RowsAffected()
+	p.invalidate()
+	if affected == 0 {
+		u, findErr := p.Find(username)
+		if findErr != nil {
+			return nil, findErr
+		}
+		if !u.MFAEnabled() || secret == "" || u.TOTPSecret() != secret {
+			return nil, auth.ErrMFANotSetUp
+		}
+		return nil, auth.ErrMFAStepUsed
+	}
+	updated, _, err := p.fetch(username)
+	return updated, err
+}
+
+// ClearMFA removes the secret and disables the factor, touching no other
+// column. It is idempotent for an existing account.
+func (p *Provider) ClearMFA(username string) (*auth.User, error) {
+	if err := p.mfaReady(); err != nil {
+		return nil, err
+	}
+	ctx, cancel := p.context()
+	defer cancel()
+	query := fmt.Sprintf(
+		"UPDATE %s SET totp_secret = '', totp_enabled = FALSE, totp_last_step = 0 WHERE username = %s",
+		p.quotedTable(), p.dialect.Placeholder(1),
+	)
+	if _, err := p.db.ExecContext(ctx, query, username); err != nil {
+		return nil, fmt.Errorf("sql: clear MFA: %w", err)
+	}
+	p.invalidate()
+	updated, _, err := p.fetch(username)
+	if err != nil {
+		return nil, err
+	}
+	return updated, nil
+}
+
 // Delete removes a user.
 func (p *Provider) Delete(username string) error {
 	ctx, cancel := p.context()
@@ -474,13 +640,10 @@ func (p *Provider) fetch(username string) (*auth.User, string, error) {
 	ctx, cancel := p.context()
 	defer cancel()
 
-	query := fmt.Sprintf(
-		"SELECT username, name, role, permissions, homedir, password FROM %s WHERE username = %s",
-		p.quotedTable(), p.dialect.Placeholder(1),
-	)
+	query := fmt.Sprintf(p.selectSQL(" WHERE username = %s"), p.dialect.Placeholder(1))
 	row := p.db.QueryRowContext(ctx, query, username)
 
-	u, err := scanUser(row)
+	u, err := scanUser(row, p.mfa)
 	if errors.Is(err, sql.ErrNoRows) {
 		p.storeCache(key, nil, auth.ErrUserNotFound)
 		return nil, "", auth.ErrUserNotFound
@@ -517,17 +680,40 @@ func (p *Provider) context() (context.Context, context.CancelFunc) {
 // quotedTable returns the quoted table name.
 func (p *Provider) quotedTable() string { return p.dialect.Quote(p.table) }
 
+// selectSQL returns the SELECT for the base columns plus the TOTP columns
+// when the table has them. suffix is appended after the table name.
+func (p *Provider) selectSQL(suffix string) string {
+	cols := "username, name, role, permissions, homedir, password"
+	if p.mfa {
+		cols += ", totp_secret, totp_enabled, totp_last_step"
+	}
+	if suffix != "" {
+		return "SELECT " + cols + " FROM " + p.quotedTable() + suffix
+	}
+	return "SELECT " + cols + " FROM " + p.quotedTable()
+}
+
 // scanner is satisfied by both *sql.Row and *sql.Rows.
 type scanner interface {
 	Scan(dest ...any) error
 }
 
-// scanUser reads one row into a User.
-func scanUser(s scanner) (*auth.User, error) {
+// scanUser reads one row into a User. withMFA says whether the query selected
+// the three optional TOTP columns.
+func scanUser(s scanner, withMFA bool) (*auth.User, error) {
 	var (
 		username, name, role, permissions, homedir, password string
 	)
-	if err := s.Scan(&username, &name, &role, &permissions, &homedir, &password); err != nil {
+	dest := []any{&username, &name, &role, &permissions, &homedir, &password}
+	var (
+		secret  sql.NullString
+		enabled sql.NullBool
+		last    sql.NullInt64
+	)
+	if withMFA {
+		dest = append(dest, &secret, &enabled, &last)
+	}
+	if err := s.Scan(dest...); err != nil {
 		return nil, err
 	}
 
@@ -548,6 +734,9 @@ func scanUser(s scanner) (*auth.User, error) {
 		Permissions: perms,
 	}
 	u.SetCredential(password)
+	if withMFA {
+		u.SetMFA(secret.String, enabled.Valid && enabled.Bool)
+	}
 	return u, nil
 }
 
@@ -575,5 +764,8 @@ func normaliseHome(h string) string {
 	return h
 }
 
-// Ensure the provider satisfies the shared interface.
-var _ auth.Provider = (*Provider)(nil)
+// Ensure the provider satisfies the shared interfaces.
+var (
+	_ auth.Provider = (*Provider)(nil)
+	_ auth.MFA      = (*Provider)(nil)
+)

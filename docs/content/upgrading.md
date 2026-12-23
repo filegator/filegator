@@ -158,14 +158,17 @@ sure everything works:
 - **The last administrator cannot be deleted or demoted**, so an installation
   cannot be left with nobody who can manage it.
 - **Two-factor authentication (TOTP) is opt-in and off by default.** The
-  `mfa.policy` setting in `config.json` (also **Admin → Auth** while the users file provider is selected) is
-  `"disabled"`, `"admins"` or `"users"`. Accounts without an enrolled factor
-  keep the exact login they had. Supported on the users file provider only;
-  administrators clear a lost factor from **Admin → Users**, and
-  `-reset-admin-mfa <user>` does the same from the shell. Optional
-  `totp_secret`, `totp_enabled` and `totp_last_step` keys in `users.json` are
-  ignored by older binaries but dropped when those binaries next save the file,
-  so do not downgrade against an enrolled users file. See
+  `mfa.policy` setting in `config.json` (also **Admin → Auth** for the users
+  file and SQL providers) is `"disabled"`, `"admins"` or `"users"`. Accounts
+  without an enrolled factor keep the exact login they had. Supported on the
+  users file and SQL providers; LDAP does not support it. Existing SQL tables
+  without the optional `totp_*` columns still start and report MFA unavailable;
+  run the `ALTER TABLE` in `database.md` to enable it. Administrators clear a
+  lost factor from **Admin → Users**, and `-reset-admin-mfa <user>` does the
+  same from the shell for the users file and SQL. Optional `totp_secret`,
+  `totp_enabled` and `totp_last_step` keys in `users.json` are ignored by older
+  binaries but dropped when those binaries next save the file, so do not
+  downgrade against an enrolled users file. See
   [Authentication]({{< ref "authentication.md" >}}).
 
 ### Files and browsing
