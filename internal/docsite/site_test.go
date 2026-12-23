@@ -354,6 +354,23 @@ func TestDarkModeUsesRealFiles(t *testing.T) {
 	}
 }
 
+func TestHeaderHasGitHubLink(t *testing.T) {
+	s, err := build(repoContent)
+	if err != nil {
+		t.Fatalf("build: %v", err)
+	}
+	for _, d := range s.pages {
+		page := s.layout(d)
+		if !strings.Contains(page, `class="github-link"`) ||
+			!strings.Contains(page, `href="https://github.com/filegator/filegator"`) {
+			t.Errorf("%s is missing the GitHub link", d.file)
+		}
+		if strings.Index(page, `class="github-link"`) < strings.Index(page, `class="theme-toggle"`) {
+			t.Errorf("%s does not place the GitHub link after the theme toggle", d.file)
+		}
+	}
+}
+
 // TestLinksAreRelativeToTheirPage is the regression test for the broken-links
 // bug: a page in a subfolder rendered "storage/index.html" instead of
 // "../storage/index.html", so a browser asked for /install/storage/ and got a

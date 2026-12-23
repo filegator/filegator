@@ -591,6 +591,36 @@ tbody tr:hover {
   stroke-linejoin: round;
 }
 
+/* GitHub link -------------------------------------------------------------- */
+
+.github-link {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--muted);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+
+.github-link:hover {
+  color: var(--fg);
+  border-color: var(--primary);
+}
+
+.github-link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.github-link svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
 /* The button shows the theme it switches to: a moon while the page is light,
    a sun while it is dark. */
 .theme-toggle .icon-sun,
