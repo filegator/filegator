@@ -47,6 +47,7 @@ Pass it through unchanged:
 location /browser/ {
     proxy_pass http://127.0.0.1:8080;
     proxy_set_header Host $host;
+    # or: proxy_pass http://unix:/run/filegator/filegator.sock:/;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
 
     # Large uploads need room; match upload_max_size.

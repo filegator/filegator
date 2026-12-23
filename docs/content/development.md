@@ -61,6 +61,12 @@ points at it. Running `go` **directly** can still create `./.cache`,
 
 ## Running locally
 
+The listener is `-addr`: TCP (`127.0.0.1:8080`) or a Unix socket
+(`unix:/run/filegator/filegator.sock`), never both. A socket is created mode
+`0660`; stale sockets are replaced, live sockets and regular files at the path
+are refused. Requests over a socket come from the proxy's same peer address, so
+reverse-proxy deployments must set `security.trusted_ip_header`.
+
 ```sh
 make run
 ```

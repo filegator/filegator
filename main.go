@@ -188,7 +188,7 @@ func newFlagSet(out io.Writer) (fs *flag.FlagSet, opts *options) {
 	fs.Usage = func() { usage(out, fs) }
 
 	opts = &options{}
-	fs.StringVar(&opts.addr, "addr", "127.0.0.1:8080", "HTTP listen address")
+	fs.StringVar(&opts.addr, "addr", "127.0.0.1:8080", "HTTP listen address, or unix:/path for a Unix socket")
 	fs.StringVar(&opts.configPath, "config", "private/config.json", "path to configuration file")
 	fs.StringVar(&opts.basePath, "base-path", "", "URL prefix the app is served under, e.g. /browser (default: the site root)")
 	fs.StringVar(&opts.frontendDir, "frontend-dir", "", "serve the interface from this folder instead of the built-in copy")
@@ -248,6 +248,7 @@ func usage(w io.Writer, fs *flag.FlagSet) {
 	fmt.Fprintf(w, "\nExamples:\n")
 	fmt.Fprintf(w, "  filegator\n")
 	fmt.Fprintf(w, "  filegator -addr 0.0.0.0:8080 -config /etc/filegator/config.json\n")
+	fmt.Fprintf(w, "  filegator -addr unix:/run/filegator/filegator.sock\n")
 	fmt.Fprintf(w, "  filegator -base-path /files\n")
 	fmt.Fprintf(w, "  filegator -export-frontend ./ui && filegator -frontend-dir ./ui\n")
 	fmt.Fprintf(w, "  filegator -list-admins\n")

@@ -129,7 +129,7 @@ Flags:
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `-addr` | `127.0.0.1:8080` | HTTP listen address. Use `:8080` to listen on every interface, or put a proxy in front |
+| `-addr` | `127.0.0.1:8080` | HTTP listen address. Use `:8080` to listen on every interface, `unix:/path` for a Unix domain socket, or put a proxy in front |
 | `-config` | `private/config.json` | Path to the configuration file |
 | `-base-path` | *(site root)* | Serve under a URL prefix, e.g. `/browser` — see [Running under a subpath]({{< ref "subpath.md" >}}) |
 | `-frontend-dir` | *(built-in)* | Serve the interface from a folder instead of the built-in copy — see [Customising the interface]({{< ref "customising.md" >}}) |
@@ -193,6 +193,53 @@ Run the binary on loopback and let nginx, Caddy or Apache terminate TLS. Then:
 
 All of these are on **Admin → Security**, and described in
 [Configuration]({{< ref "configuration.md" >}}).
+
+### Unix domain socket
+
+Instead of a TCP port, `-addr` accepts a Unix socket path after `unix:`:
+
+```sh
+./bin/filegator -addr unix:/run/filegator/filegator.sock
+```
+
+The process listens on either the socket or a TCP address, never both. This is
+useful when the reverse proxy runs on the same host, especially as another user:
+
+- The socket is created with mode `0660`; the proxy user must be able to write
+  to it (put both users in the same group, or arrange ownership with systemd's
+  `RuntimeDirectory=`). The directory holding the socket also needs to be
+  writable by FileGator and searchable by the proxy user.
+- A stale socket left by a crashed process is replaced on the next start. A
+  regular file at that path, or a socket that is still answering, is refused
+  rather than overwritten.
+- All requests arrive from the same socket peer address. Set
+  `security.trusted_ip_header` to a header the proxy overwrites (such as
+  `X-Real-IP`), or IP allow/deny lists and login lockout will treat every
+  visitor as one address.
+- The socket file survives an unclean exit only as a stale file; the next start
+  removes it. Place it in a runtime directory (for example
+  `/run/filegator/`) so a reboot clears it.
+
+Nginx:
+
+```nginx
+location / {
+    proxy_pass http://unix:/run/filegator/filegator.sock:/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_buffering off;
+}
+```
+
+Caddy:
+
+```
+reverse_proxy unix//run/filegator/filegator.sock
+```
+
+A Unix socket is only reachable from the same machine (or a container/host
+mounting its directory); it cannot replace a network listener for a proxy on
+another host.
 
 ## Debian and Ubuntu packages (APT)
 

@@ -5,12 +5,16 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io/fs"
 	"log"
+	"net"
 	"net/http"
+	"os"
 	"path"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/filegator/filegator/internal/api"
@@ -455,19 +459,87 @@ func (a *App) Close() error {
 	return a.log.Close()
 }
 
-// ListenAndServe starts the HTTP server on addr.
+// ListenAndServe starts the HTTP server on addr. An address beginning with
+// "unix:" listens on a Unix domain socket; anything else is a TCP address.
 func (a *App) ListenAndServe(addr string) error {
-	log.Printf("listening on http://%s%s/", addr, a.router.BasePath())
+	ln, unixPath, err := listen(addr)
+	if err != nil {
+		return err
+	}
+	defer ln.Close()
+	if unixPath != "" {
+		log.Printf("listening on unix:%s%s", unixPath, a.router.BasePath())
+	} else {
+		log.Printf("listening on http://%s%s/", addr, a.router.BasePath())
+	}
 	// Bound the header read and idle keep-alive time so a Slowloris client
 	// cannot hold connections open indefinitely. ReadTimeout and WriteTimeout
 	// stay zero because uploads and downloads may legitimately be large.
 	srv := &http.Server{
-		Addr:              addr,
 		Handler:           a,
 		ReadHeaderTimeout: 15 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 	}
-	return srv.ListenAndServe()
+	return srv.Serve(ln)
+}
+
+// listen opens the configured HTTP listener. A unix:/path address returns the
+// socket path in the second result; TCP returns "".
+func listen(addr string) (net.Listener, string, error) {
+	if strings.HasPrefix(addr, "unix:") {
+		socketPath := strings.TrimPrefix(addr, "unix:")
+		if socketPath == "" {
+			return nil, "", errors.New("unix socket path is required after unix:")
+		}
+		ln, err := listenUnix(socketPath)
+		if err != nil {
+			return nil, "", err
+		}
+		return ln, socketPath, nil
+	}
+	ln, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, "", err
+	}
+	return ln, "", nil
+}
+
+// listenUnix prepares a Unix domain socket path. A stale socket left by a
+// crashed process is removed; a regular file or a live socket is refused so a
+// typo cannot delete unrelated data or steal another server's socket.
+func listenUnix(socketPath string) (net.Listener, error) {
+	info, err := os.Lstat(socketPath)
+	switch {
+	case err == nil:
+		if info.Mode()&os.ModeSocket == 0 {
+			return nil, fmt.Errorf("unix socket path %s exists and is not a socket", socketPath)
+		}
+		conn, dialErr := net.DialTimeout("unix", socketPath, time.Second)
+		if dialErr == nil {
+			conn.Close()
+			return nil, fmt.Errorf("unix socket %s is already in use", socketPath)
+		}
+		if !errors.Is(dialErr, syscall.ECONNREFUSED) && !errors.Is(dialErr, os.ErrNotExist) {
+			return nil, fmt.Errorf("unix socket %s is not usable: %w", socketPath, dialErr)
+		}
+		if err := os.Remove(socketPath); err != nil {
+			return nil, fmt.Errorf("remove stale unix socket %s: %w", socketPath, err)
+		}
+	case !errors.Is(err, os.ErrNotExist):
+		return nil, fmt.Errorf("stat unix socket %s: %w", socketPath, err)
+	}
+
+	ln, err := net.Listen("unix", socketPath)
+	if err != nil {
+		return nil, fmt.Errorf("listen on unix:%s: %w", socketPath, err)
+	}
+	// The proxy usually runs as another user in the same group; the directory
+	// controls who can reach the socket at all.
+	if err := os.Chmod(socketPath, 0o660); err != nil {
+		ln.Close()
+		return nil, fmt.Errorf("set unix socket mode on %s: %w", socketPath, err)
+	}
+	return ln, nil
 }
 
 // assetPath converts a URL path into a relative asset name. It returns "" for
