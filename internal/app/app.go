@@ -459,15 +459,19 @@ func (a *App) Close() error {
 	return a.log.Close()
 }
 
-// ListenAndServe starts the HTTP server on addr. An address beginning with
-// "unix:" listens on a Unix domain socket; anything else is a TCP address.
+// ListenAndServe starts the HTTP server on addr, or on the descriptors
+// inherited through systemd socket activation when they are present. An
+// address beginning with "unix:" listens on a Unix domain socket; anything
+// else is a TCP address.
 func (a *App) ListenAndServe(addr string) error {
-	ln, unixPath, err := listen(addr)
+	ln, unixPath, systemd, err := openListener(addr)
 	if err != nil {
 		return err
 	}
 	defer ln.Close()
-	if unixPath != "" {
+	if systemd {
+		log.Printf("listening on systemd socket %s%s", ln.Addr(), a.router.BasePath())
+	} else if unixPath != "" {
 		log.Printf("listening on unix:%s%s", unixPath, a.router.BasePath())
 	} else {
 		log.Printf("listening on http://%s%s/", addr, a.router.BasePath())
@@ -481,6 +485,19 @@ func (a *App) ListenAndServe(addr string) error {
 		IdleTimeout:       2 * time.Minute,
 	}
 	return srv.Serve(ln)
+}
+
+// openListener chooses the systemd inherited socket when present, otherwise
+// opens the listener described by addr.
+func openListener(addr string) (ln net.Listener, unixPath string, systemd bool, err error) {
+	if ln, active, err := systemdListener(); active || err != nil {
+		return ln, "", active, err
+	}
+	ln, unixPath, err = listen(addr)
+	if err != nil {
+		return nil, "", false, err
+	}
+	return ln, unixPath, false, nil
 }
 
 // listen opens the configured HTTP listener. A unix:/path address returns the

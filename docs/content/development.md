@@ -67,6 +67,12 @@ The listener is `-addr`: TCP (`127.0.0.1:8080`) or a Unix socket
 are refused. Requests over a socket come from the proxy's same peer address, so
 reverse-proxy deployments must set `security.trusted_ip_header`.
 
+When systemd socket activation passes `LISTEN_PID`/`LISTEN_FDS`, FileGator
+serves the single inherited descriptor instead of binding `-addr`, then clears
+those variables. The inherited fd is 3; more than one descriptor fails startup.
+Socket permissions and cleanup are systemd's job in that mode; there is no idle
+timeout yet.
+
 ```sh
 make run
 ```

@@ -241,6 +241,60 @@ A Unix socket is only reachable from the same machine (or a container/host
 mounting its directory); it cannot replace a network listener for a proxy on
 another host.
 
+### systemd socket activation
+
+When FileGator is started by a systemd `.socket` unit, systemd owns the socket
+and passes the listening descriptor through `LISTEN_PID` / `LISTEN_FDS`. FileGator
+uses that descriptor and ignores `-addr`; no separate flag is needed. Exactly one
+inherited descriptor is expected (one `ListenStream=`); if systemd passes more,
+startup fails with a clear error. `LISTEN_FDNAMES` is used in the log line.
+
+For example:
+
+```ini
+# /etc/systemd/system/filegator.socket
+[Unit]
+Description=FileGator socket
+
+[Socket]
+ListenStream=/run/filegator/filegator.sock
+SocketMode=0660
+SocketUser=filegator
+SocketGroup=www-data
+
+[Install]
+WantedBy=sockets.target
+```
+
+```ini
+# /etc/systemd/system/filegator.service
+[Unit]
+Description=FileGator
+Requires=filegator.socket
+After=network.target filegator.socket
+
+[Service]
+User=filegator
+Group=filegator
+WorkingDirectory=/srv/filegator
+EnvironmentFile=-/etc/default/filegator
+ExecStart=/usr/bin/filegator -init -config /srv/filegator/private/config.json
+Restart=on-failure
+```
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now filegator.socket
+```
+
+The socket stays in `listening` state while the service is stopped; the first
+connection starts FileGator, and a later restart or crash is triggered by the
+next connection. Socket ownership, mode and stale-file cleanup are managed by
+systemd instead of FileGator. There is no automatic idle exit yet: once started,
+the service stays running until stopped (`systemctl stop filegator.service`) or
+the host shuts down. Stopping the service leaves the `.socket` active, so the
+next request starts it again.
+
 ## Debian and Ubuntu packages (APT)
 
 Signed `.deb` packages for Debian, Ubuntu and derivatives such as Raspberry Pi
