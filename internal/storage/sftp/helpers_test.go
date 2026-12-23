@@ -2,6 +2,7 @@ package sftp
 
 import (
 	"errors"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -97,6 +98,35 @@ func TestMapErrOSErrors(t *testing.T) {
 	}
 	if mapErr(nil) != nil {
 		t.Error("nil should stay nil")
+	}
+}
+
+func TestIsConnectionError(t *testing.T) {
+	connectionErrors := []error{
+		pkgsftp.ErrSSHFxConnectionLost,
+		pkgsftp.ErrSSHFxNoConnection,
+		&pkgsftp.StatusError{Code: 6},
+		&pkgsftp.StatusError{Code: 7},
+		io.EOF,
+		io.ErrUnexpectedEOF,
+	}
+	for _, err := range connectionErrors {
+		if !isConnectionError(err) {
+			t.Errorf("%v not recognized as a connection error", err)
+		}
+	}
+	notConnection := []error{
+		nil,
+		&pkgsftp.StatusError{Code: 2},
+		&pkgsftp.StatusError{Code: 3},
+		&pkgsftp.StatusError{Code: 4},
+		storage.ErrPermission,
+		errors.New("some other failure"),
+	}
+	for _, err := range notConnection {
+		if isConnectionError(err) {
+			t.Errorf("%v treated as a connection error", err)
+		}
 	}
 }
 

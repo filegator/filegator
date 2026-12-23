@@ -111,12 +111,13 @@ SFTP has no server-side copy, so copying streams through FileGator (bounded to
 4 MB in memory). Large folders copied over a slow link therefore take as long as
 downloading and uploading them.
 
-The SSH/SFTP session is opened at startup. If it drops (network loss, server
-restart or idle timeout), the next operation dials a fresh session and retries
-once, so the backend recovers without restarting FileGator. A transfer already
-in progress when the connection breaks still fails and must be retried; open
-streams are not resumed. `Close` (shutdown or switching storage settings) ends
-the session and prevents further reconnects.
+The SSH/SFTP session is opened at startup and watched for disconnects. If it
+drops (network loss, server restart or idle timeout), the next operation dials
+a fresh session; read-only calls that fail on a dropped connection retry once.
+A mutating request already in flight fails and must be retried by the caller,
+because the server may have applied it before the reply was lost. Transfers
+already in progress are not resumed. `Close` (shutdown or switching storage
+settings) ends the session and prevents further reconnects.
 
 ## S3
 

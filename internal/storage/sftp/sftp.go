@@ -44,8 +44,11 @@ type Backend struct {
 	remoteAddr string
 	sshClient  *ssh.Client
 	client     *pkgsftp.Client
-	mu         sync.RWMutex
-	closed     bool
+	// done is closed by the watcher goroutine once client.Wait returns, so an
+	// idle disconnect is noticed before the next request is sent.
+	done   chan struct{}
+	mu     sync.RWMutex
+	closed bool
 }
 
 // New connects to the configured server and returns a Backend rooted at
@@ -109,8 +112,17 @@ func (b *Backend) dialLocked() error {
 		sshClient.Close()
 		return fmt.Errorf("sftp: cannot read %s: %w", b.root, err)
 	}
+	// Like the pkg/sftp reconnect example, watch the SFTP session so a drop
+	// is noticed while idle and the SSH connection is closed promptly.
+	done := make(chan struct{})
+	go func() {
+		_ = client.Wait()
+		sshClient.Close()
+		close(done)
+	}()
 	b.sshClient = sshClient
 	b.client = client
+	b.done = done
 	b.remoteAddr = sshClient.RemoteAddr().String()
 	return nil
 }
@@ -170,13 +182,18 @@ func (b *Backend) Close() error {
 	}
 	b.closed = true
 	var err error
+	done := b.done
 	if b.client != nil {
-		b.client.Close()
+		err = b.client.Close()
 		b.client = nil
 	}
+	b.done = nil
 	if b.sshClient != nil {
-		err = b.sshClient.Close()
+		b.sshClient.Close()
 		b.sshClient = nil
+	}
+	if done != nil {
+		<-done
 	}
 	return err
 }
