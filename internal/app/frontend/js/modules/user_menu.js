@@ -20,6 +20,8 @@ import { DARK } from "./theme.js";
  * options:
  *   user           - the signed-in user, or null before one is known
  *   canChangePassword - the provider and the administrator both allow it
+ *   canMFA          - two-factor authentication is enabled and this account
+ *                     may enrol under the policy
  *   canLogout      - security.allow_logout
  *   canPickLanguage - frontend_config.language_selection, and more than one
  *                     language available
@@ -29,7 +31,7 @@ import { DARK } from "./theme.js";
  * "log in" opens a form rather than ending a session, so it is listed under
  * its own id and label instead of pretending to be a logout.
  */
-export function userMenuItems({ user, canChangePassword, canLogout, canPickLanguage, theme }) {
+export function userMenuItems({ user, canChangePassword, canMFA, canLogout, canPickLanguage, theme }) {
   const isGuest = Boolean(user && user.guest);
   const items = [];
 
@@ -44,6 +46,13 @@ export function userMenuItems({ user, canChangePassword, canLogout, canPickLangu
   // A guest has no password of its own to change.
   if (!isGuest && canChangePassword !== false) {
     items.push({ id: "password", label: "Change password", icon: "🔑" });
+  }
+
+  // Two-factor authentication is offered only while the administrator's
+  // policy covers this account; a session with it already active can still
+  // turn it off, which the caller includes in canMFA.
+  if (!isGuest && canMFA) {
+    items.push({ id: "mfa", label: "Two-factor authentication", icon: "🔐" });
   }
 
   // The language belongs to everyone, a guest included: a visitor reading the

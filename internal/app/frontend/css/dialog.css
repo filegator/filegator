@@ -680,3 +680,24 @@
     min-height: 44px;
   }
 }
+
+/* Two-factor setup: the QR code and the fallback manual secret. */
+.mfa-qr {
+  display: flex;
+  justify-content: center;
+  margin: 8px 0;
+}
+
+.mfa-qr svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mfa-secret {
+  margin: 4px 0 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  text-align: center;
+  word-break: break-all;
+  user-select: all;
+}

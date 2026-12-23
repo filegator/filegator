@@ -423,20 +423,23 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
             button("Delete", () => deleteUser(user), "ghost danger"),
           ]
         : [];
+      const nameCell = create("td", {}, [create("span", { text: user.username })]);
+      if (isGuest) {
+        nameCell.append(
+          create("span", {
+            className: publicNow ? "admin-badge is-public" : "admin-badge",
+            text: publicNow ? "Public" : "Off",
+          })
+        );
+      } else if (user.mfa_enabled) {
+        nameCell.append(create("span", { className: "admin-badge", text: "MFA" }));
+      }
       const actions = create("td", { className: "col-actions" }, [
         create("div", { className: "admin-row-actions" }, rowActions),
       ]);
       body.append(
         create("tr", { className: isGuest ? "is-guest" : "" }, [
-          create("td", {}, [
-            create("span", { text: user.username }),
-            isGuest
-              ? create("span", {
-                className: publicNow ? "admin-badge is-public" : "admin-badge",
-                text: publicNow ? "Public" : "Off",
-              })
-              : "",
-          ]),
+          nameCell,
           create("td", { text: user.name || "" }),
           create("td", { text: roleLabel(user.role) }),
           create("td", { text: user.homedir }),
@@ -572,6 +575,44 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
         ? "A guest can only read, download and batch-download. Clear them to switch guest access off."
         : "";
     });
+
+    if (editing && capabilities.auth_mfa && user.role !== "guest") {
+      const mfaField = create("div", { className: "field" }, [
+        create("span", { className: "field-label", text: "Two-factor authentication" }),
+      ]);
+      const status = create("p", {
+        className: "admin-hint",
+        text: user.mfa_enabled
+          ? "Two-factor authentication is enabled. Clear it if the user lost their authenticator."
+          : "Two-factor authentication is off.",
+      });
+      mfaField.append(status);
+      if (user.mfa_enabled) {
+        const clearMFA = button("Clear two-factor authentication", async () => {
+          const confirmed = await confirmAction({
+            title: "Clear two-factor authentication?",
+            message: `${user.username} will be able to sign in with only their password until they set up a new authenticator. Every session for the account ends.`,
+            confirmText: "Clear",
+            danger: true,
+          });
+          if (!confirmed) {
+            return;
+          }
+          try {
+            await api.adminClearMFA(encodeURIComponent(user.username));
+            user.mfa_enabled = false;
+            status.textContent = "Two-factor authentication is off.";
+            clearMFA.remove();
+            showToast("Done", "info");
+          } catch (err) {
+            error.textContent = err instanceof ApiError ? err.message : "Unknown error";
+            error.classList.remove("hidden");
+          }
+        }, "ghost danger");
+        mfaField.append(clearMFA);
+      }
+      form.append(mfaField);
+    }
 
     form.append(error, create("div", { className: "dialog-actions" }, [
       button("Cancel", () => closeDialogRoot(), "ghost"),
@@ -809,6 +850,30 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
     // Local users file.
     const jsonBlock = create("div", {}, []);
     const usersFile = field(jsonBlock, "Users file", "text", current.users_file || "");
+    // Two-factor authentication is a users-file feature, so its policy sits
+    // inside this block and disappears with the other users-file fields when
+    // another provider is selected.
+    const mfaPolicy = create("select", { className: "select" });
+    for (const [value, label] of [
+      ["disabled", "Disabled"],
+      ["admins", "Administrators only"],
+      ["users", "Administrators and users"],
+    ]) {
+      mfaPolicy.append(
+        Object.assign(document.createElement("option"), {
+          value,
+          textContent: label,
+          selected: (current.mfa_policy || "disabled") === value,
+        })
+      );
+    }
+    jsonBlock.append(labelWrap("Two-factor authentication", mfaPolicy));
+    jsonBlock.append(
+      create("p", {
+        className: "admin-hint",
+        text: "TOTP codes from an authenticator app, on password login only. Disabling stops requiring codes without deleting stored secrets; users who lost their authenticator are cleared from the Users tab.",
+      })
+    );
 
     // LDAP directory.
     const ldapBlock = create("div", {}, []);
@@ -897,6 +962,7 @@ export function createAdmin({ onRootChange, onClose, onSettingsChange, capabilit
       const payload = {
         type: type.value,
         users_file: usersFile.value.trim(),
+        mfa_policy: mfaPolicy.value,
         ldap_server: server.value.trim(),
         ldap_bind_dn: bindDN.value.trim(),
         ldap_bind_pass: bindPass.value,

@@ -48,11 +48,15 @@ var description = map[string]string{
 	"GET /api/capabilities": "Which features this deployment supports",
 
 	// Sessions.
-	"POST /api/auth/login":    "`{\"username\",\"password\"}` → user",
-	"POST /api/auth/logout":   "Ends the session",
-	"POST /api/auth/password": "Change your own password",
-	"GET /api/auth/me":        "The signed-in user, or `401`",
-	"GET /auth/sso":           "Signed hand-off from another application",
+	"POST /api/auth/login":       "`{\"username\",\"password\"}` → user, or `mfa_required` with a challenge",
+	"POST /api/auth/mfa":         "`{\"challenge\",\"code\"}` → user; completes a two-factor login",
+	"POST /api/auth/mfa/setup":   "Start two-factor enrolment; returns the secret, URI and QR SVG",
+	"POST /api/auth/mfa/enable":  "`{\"code\"}` confirms the pending secret and activates two-factor authentication",
+	"POST /api/auth/mfa/disable": "`{\"password\"}` turns off your own two-factor authentication",
+	"POST /api/auth/logout":      "Ends the session",
+	"POST /api/auth/password":    "Change your own password",
+	"GET /api/auth/me":           "The signed-in user, or `401`",
+	"GET /auth/sso":              "Signed hand-off from another application",
 
 	// Files.
 	"GET /api/files":                "List a directory",
@@ -81,26 +85,27 @@ var description = map[string]string{
 	"GET /s/{token}/download":       "Download the shared file",
 
 	// Administrators.
-	"GET /api/admin/status":                     "Configuration warnings",
-	"GET /api/admin/settings":                   "Read the editable settings",
-	"POST /api/admin/settings":                  "Save the editable settings",
-	"GET /api/admin/users":                      "List users",
-	"POST /api/admin/users":                     "Create a user",
-	"POST /api/admin/users/{username}":          "Update a user",
-	"POST /api/admin/users/{username}/delete":   "Delete a user",
-	"POST /api/admin/users/{username}/password": "Set a password without knowing the old one",
-	"GET /api/admin/browse":                     "Browse the host filesystem",
-	"GET /api/admin/storage/browse":             "Browse inside the storage root",
-	"GET /api/admin/storage/space":              "Read the free space behind the storage backend",
-	"GET /api/admin/root":                       "Read the storage root",
-	"POST /api/admin/root":                      "Change the storage root",
-	"GET /api/admin/storage":                    "Read the storage backend settings",
-	"POST /api/admin/storage":                   "Switch or configure the storage backend",
-	"GET /api/admin/auth":                       "Read the auth provider settings",
-	"POST /api/admin/auth":                      "Switch or configure the auth provider",
-	"GET /api/admin/sharing":                    "Read the sharing settings",
-	"POST /api/admin/sharing":                   "Save the sharing settings",
-	"POST /api/admin/sharing/rotate":            "Replace the sharing key and revoke every link",
+	"GET /api/admin/status":                      "Configuration warnings",
+	"GET /api/admin/settings":                    "Read the editable settings",
+	"POST /api/admin/settings":                   "Save the editable settings",
+	"GET /api/admin/users":                       "List users",
+	"POST /api/admin/users":                      "Create a user",
+	"POST /api/admin/users/{username}":           "Update a user",
+	"POST /api/admin/users/{username}/delete":    "Delete a user",
+	"POST /api/admin/users/{username}/password":  "Set a password without knowing the old one",
+	"POST /api/admin/users/{username}/mfa/clear": "Clear a user's two-factor authentication",
+	"GET /api/admin/browse":                      "Browse the host filesystem",
+	"GET /api/admin/storage/browse":              "Browse inside the storage root",
+	"GET /api/admin/storage/space":               "Read the free space behind the storage backend",
+	"GET /api/admin/root":                        "Read the storage root",
+	"POST /api/admin/root":                       "Change the storage root",
+	"GET /api/admin/storage":                     "Read the storage backend settings",
+	"POST /api/admin/storage":                    "Switch or configure the storage backend",
+	"GET /api/admin/auth":                        "Read the auth provider settings",
+	"POST /api/admin/auth":                       "Switch or configure the auth provider",
+	"GET /api/admin/sharing":                     "Read the sharing settings",
+	"POST /api/admin/sharing":                    "Save the sharing settings",
+	"POST /api/admin/sharing/rotate":             "Replace the sharing key and revoke every link",
 
 	// Language files.
 	"GET /api/i18n":        "Available languages, and the configured default",
@@ -117,8 +122,8 @@ type group struct {
 
 var groups = []group{
 	{name: "Authentication", key: "auth", match: func(p string) bool {
-		return p == "/api/auth/login" || p == "/api/auth/logout" ||
-			p == "/api/auth/password" || p == "/api/auth/me" ||
+		return p == "/api/auth/login" || strings.HasPrefix(p, "/api/auth/mfa") ||
+			p == "/api/auth/logout" || p == "/api/auth/password" || p == "/api/auth/me" ||
 			p == "/api/ping"
 	}},
 	{name: "Files", key: "files", match: func(p string) bool {

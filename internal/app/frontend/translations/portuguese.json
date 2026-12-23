@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "A conta de administrador ainda usa a palavra-passe predefinida. Altere-a agora.",
   "The configuration file is read-only. Changes are not saved after a restart.": "O ficheiro de configuração é só de leitura. As alterações não são guardadas após um reinício.",
   "The users file is read-only. User changes cannot be saved.": "O ficheiro de utilizadores é só de leitura. As alterações aos utilizadores não podem ser guardadas.",
-  "Unsaved changes": "Alterações não guardadas"
-,
+  "Unsaved changes": "Alterações não guardadas",
   "Calculate size": "Calcular tamanho",
   "Size: {0}": "Tamanho: {0}",
   "Share": "Partilhar",
@@ -113,5 +112,21 @@
   "This link has expired": "Esta ligação expirou",
   "This link is not available": "Esta ligação não está disponível",
   "This file is no longer available": "Este ficheiro já não está disponível",
-  "This link expires on {0}": "Esta ligação expira em {0}"
+  "This link expires on {0}": "Esta ligação expira em {0}",
+  "Authentication code": "Código de autenticação",
+  "Please enter the authentication code": "Introduza o código de autenticação",
+  "Two-factor authentication": "Autenticação em dois fatores",
+  "Two-factor authentication is enabled": "A autenticação em dois fatores está ativada",
+  "Enter your password to turn it off": "Introduza a sua palavra-passe para a desativar",
+  "Disable": "Desativar",
+  "Enable": "Ativar",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Leia o código QR com a sua aplicação de autenticação ou introduza este segredo manualmente",
+  "invalid authentication code": "código de autenticação inválido",
+  "two-factor authentication is not available for this account": "a autenticação em dois fatores não está disponível para esta conta",
+  "two-factor authentication is already enabled": "a autenticação em dois fatores já está ativada",
+  "two-factor authentication is not set up": "a autenticação em dois fatores não está configurada",
+  "two-factor authentication is misconfigured": "a autenticação em dois fatores está mal configurada",
+  "current password is incorrect": "a palavra-passe atual está incorreta",
+  "authentication code is required": "é necessário o código de autenticação",
+  "login expired, sign in again": "a sessão expirou, inicie sessão novamente"
 }

@@ -21,6 +21,10 @@ import (
 type AuthConfig struct {
 	Type      string `json:"type"`
 	UsersFile string `json:"users_file"`
+	// MFAPolicy is the three-way TOTP policy. It applies to the users file
+	// provider, which is the only one that can store secrets, so the Auth page
+	// shows it only while that provider is selected.
+	MFAPolicy string `json:"mfa_policy"`
 
 	LDAPServer             string   `json:"ldap_server"`
 	LDAPBindDN             string   `json:"ldap_bind_dn"`
@@ -56,6 +60,7 @@ func (h *Handler) GetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 	httpx.WriteJSON(w, http.StatusOK, AuthConfig{
 		Type:                   cfg.Type,
 		UsersFile:              cfg.UsersFile,
+		MFAPolicy:              string(h.Core.Config.Get().MFA.Policy),
 		LDAPServer:             cfg.LDAP.Server,
 		LDAPBindDN:             cfg.LDAP.BindDN,
 		LDAPHasBindPass:        cfg.LDAP.BindPass != "",
@@ -142,9 +147,21 @@ func (h *Handler) SetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 		// does not lose the path.
 		candidate.UsersFile = current.UsersFile
 	}
+	// An omitted or empty policy keeps the stored one, so older clients that
+	// do not know the field cannot reset two-factor authentication.
+	mfaPolicy := config.MFAPolicy(strings.TrimSpace(req.MFAPolicy))
+	if mfaPolicy == "" {
+		mfaPolicy = h.Core.Config.Get().MFA.Policy
+	}
+	if !config.ValidMFAPolicy(mfaPolicy) {
+		httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest,
+			"two-factor policy must be disabled, admins or users"))
+		return
+	}
 
 	probe := h.Core.Config.Get()
 	probe.Auth = candidate
+	probe.MFA.Policy = mfaPolicy
 	if err := probe.Validate(); err != nil {
 		httpx.WriteError(w, httpx.Errorf(http.StatusBadRequest, httpx.CodeBadRequest, err.Error()))
 		return
@@ -161,6 +178,7 @@ func (h *Handler) SetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 	// made a switch that cannot survive a restart look saved.
 	if err := h.Core.Config.Update(func(c *config.Config) error {
 		c.Auth = candidate
+		c.MFA.Policy = mfaPolicy
 		return nil
 	}); err != nil {
 		if !errors.Is(err, config.ErrReadOnly) {
@@ -181,6 +199,7 @@ func (h *Handler) SetAuth(w http.ResponseWriter, r *http.Request, _ router.Param
 	httpx.WriteJSON(w, http.StatusOK, AuthConfig{
 		Type:                   candidate.Type,
 		UsersFile:              candidate.UsersFile,
+		MFAPolicy:              string(h.Core.Config.Get().MFA.Policy),
 		LDAPServer:             candidate.LDAP.Server,
 		LDAPBindDN:             candidate.LDAP.BindDN,
 		LDAPHasBindPass:        candidate.LDAP.BindPass != "",

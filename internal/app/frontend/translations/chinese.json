@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "管理员账户仍在使用默认密码。请立即更改。",
   "The configuration file is read-only. Changes are not saved after a restart.": "配置文件为只读。重启后更改将不会保存。",
   "The users file is read-only. User changes cannot be saved.": "用户文件为只读。无法保存用户更改。",
-  "Unsaved changes": "未保存的更改"
-,
+  "Unsaved changes": "未保存的更改",
   "Calculate size": "计算大小",
   "Size: {0}": "大小：{0}",
   "Share": "分享",
@@ -113,5 +112,21 @@
   "This link has expired": "此链接已过期",
   "This link is not available": "此链接不可用",
   "This file is no longer available": "此文件已不存在",
-  "This link expires on {0}": "此链接将于 {0} 过期"
+  "This link expires on {0}": "此链接将于 {0} 过期",
+  "Authentication code": "验证码",
+  "Please enter the authentication code": "请输入验证码",
+  "Two-factor authentication": "双重验证",
+  "Two-factor authentication is enabled": "双重验证已启用",
+  "Enter your password to turn it off": "输入密码以关闭它",
+  "Disable": "停用",
+  "Enable": "启用",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "用验证器应用扫描二维码，或手动输入此密钥",
+  "invalid authentication code": "验证码无效",
+  "two-factor authentication is not available for this account": "此账户无法使用双重验证",
+  "two-factor authentication is already enabled": "双重验证已启用",
+  "two-factor authentication is not set up": "尚未设置双重验证",
+  "two-factor authentication is misconfigured": "双重验证配置错误",
+  "current password is incorrect": "当前密码不正确",
+  "authentication code is required": "需要验证码",
+  "login expired, sign in again": "登录已过期，请重新登录"
 }

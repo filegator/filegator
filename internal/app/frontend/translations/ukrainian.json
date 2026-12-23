@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Обліковий запис адміністратора досі використовує пароль за замовчуванням. Змініть його зараз.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Файл конфігурації доступний лише для читання. Зміни не збережуться після перезапуску.",
   "The users file is read-only. User changes cannot be saved.": "Файл користувачів доступний лише для читання. Зміни користувачів не можна зберегти.",
-  "Unsaved changes": "Незбережені зміни"
-,
+  "Unsaved changes": "Незбережені зміни",
   "Calculate size": "Обчислити розмір",
   "Size: {0}": "Розмір: {0}",
   "Share": "Поділитися",
@@ -113,5 +112,21 @@
   "This link has expired": "Термін дії цього посилання минув",
   "This link is not available": "Це посилання недоступне",
   "This file is no longer available": "Цей файл більше недоступний",
-  "This link expires on {0}": "Посилання діє до {0}"
+  "This link expires on {0}": "Посилання діє до {0}",
+  "Authentication code": "Код підтвердження",
+  "Please enter the authentication code": "Введіть код підтвердження",
+  "Two-factor authentication": "Двофакторна автентифікація",
+  "Two-factor authentication is enabled": "Двофакторна автентифікація ввімкнена",
+  "Enter your password to turn it off": "Введіть пароль, щоб вимкнути її",
+  "Disable": "Вимкнути",
+  "Enable": "Увімкнути",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Відскануйте QR-код застосунком-автентифікатором або введіть цей секрет вручну",
+  "invalid authentication code": "невірний код підтвердження",
+  "two-factor authentication is not available for this account": "двофакторна автентифікація недоступна для цього облікового запису",
+  "two-factor authentication is already enabled": "двофакторна автентифікація вже ввімкнена",
+  "two-factor authentication is not set up": "двофакторна автентифікація не налаштована",
+  "two-factor authentication is misconfigured": "двофакторна автентифікація налаштована неправильно",
+  "current password is incorrect": "поточний пароль неправильний",
+  "authentication code is required": "потрібен код підтвердження",
+  "login expired, sign in again": "сеанс входу завершився, увійдіть знову"
 }

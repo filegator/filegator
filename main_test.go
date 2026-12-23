@@ -32,7 +32,7 @@ func TestHelpPrintsTheUsageAndExitsZero(t *testing.T) {
 		if stderr != "" {
 			t.Errorf("%s wrote to stderr, so `filegator -h | less` would show nothing: %q", arg, stderr)
 		}
-		for _, want := range []string{"Usage:", "filegator [flags]", "-addr", "-config", "-base-path", "-frontend-dir", "-export-frontend", "-reset-admin-password", "Examples:"} {
+		for _, want := range []string{"Usage:", "filegator [flags]", "-addr", "-config", "-base-path", "-frontend-dir", "-export-frontend", "-reset-admin-password", "-reset-admin-mfa", "Examples:"} {
 			if !strings.Contains(stdout, want) {
 				t.Errorf("%s: help does not mention %q:\n%s", arg, want, stdout)
 			}

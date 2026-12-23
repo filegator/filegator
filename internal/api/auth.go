@@ -27,6 +27,9 @@ type UserResponse struct {
 	// Guest marks an anonymous session, so the frontend shows "Log in"
 	// instead of "Log out" and hides the admin button.
 	Guest bool `json:"guest"`
+	// MFAEnabled reports whether the account has an active second factor.
+	// The secret is never part of a response.
+	MFAEnabled bool `json:"mfa_enabled"`
 }
 
 func toUserResponse(u *auth.User) UserResponse {
@@ -41,6 +44,7 @@ func toUserResponse(u *auth.User) UserResponse {
 		HomeDir:     u.HomeDir,
 		Permissions: perms,
 		Guest:       u.IsGuest(),
+		MFAEnabled:  u.MFAEnabled(),
 	}
 }
 
@@ -82,6 +86,16 @@ func (s *Server) Login(w http.ResponseWriter, r *http.Request, _ router.Params) 
 			return
 		}
 		WriteError(w, err)
+		return
+	}
+
+	// Accounts with a second factor stop here: no session is issued until the
+	// code is verified, and the signed challenge binds this password success
+	// to the account record. Accounts without MFA, or while the feature is
+	// off, continue exactly as before.
+	if s.mfaRequired(u) {
+		challenge := s.Sessions.IssueChallenge(u.Username, s.Users().SessionFingerprint(u), mfaChallengeTTL)
+		WriteJSON(w, http.StatusOK, MFAChallengeResponse{MFARequired: true, Challenge: challenge})
 		return
 	}
 
@@ -145,6 +159,10 @@ func (s *Server) Me(w http.ResponseWriter, r *http.Request, _ router.Params) {
 // Routes registers authentication endpoints.
 func (s *Server) AuthRoutes(rt *router.Router) {
 	rt.Post("/api/auth/login", s.Login)
+	rt.Post("/api/auth/mfa", s.CompleteMFA)
+	rt.Post("/api/auth/mfa/setup", s.SetupMFA)
+	rt.Post("/api/auth/mfa/enable", s.EnableMFA)
+	rt.Post("/api/auth/mfa/disable", s.DisableMFA)
 	rt.Post("/api/auth/logout", s.Logout)
 	rt.Post("/api/auth/password", s.ChangePassword)
 	rt.Get("/api/auth/me", s.Me)

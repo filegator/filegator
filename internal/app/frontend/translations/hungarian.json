@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Az adminisztrátori fiók még az alapértelmezett jelszót használja. Módosítsa most.",
   "The configuration file is read-only. Changes are not saved after a restart.": "A konfigurációs fájl írásvédett. A módosítások újraindítás után nem mentődnek.",
   "The users file is read-only. User changes cannot be saved.": "A felhasználói fájl írásvédett. A felhasználói módosítások nem menthetők.",
-  "Unsaved changes": "Nem mentett módosítások"
-,
+  "Unsaved changes": "Nem mentett módosítások",
   "Calculate size": "Méret kiszámítása",
   "Size: {0}": "Méret: {0}",
   "Share": "Megosztás",
@@ -113,5 +112,21 @@
   "This link has expired": "Ez a hivatkozás lejárt",
   "This link is not available": "Ez a hivatkozás nem érhető el",
   "This file is no longer available": "Ez a fájl már nem érhető el",
-  "This link expires on {0}": "A hivatkozás lejárata: {0}"
+  "This link expires on {0}": "A hivatkozás lejárata: {0}",
+  "Authentication code": "Hitelesítő kód",
+  "Please enter the authentication code": "Kérjük, adja meg a hitelesítő kódot",
+  "Two-factor authentication": "Kétfaktoros hitelesítés",
+  "Two-factor authentication is enabled": "A kétfaktoros hitelesítés be van kapcsolva",
+  "Enter your password to turn it off": "A kikapcsoláshoz adja meg a jelszavát",
+  "Disable": "Kikapcsolás",
+  "Enable": "Bekapcsolás",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Olvassa be a QR-kódot a hitelesítő alkalmazásával, vagy írja be kézzel ezt a titkot",
+  "invalid authentication code": "érvénytelen hitelesítő kód",
+  "two-factor authentication is not available for this account": "a kétfaktoros hitelesítés nem érhető el ehhez a fiókhoz",
+  "two-factor authentication is already enabled": "a kétfaktoros hitelesítés már be van kapcsolva",
+  "two-factor authentication is not set up": "a kétfaktoros hitelesítés nincs beállítva",
+  "two-factor authentication is misconfigured": "a kétfaktoros hitelesítés hibásan van beállítva",
+  "current password is incorrect": "a jelenlegi jelszó hibás",
+  "authentication code is required": "hitelesítő kód szükséges",
+  "login expired, sign in again": "a bejelentkezés lejárt, jelentkezzen be újra"
 }

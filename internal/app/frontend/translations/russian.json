@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Учётная запись администратора всё ещё использует пароль по умолчанию. Смените его сейчас.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Файл конфигурации доступен только для чтения. Изменения не сохранятся после перезапуска.",
   "The users file is read-only. User changes cannot be saved.": "Файл пользователей доступен только для чтения. Изменения пользователей не могут быть сохранены.",
-  "Unsaved changes": "Несохранённые изменения"
-,
+  "Unsaved changes": "Несохранённые изменения",
   "Calculate size": "Вычислить размер",
   "Size: {0}": "Размер: {0}",
   "Share": "Поделиться",
@@ -113,5 +112,21 @@
   "This link has expired": "Срок действия ссылки истёк",
   "This link is not available": "Эта ссылка недоступна",
   "This file is no longer available": "Этот файл больше недоступен",
-  "This link expires on {0}": "Ссылка действует до {0}"
+  "This link expires on {0}": "Ссылка действует до {0}",
+  "Authentication code": "Код подтверждения",
+  "Please enter the authentication code": "Введите код подтверждения",
+  "Two-factor authentication": "Двухфакторная аутентификация",
+  "Two-factor authentication is enabled": "Двухфакторная аутентификация включена",
+  "Enter your password to turn it off": "Введите пароль, чтобы отключить её",
+  "Disable": "Отключить",
+  "Enable": "Включить",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Отсканируйте QR-код приложением-аутентификатором или введите этот секрет вручную",
+  "invalid authentication code": "неверный код подтверждения",
+  "two-factor authentication is not available for this account": "двухфакторная аутентификация недоступна для этой учётной записи",
+  "two-factor authentication is already enabled": "двухфакторная аутентификация уже включена",
+  "two-factor authentication is not set up": "двухфакторная аутентификация не настроена",
+  "two-factor authentication is misconfigured": "двухфакторная аутентификация настроена неверно",
+  "current password is incorrect": "текущий пароль неверен",
+  "authentication code is required": "требуется код подтверждения",
+  "login expired, sign in again": "вход истёк, войдите снова"
 }

@@ -86,7 +86,7 @@
         <!-- Shown when no logo is configured: the title is the branding. -->
         <div id="login-name" class="login-name app-name hidden"></div>
 
-        <label class="field" for="login-username">
+        <label class="field" id="login-username-field" for="login-username">
           <span class="field-label" id="label-username">Username</span>
           <input
             id="login-username"
@@ -100,7 +100,7 @@
           />
         </label>
 
-        <label class="field" for="login-password">
+        <label class="field" id="login-password-field" for="login-password">
           <span class="field-label" id="label-password">Password</span>
           <input
             id="login-password"
@@ -108,6 +108,26 @@
             type="password"
             name="password"
             autocomplete="current-password"
+            required
+          />
+        </label>
+
+        <!-- Second step for an account with two-factor authentication. Hidden
+             until the password step answers mfa_required, so the form is
+             unchanged for every account without it. -->
+        <label class="field hidden" id="login-code-field" for="login-code">
+          <span class="field-label" id="label-code">Authentication code</span>
+          <input
+            id="login-code"
+            class="input"
+            type="text"
+            name="code"
+            inputmode="numeric"
+            autocomplete="one-time-code"
+            autocapitalize="none"
+            spellcheck="false"
+            maxlength="6"
+            pattern="[0-9]*"
             required
           />
         </label>

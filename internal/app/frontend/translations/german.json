@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Das Admin-Konto verwendet noch das Standardpasswort. Ändern Sie es jetzt.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Die Konfigurationsdatei ist schreibgeschützt. Änderungen werden nach einem Neustart nicht gespeichert.",
   "The users file is read-only. User changes cannot be saved.": "Die Benutzerdatei ist schreibgeschützt. Benutzeränderungen können nicht gespeichert werden.",
-  "Unsaved changes": "Nicht gespeicherte Änderungen"
-,
+  "Unsaved changes": "Nicht gespeicherte Änderungen",
   "Calculate size": "Größe berechnen",
   "Size: {0}": "Größe: {0}",
   "Share": "Teilen",
@@ -113,5 +112,21 @@
   "This link has expired": "Dieser Link ist abgelaufen",
   "This link is not available": "Dieser Link ist nicht verfügbar",
   "This file is no longer available": "Diese Datei ist nicht mehr verfügbar",
-  "This link expires on {0}": "Dieser Link läuft am {0} ab"
+  "This link expires on {0}": "Dieser Link läuft am {0} ab",
+  "Authentication code": "Authentifizierungscode",
+  "Please enter the authentication code": "Bitte gib den Authentifizierungscode ein",
+  "Two-factor authentication": "Zwei-Faktor-Authentifizierung",
+  "Two-factor authentication is enabled": "Die Zwei-Faktor-Authentifizierung ist aktiviert",
+  "Enter your password to turn it off": "Gib dein Passwort ein, um sie zu deaktivieren",
+  "Disable": "Deaktivieren",
+  "Enable": "Aktivieren",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Scanne den QR-Code mit deiner Authenticator-App oder gib dieses Geheimnis manuell ein",
+  "invalid authentication code": "ungültiger Authentifizierungscode",
+  "two-factor authentication is not available for this account": "die Zwei-Faktor-Authentifizierung ist für dieses Konto nicht verfügbar",
+  "two-factor authentication is already enabled": "die Zwei-Faktor-Authentifizierung ist bereits aktiviert",
+  "two-factor authentication is not set up": "die Zwei-Faktor-Authentifizierung ist nicht eingerichtet",
+  "two-factor authentication is misconfigured": "die Zwei-Faktor-Authentifizierung ist falsch konfiguriert",
+  "current password is incorrect": "das aktuelle Passwort ist falsch",
+  "authentication code is required": "Authentifizierungscode ist erforderlich",
+  "login expired, sign in again": "Anmeldung abgelaufen, bitte erneut anmelden"
 }

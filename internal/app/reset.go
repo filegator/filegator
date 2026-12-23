@@ -78,6 +78,50 @@ func ResetAdminPassword(configPath, username string, in io.Reader, out io.Writer
 	return nil
 }
 
+// ResetAdminMFA clears an account's TOTP secret for an operator whose
+// authenticator was lost. Like ResetAdminPassword it needs shell access and
+// does not start the server. Every session of the account ends because the
+// session fingerprint covers the active secret. The account keeps its password
+// and every other field; the user enrols a new authenticator after signing in.
+func ResetAdminMFA(configPath, username string, out io.Writer) error {
+	if username == "" {
+		return errors.New("no username given")
+	}
+	store, err := loadExistingConfig(configPath)
+	if err != nil {
+		return err
+	}
+	if store.Get().Auth.Type != config.AuthTypeJSON {
+		return fmt.Errorf("auth type is %q: two-factor secrets for this installation do not live in a users file", store.Get().Auth.Type)
+	}
+	users := jsonfile.NewUsersFile(store.Get().Auth.UsersFile)
+	u, err := users.Find(username)
+	if err != nil {
+		if errors.Is(err, auth.ErrUserNotFound) {
+			return errNoSuchUser(username, store.Get().Auth.UsersFile, users)
+		}
+		return err
+	}
+	if u.Role == auth.RoleGuest {
+		return fmt.Errorf("%q is the guest account and has no second factor", username)
+	}
+	if !users.Writable() {
+		return fmt.Errorf("%s cannot be written; fix its permissions first", store.Get().Auth.UsersFile)
+	}
+	if !u.MFAEnabled() {
+		fmt.Fprintf(out, "two-factor authentication is not enabled for %q\n", username)
+		return nil
+	}
+	// ClearMFA touches only the TOTP fields, so a concurrent administrator
+	// edit to the account is never written back from this stale snapshot.
+	if _, err := users.ClearMFA(u.Username); err != nil {
+		return fmt.Errorf("clear two-factor authentication: %w", err)
+	}
+	fmt.Fprintf(out, "two-factor authentication for %q in %s was cleared\n", username, store.Get().Auth.UsersFile)
+	fmt.Fprintln(out, "every session for that account has ended; sign in with the password and set up a new authenticator")
+	return nil
+}
+
 // readNewPassword asks for the password twice.
 func readNewPassword(in io.Reader, out io.Writer) (string, error) {
 	first, err := promptHidden(in, out, "New password: ")

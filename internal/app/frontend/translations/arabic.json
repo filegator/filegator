@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "لا يزال حساب المسؤول يستخدم كلمة المرور الافتراضية. غيّرها الآن.",
   "The configuration file is read-only. Changes are not saved after a restart.": "ملف التهيئة للقراءة فقط. لا تُحفظ التغييرات بعد إعادة التشغيل.",
   "The users file is read-only. User changes cannot be saved.": "ملف المستخدمين للقراءة فقط. لا يمكن حفظ تغييرات المستخدمين.",
-  "Unsaved changes": "تغييرات غير محفوظة"
-,
+  "Unsaved changes": "تغييرات غير محفوظة",
   "Calculate size": "احسب الحجم",
   "Size: {0}": "الحجم: {0}",
   "Share": "مشاركة",
@@ -113,5 +112,21 @@
   "This link has expired": "انتهت صلاحية هذا الرابط",
   "This link is not available": "هذا الرابط غير متاح",
   "This file is no longer available": "هذا الملف لم يعد متاحًا",
-  "This link expires on {0}": "تنتهي صلاحية هذا الرابط في {0}"
+  "This link expires on {0}": "تنتهي صلاحية هذا الرابط في {0}",
+  "Authentication code": "رمز المصادقة",
+  "Please enter the authentication code": "يرجى إدخال رمز المصادقة",
+  "Two-factor authentication": "المصادقة الثنائية",
+  "Two-factor authentication is enabled": "المصادقة الثنائية مفعّلة",
+  "Enter your password to turn it off": "أدخل كلمة المرور لإيقافها",
+  "Disable": "تعطيل",
+  "Enable": "تفعيل",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "امسح رمز QR بتطبيق المصادقة أو أدخل هذا السر يدويًا",
+  "invalid authentication code": "رمز مصادقة غير صالح",
+  "two-factor authentication is not available for this account": "المصادقة الثنائية غير متاحة لهذا الحساب",
+  "two-factor authentication is already enabled": "المصادقة الثنائية مفعّلة بالفعل",
+  "two-factor authentication is not set up": "لم يتم إعداد المصادقة الثنائية",
+  "two-factor authentication is misconfigured": "المصادقة الثنائية غير مهيأة بشكل صحيح",
+  "current password is incorrect": "كلمة المرور الحالية غير صحيحة",
+  "authentication code is required": "رمز المصادقة مطلوب",
+  "login expired, sign in again": "انتهت صلاحية تسجيل الدخول، سجّل الدخول مرة أخرى"
 }

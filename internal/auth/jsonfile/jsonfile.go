@@ -14,7 +14,10 @@ import (
 	"github.com/filegator/filegator/internal/security"
 )
 
-// Record is the on-disk shape of one user in users.json. It mirrors v7.
+// Record is the on-disk shape of one user in users.json. It mirrors v7, plus
+// optional TOTP fields that older binaries ignore: a record without them has
+// two-factor authentication off. The secret is a credential and is stored in
+// clear, protected by the file's 0600 mode like the password hash.
 type Record struct {
 	Username    string `json:"username"`
 	Name        string `json:"name"`
@@ -22,6 +25,13 @@ type Record struct {
 	HomeDir     string `json:"homedir"`
 	Permissions string `json:"permissions"`
 	Password    string `json:"password"`
+	// TOTPSecret is the pending or active base32 secret. TOTPEnabled says
+	// whether it is active; a pending secret is not required at login yet.
+	TOTPSecret  string `json:"totp_secret,omitempty"`
+	TOTPEnabled bool   `json:"totp_enabled,omitempty"`
+	// TOTPLastStep is the last accepted 30-second step, which prevents
+	// replaying a code that already signed someone in.
+	TOTPLastStep int64 `json:"totp_last_step,omitempty"`
 }
 
 // UsersFile manages a users.json file.
@@ -102,9 +112,16 @@ func (f *UsersFile) DefaultAdminPassword() bool {
 // SessionFingerprint returns a value that changes when the user's password,
 // role, home or permissions change, so stale sessions are rejected.
 func (f *UsersFile) SessionFingerprint(u *auth.User) string {
+	cred := u.Credential()
+	// Only an enabled MFA state is mixed in: an account without it keeps the
+	// exact fingerprint it had before this feature existed, so upgrading does
+	// not sign anyone out. Enabling, disabling or clearing MFA ends sessions.
+	if u.MFAEnabled() {
+		cred += "\x00mfa\x00" + u.TOTPSecret()
+	}
 	return security.Fingerprint(
 		u.Username,
-		u.Credential(),
+		cred,
 		string(u.Role),
 		u.HomeDir,
 		auth.EncodePermissions(u.Permissions),
@@ -118,7 +135,7 @@ func (f *UsersFile) Writable() bool {
 
 // Capabilities reports the operations the JSON file provider supports.
 func (f *UsersFile) Capabilities() auth.Caps {
-	return auth.Caps{ManageUsers: true, ChangePassword: true}
+	return auth.Caps{ManageUsers: true, ChangePassword: true, MFA: true}
 }
 
 // Path returns the file path.
@@ -247,6 +264,7 @@ func toUser(id string, r Record) (*auth.User, error) {
 		Permissions: perms,
 	}
 	user.SetCredential(r.Password)
+	user.SetMFA(r.TOTPSecret, r.TOTPEnabled)
 	return user, nil
 }
 
@@ -516,6 +534,132 @@ func (f *UsersFile) ChangePassword(username, currentPassword, newPassword string
 	return f.findLocked(username)
 }
 
+// SetMFASecret stores an unconfirmed TOTP secret for username. A pending
+// secret can be replaced (the user restarted setup); an active one cannot,
+// which would let a hijacked session swap the second factor silently.
+func (f *UsersFile) SetMFASecret(username, secret string) (*auth.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if secret == "" {
+		return nil, errors.New("auth: TOTP secret must not be empty")
+	}
+	recs, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	id := findID(recs, username)
+	if id == "" {
+		return nil, auth.ErrUserNotFound
+	}
+	rec := recs[id]
+	if rec.Role == string(auth.RoleGuest) {
+		return nil, auth.ErrUnsupported
+	}
+	if rec.TOTPEnabled {
+		return nil, auth.ErrMFAAlreadyEnabled
+	}
+	rec.TOTPSecret = secret
+	rec.TOTPEnabled = false
+	rec.TOTPLastStep = 0
+	recs[id] = rec
+	if err := f.write(recs); err != nil {
+		return nil, err
+	}
+	return toUser(id, rec)
+}
+
+// EnableMFA activates the pending secret after a code from it was verified.
+// The accepted time step is recorded in the same write, so the confirmation
+// code cannot then be used to sign in.
+func (f *UsersFile) EnableMFA(username, secret string, step int64) (*auth.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	recs, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	id := findID(recs, username)
+	if id == "" {
+		return nil, auth.ErrUserNotFound
+	}
+	rec := recs[id]
+	if secret == "" || rec.TOTPSecret != secret {
+		return nil, auth.ErrMFANotSetUp
+	}
+	if rec.TOTPEnabled {
+		return nil, auth.ErrMFAAlreadyEnabled
+	}
+	if step <= rec.TOTPLastStep {
+		return nil, auth.ErrMFAStepUsed
+	}
+	rec.TOTPEnabled = true
+	rec.TOTPLastStep = step
+	recs[id] = rec
+	if err := f.write(recs); err != nil {
+		return nil, err
+	}
+	return toUser(id, rec)
+}
+
+// ConsumeMFAStep records a verified login step, refusing one that is not newer
+// than the last accepted step for the same active secret. The lock-held
+// read-modify-write makes two concurrent logins with one code race safely:
+// exactly one of them wins.
+func (f *UsersFile) ConsumeMFAStep(username, secret string, step int64) (*auth.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	recs, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	id := findID(recs, username)
+	if id == "" {
+		return nil, auth.ErrUserNotFound
+	}
+	rec := recs[id]
+	if !rec.TOTPEnabled || secret == "" || rec.TOTPSecret != secret {
+		return nil, auth.ErrMFANotSetUp
+	}
+	if step <= rec.TOTPLastStep {
+		return nil, auth.ErrMFAStepUsed
+	}
+	rec.TOTPLastStep = step
+	recs[id] = rec
+	if err := f.write(recs); err != nil {
+		return nil, err
+	}
+	return toUser(id, rec)
+}
+
+// ClearMFA removes the TOTP secret and disables the second factor, leaving
+// every other field of the account untouched. It is idempotent so repeated
+// administrator or CLI recovery is harmless.
+func (f *UsersFile) ClearMFA(username string) (*auth.User, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	recs, err := f.read()
+	if err != nil {
+		return nil, err
+	}
+	id := findID(recs, username)
+	if id == "" {
+		return nil, auth.ErrUserNotFound
+	}
+	rec := recs[id]
+	rec.TOTPSecret = ""
+	rec.TOTPEnabled = false
+	rec.TOTPLastStep = 0
+	recs[id] = rec
+	if err := f.write(recs); err != nil {
+		return nil, err
+	}
+	return toUser(id, rec)
+}
+
 // findID returns the record key for username, or "" when absent.
 func findID(recs map[string]Record, username string) string {
 	for id, r := range recs {
@@ -586,5 +730,8 @@ func toPHPBcrypt(hash string) string {
 	return hash
 }
 
-// Ensure UsersFile implements the provider interface at compile time.
-var _ auth.Provider = (*UsersFile)(nil)
+// Ensure UsersFile implements the provider interfaces at compile time.
+var (
+	_ auth.Provider = (*UsersFile)(nil)
+	_ auth.MFA      = (*UsersFile)(nil)
+)

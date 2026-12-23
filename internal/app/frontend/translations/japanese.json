@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "管理者アカウントはまだ既定のパスワードを使っています。今すぐ変更してください。",
   "The configuration file is read-only. Changes are not saved after a restart.": "設定ファイルは読み取り専用です。変更は再起動後に保存されません。",
   "The users file is read-only. User changes cannot be saved.": "ユーザーファイルは読み取り専用です。ユーザーの変更を保存できません。",
-  "Unsaved changes": "保存されていない変更"
-,
+  "Unsaved changes": "保存されていない変更",
   "Calculate size": "サイズを計算",
   "Size: {0}": "サイズ: {0}",
   "Share": "共有",
@@ -113,5 +112,21 @@
   "This link has expired": "このリンクは期限切れです",
   "This link is not available": "このリンクは利用できません",
   "This file is no longer available": "このファイルはもう利用できません",
-  "This link expires on {0}": "このリンクの有効期限は {0} です"
+  "This link expires on {0}": "このリンクの有効期限は {0} です",
+  "Authentication code": "認証コード",
+  "Please enter the authentication code": "認証コードを入力してください",
+  "Two-factor authentication": "二段階認証",
+  "Two-factor authentication is enabled": "二段階認証は有効です",
+  "Enter your password to turn it off": "無効にするにはパスワードを入力してください",
+  "Disable": "無効にする",
+  "Enable": "有効にする",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "認証アプリでQRコードをスキャンするか、このシークレットを手動で入力してください",
+  "invalid authentication code": "認証コードが正しくありません",
+  "two-factor authentication is not available for this account": "このアカウントでは二段階認証を利用できません",
+  "two-factor authentication is already enabled": "二段階認証はすでに有効です",
+  "two-factor authentication is not set up": "二段階認証が設定されていません",
+  "two-factor authentication is misconfigured": "二段階認証の設定が正しくありません",
+  "current password is incorrect": "現在のパスワードが正しくありません",
+  "authentication code is required": "認証コードが必要です",
+  "login expired, sign in again": "ログインの有効期限が切れました。再度ログインしてください"
 }

@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Yönetici hesabı hâlâ varsayılan parolayı kullanıyor. Şimdi değiştirin.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Yapılandırma dosyası salt okunur. Değişiklikler yeniden başlatmadan sonra kaydedilmez.",
   "The users file is read-only. User changes cannot be saved.": "Kullanıcı dosyası salt okunur. Kullanıcı değişiklikleri kaydedilemez.",
-  "Unsaved changes": "Kaydedilmemiş değişiklikler"
-,
+  "Unsaved changes": "Kaydedilmemiş değişiklikler",
   "Calculate size": "Boyutu hesapla",
   "Size: {0}": "Boyut: {0}",
   "Share": "Paylaş",
@@ -113,5 +112,21 @@
   "This link has expired": "Bu bağlantının süresi doldu",
   "This link is not available": "Bu bağlantı kullanılamıyor",
   "This file is no longer available": "Bu dosya artık kullanılamıyor",
-  "This link expires on {0}": "Bu bağlantının süresi {0} tarihinde doluyor"
+  "This link expires on {0}": "Bu bağlantının süresi {0} tarihinde doluyor",
+  "Authentication code": "Doğrulama kodu",
+  "Please enter the authentication code": "Lütfen doğrulama kodunu girin",
+  "Two-factor authentication": "İki adımlı doğrulama",
+  "Two-factor authentication is enabled": "İki adımlı doğrulama etkin",
+  "Enter your password to turn it off": "Devre dışı bırakmak için parolanızı girin",
+  "Disable": "Devre dışı bırak",
+  "Enable": "Etkinleştir",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "QR kodunu doğrulayıcı uygulamanızla tarayın veya bu gizli anahtarı elle girin",
+  "invalid authentication code": "geçersiz doğrulama kodu",
+  "two-factor authentication is not available for this account": "iki adımlı doğrulama bu hesap için kullanılamıyor",
+  "two-factor authentication is already enabled": "iki adımlı doğrulama zaten etkin",
+  "two-factor authentication is not set up": "iki adımlı doğrulama ayarlanmamış",
+  "two-factor authentication is misconfigured": "iki adımlı doğrulama yanlış yapılandırılmış",
+  "current password is incorrect": "mevcut parola yanlış",
+  "authentication code is required": "doğrulama kodu gerekli",
+  "login expired, sign in again": "oturum açma süresi doldu, yeniden giriş yapın"
 }

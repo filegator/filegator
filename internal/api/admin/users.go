@@ -22,6 +22,9 @@ type AdminUser struct {
 	Role        string   `json:"role"`
 	HomeDir     string   `json:"homedir"`
 	Permissions []string `json:"permissions"`
+	// MFAEnabled lets the administrator see who has a second factor and
+	// offer to clear it. The secret itself never leaves the server.
+	MFAEnabled bool `json:"mfa_enabled"`
 }
 
 // UserRequest is the body for creating or updating a user.
@@ -50,6 +53,7 @@ func toAdminUser(u *auth.User) AdminUser {
 		Role:        string(u.Role),
 		HomeDir:     u.HomeDir,
 		Permissions: perms,
+		MFAEnabled:  u.MFAEnabled(),
 	}
 }
 
@@ -256,6 +260,38 @@ func (h *Handler) SetPassword(w http.ResponseWriter, r *http.Request, params rou
 	}
 	h.Core.LogAdmin(r, logger.EventAdminUserUpdated, "user password set by administrator",
 		logger.Fields{"target_user": username, "password_set": true})
+	httpx.WriteNoContent(w)
+}
+
+// ClearMFA handles POST /api/admin/users/{username}/mfa/clear.
+//
+// This is the administrator's recovery path for someone who lost their
+// authenticator: the account keeps its password, role, home and permissions,
+// and only the TOTP secret is removed. Every existing session of that account
+// ends because the fingerprint changes.
+func (h *Handler) ClearMFA(w http.ResponseWriter, r *http.Request, params router.Params) {
+	username := params["username"]
+	if !h.Core.Users().Capabilities().MFA {
+		httpx.WriteError(w, httpx.Errorf(http.StatusConflict, httpx.CodeConflict,
+			"this authentication provider does not support two-factor authentication"))
+		return
+	}
+	store, ok := h.Core.Users().(auth.MFA)
+	if !ok {
+		httpx.WriteError(w, httpx.Errorf(http.StatusConflict, httpx.CodeConflict,
+			"this authentication provider does not support two-factor authentication"))
+		return
+	}
+	if _, err := h.Core.Users().Find(username); err != nil {
+		httpx.WriteError(w, httpx.MapUserError(err))
+		return
+	}
+	if _, err := store.ClearMFA(username); err != nil {
+		httpx.WriteError(w, httpx.MapUserError(err))
+		return
+	}
+	h.Core.LogAdmin(r, logger.EventAdminUserMFA, "two-factor authentication cleared by administrator",
+		logger.Fields{"target_user": username})
 	httpx.WriteNoContent(w)
 }
 

@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Skrbniški račun še vedno uporablja privzeto geslo. Spremenite ga zdaj.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Konfiguracijska datoteka je samo za branje. Spremembe se po ponovnem zagonu ne shranijo.",
   "The users file is read-only. User changes cannot be saved.": "Datoteka uporabnikov je samo za branje. Sprememb uporabnikov ni mogoče shraniti.",
-  "Unsaved changes": "Neshranjene spremembe"
-,
+  "Unsaved changes": "Neshranjene spremembe",
   "Calculate size": "Izračunaj velikost",
   "Size: {0}": "Velikost: {0}",
   "Share": "Deli",
@@ -113,5 +112,21 @@
   "This link has expired": "Ta povezava je potekla",
   "This link is not available": "Ta povezava ni na voljo",
   "This file is no longer available": "Ta datoteka ni več na voljo",
-  "This link expires on {0}": "Ta povezava poteče {0}"
+  "This link expires on {0}": "Ta povezava poteče {0}",
+  "Authentication code": "Koda za preverjanje",
+  "Please enter the authentication code": "Vnesite kodo za preverjanje",
+  "Two-factor authentication": "Dvostopenjsko preverjanje",
+  "Two-factor authentication is enabled": "Dvostopenjsko preverjanje je omogočeno",
+  "Enter your password to turn it off": "Za izklop vnesite geslo",
+  "Disable": "Izklopi",
+  "Enable": "Omogoči",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Skenirajte kodo QR z aplikacijo za preverjanje ali ta skrivni ključ vnesite ročno",
+  "invalid authentication code": "neveljavna koda za preverjanje",
+  "two-factor authentication is not available for this account": "dvostopenjsko preverjanje ni na voljo za ta račun",
+  "two-factor authentication is already enabled": "dvostopenjsko preverjanje je že omogočeno",
+  "two-factor authentication is not set up": "dvostopenjsko preverjanje ni nastavljeno",
+  "two-factor authentication is misconfigured": "dvostopenjsko preverjanje je nepravilno nastavljeno",
+  "current password is incorrect": "trenutno geslo je napačno",
+  "authentication code is required": "potrebna je koda za preverjanje",
+  "login expired, sign in again": "prijava je potekla, prijavite se znova"
 }

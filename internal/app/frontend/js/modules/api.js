@@ -122,12 +122,30 @@ export const api = {
   /** Returns the current user, or throws 401. */
   me: (signal) => request(url("/api/auth/me"), { signal }),
 
-  /** Logs in and returns the user. */
+  /** Logs in and returns the user, or {mfa_required, challenge} when a code is still needed. */
   login: (username, password) =>
     request(url("/api/auth/login"), {
       method: "POST",
       body: { username, password },
     }),
+
+  /** Completes a login that answered mfa_required with a TOTP code. */
+  verifyMfa: (challenge, code) =>
+    request(url("/api/auth/mfa"), {
+      method: "POST",
+      body: { challenge, code },
+    }),
+
+  /** Starts two-factor enrolment: returns secret, URI and QR SVG. */
+  mfaSetup: () => request(url("/api/auth/mfa/setup"), { method: "POST" }),
+
+  /** Activates the pending secret after confirming a code. */
+  mfaEnable: (code) =>
+    request(url("/api/auth/mfa/enable"), { method: "POST", body: { code } }),
+
+  /** Turns off the caller's own two-factor authentication. */
+  mfaDisable: (password) =>
+    request(url("/api/auth/mfa/disable"), { method: "POST", body: { password } }),
 
   /** Clears the session. */
   logout: () => request(url("/api/auth/logout"), { method: "POST" }),
@@ -368,4 +386,8 @@ export const api = {
       method: "POST",
       body: { password },
     }),
+
+  /** Clears a user's two-factor authentication so they can sign in again. */
+  adminClearMFA: (username) =>
+    request(url(`/api/admin/users/${username}/mfa/clear`), { method: "POST" }),
 };

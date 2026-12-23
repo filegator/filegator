@@ -104,6 +104,13 @@ func run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 0
 	}
+	if opts.resetMFA != "" {
+		if err := app.ResetAdminMFA(opts.configPath, opts.resetMFA, stdout); err != nil {
+			fmt.Fprintln(stderr, "reset two-factor authentication:", err)
+			return 1
+		}
+		return 0
+	}
 
 	// Exporting needs no configuration, no storage and no listening socket, so
 	// it happens before any of that is set up.
@@ -194,6 +201,7 @@ func newFlagSet(out io.Writer) (fs *flag.FlagSet, opts *options) {
 	fs.StringVar(&opts.frontendDir, "frontend-dir", "", "serve the interface from this folder instead of the built-in copy")
 	fs.StringVar(&opts.export, "export-frontend", "", "write the built-in interface to this folder and exit, for editing with -frontend-dir")
 	fs.StringVar(&opts.resetUser, "reset-admin-password", "", "set this account's password and exit (needs shell access; the server must be restarted after)")
+	fs.StringVar(&opts.resetMFA, "reset-admin-mfa", "", "clear this account's two-factor authentication and exit (needs shell access)")
 	fs.BoolVar(&opts.listAdmins, "list-admins", false, "print the administrator accounts and exit, for when the username is what was forgotten")
 	fs.BoolVar(&opts.init, "init", false, "create the folders and files a first start needs, without asking (for scripts, containers and service units)")
 	return fs, opts
@@ -215,6 +223,7 @@ type options struct {
 	frontendDir string
 	export      string
 	resetUser   string
+	resetMFA    string
 	listAdmins  bool
 	init        bool
 }
@@ -232,6 +241,7 @@ func usage(w io.Writer, fs *flag.FlagSet) {
 	fmt.Fprintf(w, "  filegator [flags]                     serve the web interface (the default)\n")
 	fmt.Fprintf(w, "  filegator -export-frontend <dir>      write the built-in interface out and exit\n")
 	fmt.Fprintf(w, "  filegator -reset-admin-password <u>   set a password and exit\n")
+	fmt.Fprintf(w, "  filegator -reset-admin-mfa <u>        clear two-factor authentication and exit\n")
 	fmt.Fprintf(w, "  filegator -list-admins                print the administrator accounts and exit\n\n")
 	fmt.Fprintf(w, "The first start in an empty folder asks before it creates private/, repository/,\n")
 	fmt.Fprintf(w, "config.json and users.json; answering no stops it. Use -init to create them without\n")
@@ -254,4 +264,5 @@ func usage(w io.Writer, fs *flag.FlagSet) {
 	fmt.Fprintf(w, "  filegator -list-admins\n")
 	fmt.Fprintf(w, "  filegator -init -addr 0.0.0.0:8080      first start in a container, no terminal to ask on\n")
 	fmt.Fprintf(w, "  filegator -reset-admin-password alice\n")
+	fmt.Fprintf(w, "  filegator -reset-admin-mfa alice\n")
 }

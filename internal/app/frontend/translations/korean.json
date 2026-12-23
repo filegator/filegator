@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "관리자 계정이 아직 기본 비밀번호를 사용하고 있습니다. 지금 변경하세요.",
   "The configuration file is read-only. Changes are not saved after a restart.": "구성 파일이 읽기 전용입니다. 변경 사항은 다시 시작한 후 저장되지 않습니다.",
   "The users file is read-only. User changes cannot be saved.": "사용자 파일이 읽기 전용입니다. 사용자 변경 사항을 저장할 수 없습니다.",
-  "Unsaved changes": "저장하지 않은 변경 사항"
-,
+  "Unsaved changes": "저장하지 않은 변경 사항",
   "Calculate size": "크기 계산",
   "Size: {0}": "크기: {0}",
   "Share": "공유",
@@ -113,5 +112,21 @@
   "This link has expired": "이 링크는 만료되었습니다",
   "This link is not available": "이 링크를 사용할 수 없습니다",
   "This file is no longer available": "이 파일은 더 이상 사용할 수 없습니다",
-  "This link expires on {0}": "이 링크는 {0}에 만료됩니다"
+  "This link expires on {0}": "이 링크는 {0}에 만료됩니다",
+  "Authentication code": "인증 코드",
+  "Please enter the authentication code": "인증 코드를 입력하세요",
+  "Two-factor authentication": "2단계 인증",
+  "Two-factor authentication is enabled": "2단계 인증이 활성화되어 있습니다",
+  "Enter your password to turn it off": "비활성화하려면 비밀번호를 입력하세요",
+  "Disable": "비활성화",
+  "Enable": "활성화",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "인증 앱으로 QR 코드를 스캔하거나 이 비밀 키를 직접 입력하세요",
+  "invalid authentication code": "인증 코드가 올바르지 않습니다",
+  "two-factor authentication is not available for this account": "이 계정에서는 2단계 인증을 사용할 수 없습니다",
+  "two-factor authentication is already enabled": "2단계 인증이 이미 활성화되어 있습니다",
+  "two-factor authentication is not set up": "2단계 인증이 설정되지 않았습니다",
+  "two-factor authentication is misconfigured": "2단계 인증이 잘못 구성되었습니다",
+  "current password is incorrect": "현재 비밀번호가 올바르지 않습니다",
+  "authentication code is required": "인증 코드가 필요합니다",
+  "login expired, sign in again": "로그인이 만료되었습니다. 다시 로그인하세요"
 }

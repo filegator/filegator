@@ -14,6 +14,11 @@ type Capabilities struct {
 	AuthManageUsers bool `json:"auth_manage_users"`
 	// AuthChangePassword reports whether a user can change their own password.
 	AuthChangePassword bool `json:"auth_change_password"`
+	// AuthMFA reports whether the provider can store a TOTP secret. The
+	// policy below decides whether the signed-in account may use it.
+	AuthMFA bool `json:"auth_mfa"`
+	// MFAPolicy is "disabled", "admins" or "users".
+	MFAPolicy string `json:"mfa_policy"`
 	// AuthLogout reports whether the Log out button is offered. False when an
 	// administrator disabled it, which suits an SSO deployment where the
 	// identity provider holds the real session.
@@ -39,6 +44,8 @@ func (s *Server) GetCapabilities(w http.ResponseWriter, r *http.Request, _ route
 		// Both conditions must hold: the provider must support it and the
 		// administrator must have left it enabled.
 		AuthChangePassword:  authCaps.ChangePassword && s.PasswordChangeAllowed(),
+		AuthMFA:             authCaps.MFA,
+		MFAPolicy:           string(cfg.MFA.Policy),
 		AuthLogout:          s.LogoutAllowed(),
 		StorageChmod:        storageCaps.Chmod,
 		StorageServerBrowse: storageCaps.ServerBrowse,

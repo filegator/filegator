@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Ҳисоби маъмур ҳоло ҳам пароли пешфарзро истифода мебарад. Ҳоло онро иваз кунед.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Файли конфигуратсия танҳо барои хондан аст. Тағйирот пас аз аз нав оғоз кардан нигоҳ дошта намешаванд.",
   "The users file is read-only. User changes cannot be saved.": "Файли корбарон танҳо барои хондан аст. Тағйироти корбарон нигоҳ дошта намешаванд.",
-  "Unsaved changes": "Тағйироти нигаҳдоштнашуда"
-,
+  "Unsaved changes": "Тағйироти нигаҳдоштнашуда",
   "Calculate size": "Андозаро ҳисоб кардан",
   "Size: {0}": "Андоза: {0}",
   "Share": "Мубодила",
@@ -113,5 +112,21 @@
   "This link has expired": "Муҳлати ин пайванд гузаштааст",
   "This link is not available": "Ин пайванд дастрас нест",
   "This file is no longer available": "Ин файл дигар дастрас нест",
-  "This link expires on {0}": "Муҳлати ин пайванд {0} ба охир мерасад"
+  "This link expires on {0}": "Муҳлати ин пайванд {0} ба охир мерасад",
+  "Authentication code": "Рамзи тасдиқ",
+  "Please enter the authentication code": "Лутфан рамзи тасдиқро ворид кунед",
+  "Two-factor authentication": "Тасдиқи дуомилӣ",
+  "Two-factor authentication is enabled": "Тасдиқи дуомилӣ фаъол аст",
+  "Enter your password to turn it off": "Барои хомӯш кардани он пароли худро ворид кунед",
+  "Disable": "Хомӯш кардан",
+  "Enable": "Фаъол кардан",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Рамзи QR-ро бо барномаи тасдиқкунанда скан кунед ё ин сирро дастӣ ворид кунед",
+  "invalid authentication code": "рамзи тасдиқ нодуруст аст",
+  "two-factor authentication is not available for this account": "тасдиқи дуомилӣ барои ин ҳисоб дастрас нест",
+  "two-factor authentication is already enabled": "тасдиқи дуомилӣ аллакай фаъол аст",
+  "two-factor authentication is not set up": "тасдиқи дуомилӣ танзим нашудааст",
+  "two-factor authentication is misconfigured": "тасдиқи дуомилӣ нодуруст танзим шудааст",
+  "current password is incorrect": "пароли ҳозира нодуруст аст",
+  "authentication code is required": "рамзи тасдиқ лозим аст",
+  "login expired, sign in again": "вуруд мӯҳлаташ гузашт, дубора ворид шавед"
 }

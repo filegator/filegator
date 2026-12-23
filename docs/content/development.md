@@ -347,6 +347,21 @@ the new one atomically, so a concurrent administrator reset is not overwritten.
 `SessionFingerprint` must change whenever something that matters to
 authorisation changes, so existing sessions are invalidated.
 
+TOTP two-factor authentication is an optional `auth.MFA` interface next to
+`Provider`, with `Caps.MFA`, so providers that do not store secrets keep
+compiling and stay password-only. The users file provider implements it; the
+secret is stored in clear in `users.json` (0600, like the password hash) and
+feed into `SessionFingerprint` only while enabled, so upgrading does not sign
+anyone out and enabling, disabling or clearing ends the account's sessions.
+A new store implementation must keep the replay guard: `ConsumeMFAStep` accepts
+a time step once and `EnableMFA` records the confirmation step. The policy
+(`config.MFA.Policy`, a three-way `disabled`/`admins`/`users` setting under
+**Admin → Auth**, shown only for the users file provider) decides who may enrol; `"disabled"` is the default and
+never requires a code. There are no recovery codes: an administrator clears
+from the user dialog, and `-reset-admin-mfa <user>` clears from the shell.
+QR rendering lives in `internal/qr` (standard library only, byte mode, level M,
+versions 1–10).
+
 ## Working rules and history
 
 The rules for working on the code — guidelines, conventions and the reasons

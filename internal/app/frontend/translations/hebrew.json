@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "חשבון המנהל עדיין משתמש בסיסמת ברירת המחדל. שנה אותה עכשיו.",
   "The configuration file is read-only. Changes are not saved after a restart.": "קובץ התצורה לקריאה בלבד. השינויים לא יישמרו לאחר הפעלה מחדש.",
   "The users file is read-only. User changes cannot be saved.": "קובץ המשתמשים לקריאה בלבד. לא ניתן לשמור שינויי משתמשים.",
-  "Unsaved changes": "שינויים שלא נשמרו"
-,
+  "Unsaved changes": "שינויים שלא נשמרו",
   "Calculate size": "חשב גודל",
   "Size: {0}": "גודל: {0}",
   "Share": "שיתוף",
@@ -113,5 +112,21 @@
   "This link has expired": "תוקף הקישור פג",
   "This link is not available": "הקישור אינו זמין",
   "This file is no longer available": "הקובץ הזה כבר אינו זמין",
-  "This link expires on {0}": "תוקף הקישור יפוג ב-{0}"
+  "This link expires on {0}": "תוקף הקישור יפוג ב-{0}",
+  "Authentication code": "קוד אימות",
+  "Please enter the authentication code": "יש להזין את קוד האימות",
+  "Two-factor authentication": "אימות דו-שלבי",
+  "Two-factor authentication is enabled": "אימות דו-שלבי מופעל",
+  "Enter your password to turn it off": "יש להזין את הסיסמה כדי להשבית אותו",
+  "Disable": "השבתה",
+  "Enable": "הפעלה",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "סרוק את קוד ה-QR עם אפליקציית האימות שלך או הזן את הסוד הזה ידנית",
+  "invalid authentication code": "קוד אימות לא תקין",
+  "two-factor authentication is not available for this account": "אימות דו-שלבי אינו זמין עבור חשבון זה",
+  "two-factor authentication is already enabled": "אימות דו-שלבי כבר מופעל",
+  "two-factor authentication is not set up": "אימות דו-שלבי אינו מוגדר",
+  "two-factor authentication is misconfigured": "אימות דו-שלבי הוגדר באופן שגוי",
+  "current password is incorrect": "הסיסמה הנוכחית שגויה",
+  "authentication code is required": "נדרש קוד אימות",
+  "login expired, sign in again": "תוקף ההתחברות פג, יש להתחבר מחדש"
 }

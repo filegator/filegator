@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "حساب مدیر هنوز از گذرواژه پیش‌فرض استفاده می‌کند. اکنون آن را تغییر دهید.",
   "The configuration file is read-only. Changes are not saved after a restart.": "پرونده پیکربندی فقط‌خواندنی است. تغییرات پس از راه‌اندازی مجدد ذخیره نمی‌شوند.",
   "The users file is read-only. User changes cannot be saved.": "پرونده کاربران فقط‌خواندنی است. تغییرات کاربران ذخیره نمی‌شوند.",
-  "Unsaved changes": "تغییرات ذخیره‌نشده"
-,
+  "Unsaved changes": "تغییرات ذخیره‌نشده",
   "Calculate size": "محاسبه اندازه",
   "Size: {0}": "اندازه: {0}",
   "Share": "اشتراک‌گذاری",
@@ -113,5 +112,21 @@
   "This link has expired": "اعتبار این پیوند به پایان رسیده است",
   "This link is not available": "این پیوند در دسترس نیست",
   "This file is no longer available": "این فایل دیگر در دسترس نیست",
-  "This link expires on {0}": "اعتبار این پیوند در {0} به پایان می‌رسد"
+  "This link expires on {0}": "اعتبار این پیوند در {0} به پایان می‌رسد",
+  "Authentication code": "کد تأیید",
+  "Please enter the authentication code": "لطفاً کد تأیید را وارد کنید",
+  "Two-factor authentication": "احراز هویت دو مرحله‌ای",
+  "Two-factor authentication is enabled": "احراز هویت دو مرحله‌ای فعال است",
+  "Enter your password to turn it off": "برای غیرفعال کردن آن رمز عبور خود را وارد کنید",
+  "Disable": "غیرفعال کردن",
+  "Enable": "فعال کردن",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "کد QR را با برنامه احراز هویت خود اسکن کنید یا این راز را دستی وارد کنید",
+  "invalid authentication code": "کد تأیید نامعتبر است",
+  "two-factor authentication is not available for this account": "احراز هویت دو مرحله‌ای برای این حساب در دسترس نیست",
+  "two-factor authentication is already enabled": "احراز هویت دو مرحله‌ای از قبل فعال است",
+  "two-factor authentication is not set up": "احراز هویت دو مرحله‌ای تنظیم نشده است",
+  "two-factor authentication is misconfigured": "احراز هویت دو مرحله‌ای به درستی پیکربندی نشده است",
+  "current password is incorrect": "رمز عبور فعلی نادرست است",
+  "authentication code is required": "کد تأیید لازم است",
+  "login expired, sign in again": "ورود منقضی شد، دوباره وارد شوید"
 }

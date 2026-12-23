@@ -171,6 +171,72 @@ func TestResetOnlyTheNamedAccount(t *testing.T) {
 	}
 }
 
+// TestResetAdminMFA is the recovery path for a lost authenticator: the
+// secret is cleared, the password and other fields stay, and running it again
+// is a harmless no-op.
+func TestResetAdminMFA(t *testing.T) {
+	configPath, usersPath := resetFixture(t, config.AuthTypeJSON)
+	users := jsonfile.NewUsersFile(usersPath)
+	if _, err := users.SetMFASecret("admin", "JBSWY3DPEHPK3PXP"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := users.EnableMFA("admin", "JBSWY3DPEHPK3PXP", 5); err != nil {
+		t.Fatal(err)
+	}
+
+	var out bytes.Buffer
+	if err := ResetAdminMFA(configPath, "admin", &out); err != nil {
+		t.Fatalf("reset mfa: %v", err)
+	}
+	if !strings.Contains(out.String(), "was cleared") {
+		t.Errorf("the command said nothing useful: %q", out.String())
+	}
+	u, err := users.Find("admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.MFAEnabled() || u.TOTPSecret() != "" {
+		t.Error("the MFA fields were not cleared")
+	}
+	if u.Role != "admin" || u.HomeDir != "/" {
+		t.Errorf("the reset changed more than MFA: %+v", u)
+	}
+	if _, err := users.Authenticate("admin", jsonfile.DefaultAdminPassword); err != nil {
+		t.Errorf("the password stopped working: %v", err)
+	}
+
+	out.Reset()
+	if err := ResetAdminMFA(configPath, "admin", &out); err != nil {
+		t.Fatalf("second reset: %v", err)
+	}
+	if !strings.Contains(out.String(), "not enabled") {
+		t.Errorf("second run: %q", out.String())
+	}
+}
+
+func TestResetMFARefusals(t *testing.T) {
+	cases := []struct {
+		name     string
+		user     string
+		authType string
+		want     string
+	}{
+		{"unknown account", "nobody", config.AuthTypeJSON, "no account named"},
+		{"the guest", "guest", config.AuthTypeJSON, "guest account"},
+		{"ldap", "admin", config.AuthTypeLDAP, "do not live in a users file"},
+		{"sql", "admin", config.AuthTypeMySQL, "do not live in a users file"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			configPath, _ := resetFixture(t, c.authType)
+			err := ResetAdminMFA(configPath, c.user, &bytes.Buffer{})
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("error %v does not explain %q", err, c.want)
+			}
+		})
+	}
+}
+
 // mustJSON marshals a config for a fixture.
 func mustJSON(t *testing.T, v any) []byte {
 	t.Helper()

@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Administraatori konto kasutab endiselt vaikeparooli. Muutke see kohe ära.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Konfiguratsioonifail on kirjutuskaitstud. Muudatusi ei salvestata pärast taaskäivitust.",
   "The users file is read-only. User changes cannot be saved.": "Kasutajate fail on kirjutuskaitstud. Kasutajate muudatusi ei saa salvestada.",
-  "Unsaved changes": "Salvestamata muudatused"
-,
+  "Unsaved changes": "Salvestamata muudatused",
   "Calculate size": "Arvuta suurus",
   "Size: {0}": "Suurus: {0}",
   "Share": "Jaga",
@@ -113,5 +112,21 @@
   "This link has expired": "Selle lingi kehtivusaeg on lõppenud",
   "This link is not available": "See link ei ole saadaval",
   "This file is no longer available": "See fail ei ole enam saadaval",
-  "This link expires on {0}": "Selle lingi kehtivusaeg lõpeb {0}"
+  "This link expires on {0}": "Selle lingi kehtivusaeg lõpeb {0}",
+  "Authentication code": "Kinnituskood",
+  "Please enter the authentication code": "Palun sisesta kinnituskood",
+  "Two-factor authentication": "Kaheastmeline autentimine",
+  "Two-factor authentication is enabled": "Kaheastmeline autentimine on lubatud",
+  "Enter your password to turn it off": "Selle väljalülitamiseks sisesta oma parool",
+  "Disable": "Lülita välja",
+  "Enable": "Luba",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Skaneeri QR-kood oma autentimisrakendusega või sisesta see saladus käsitsi",
+  "invalid authentication code": "vigane kinnituskood",
+  "two-factor authentication is not available for this account": "kaheastmeline autentimine ei ole selle konto jaoks saadaval",
+  "two-factor authentication is already enabled": "kaheastmeline autentimine on juba lubatud",
+  "two-factor authentication is not set up": "kaheastmeline autentimine ei ole seadistatud",
+  "two-factor authentication is misconfigured": "kaheastmeline autentimine on valesti seadistatud",
+  "current password is incorrect": "praegune parool on vale",
+  "authentication code is required": "kinnituskood on nõutav",
+  "login expired, sign in again": "sisselogimine aegus, logi uuesti sisse"
 }

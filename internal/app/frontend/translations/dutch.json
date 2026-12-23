@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Het beheerdersaccount gebruikt nog het standaardwachtwoord. Wijzig het nu.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Het configuratiebestand is alleen-lezen. Wijzigingen worden na een herstart niet opgeslagen.",
   "The users file is read-only. User changes cannot be saved.": "Het gebruikersbestand is alleen-lezen. Wijzigingen aan gebruikers kunnen niet worden opgeslagen.",
-  "Unsaved changes": "Niet-opgeslagen wijzigingen"
-,
+  "Unsaved changes": "Niet-opgeslagen wijzigingen",
   "Calculate size": "Grootte berekenen",
   "Size: {0}": "Grootte: {0}",
   "Share": "Delen",
@@ -113,5 +112,21 @@
   "This link has expired": "Deze link is verlopen",
   "This link is not available": "Deze link is niet beschikbaar",
   "This file is no longer available": "Dit bestand is niet meer beschikbaar",
-  "This link expires on {0}": "Deze link verloopt op {0}"
+  "This link expires on {0}": "Deze link verloopt op {0}",
+  "Authentication code": "Verificatiecode",
+  "Please enter the authentication code": "Voer de verificatiecode in",
+  "Two-factor authentication": "Tweestapsverificatie",
+  "Two-factor authentication is enabled": "Tweestapsverificatie is ingeschakeld",
+  "Enter your password to turn it off": "Voer je wachtwoord in om het uit te schakelen",
+  "Disable": "Uitschakelen",
+  "Enable": "Inschakelen",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Scan de QR-code met je authenticator-app of voer dit geheim handmatig in",
+  "invalid authentication code": "ongeldige verificatiecode",
+  "two-factor authentication is not available for this account": "tweestapsverificatie is niet beschikbaar voor dit account",
+  "two-factor authentication is already enabled": "tweestapsverificatie is al ingeschakeld",
+  "two-factor authentication is not set up": "tweestapsverificatie is niet ingesteld",
+  "two-factor authentication is misconfigured": "tweestapsverificatie is verkeerd geconfigureerd",
+  "current password is incorrect": "het huidige wachtwoord is onjuist",
+  "authentication code is required": "verificatiecode is vereist",
+  "login expired, sign in again": "login is verlopen, meld je opnieuw aan"
 }

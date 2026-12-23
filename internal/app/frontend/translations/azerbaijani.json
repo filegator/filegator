@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "İnzibatçı hesabı hələ də standart paroldan istifadə edir. İndi dəyişin.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Konfiqurasiya faylı yalnız oxunur. Dəyişikliklər yenidən başlatmadan sonra yadda saxlanılmır.",
   "The users file is read-only. User changes cannot be saved.": "İstifadəçi faylı yalnız oxunur. İstifadəçi dəyişiklikləri yadda saxlanıla bilməz.",
-  "Unsaved changes": "Yadda saxlanmamış dəyişikliklər"
-,
+  "Unsaved changes": "Yadda saxlanmamış dəyişikliklər",
   "Calculate size": "Ölçüsü hesabla",
   "Size: {0}": "Ölçü: {0}",
   "Share": "Paylaş",
@@ -113,5 +112,21 @@
   "This link has expired": "Bu linkin müddəti bitib",
   "This link is not available": "Bu link mövcud deyil",
   "This file is no longer available": "Bu fayl artıq mövcud deyil",
-  "This link expires on {0}": "Bu linkin müddəti {0} tarixində bitir"
+  "This link expires on {0}": "Bu linkin müddəti {0} tarixində bitir",
+  "Authentication code": "Doğrulama kodu",
+  "Please enter the authentication code": "Zəhmət olmasa doğrulama kodunu daxil edin",
+  "Two-factor authentication": "İki faktorlu doğrulama",
+  "Two-factor authentication is enabled": "İki faktorlu doğrulama aktivdir",
+  "Enter your password to turn it off": "Onu söndürmək üçün parolunuzu daxil edin",
+  "Disable": "Söndür",
+  "Enable": "Aktiv et",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Doğrulayıcı tətbiqinizlə QR kodu skan edin və ya bu sirri əl ilə daxil edin",
+  "invalid authentication code": "yanlış doğrulama kodu",
+  "two-factor authentication is not available for this account": "iki faktorlu doğrulama bu hesab üçün əlçatan deyil",
+  "two-factor authentication is already enabled": "iki faktorlu doğrulama artıq aktivdir",
+  "two-factor authentication is not set up": "iki faktorlu doğrulama qurulmayıb",
+  "two-factor authentication is misconfigured": "iki faktorlu doğrulama səhv qurulub",
+  "current password is incorrect": "cari parol yanlışdır",
+  "authentication code is required": "doğrulama kodu tələb olunur",
+  "login expired, sign in again": "girişin vaxtı bitdi, yenidən daxil olun"
 }

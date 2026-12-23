@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Contul de administrator folosește încă parola implicită. Schimb-o acum.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Fișierul de configurare este doar pentru citire. Modificările nu se salvează după o repornire.",
   "The users file is read-only. User changes cannot be saved.": "Fișierul utilizatorilor este doar pentru citire. Modificările utilizatorilor nu pot fi salvate.",
-  "Unsaved changes": "Modificări nesalvate"
-,
+  "Unsaved changes": "Modificări nesalvate",
   "Calculate size": "Calculează dimensiunea",
   "Size: {0}": "Dimensiune: {0}",
   "Share": "Distribuie",
@@ -113,5 +112,21 @@
   "This link has expired": "Acest link a expirat",
   "This link is not available": "Acest link nu este disponibil",
   "This file is no longer available": "Acest fișier nu mai este disponibil",
-  "This link expires on {0}": "Acest link expiră pe {0}"
+  "This link expires on {0}": "Acest link expiră pe {0}",
+  "Authentication code": "Cod de autentificare",
+  "Please enter the authentication code": "Introduceți codul de autentificare",
+  "Two-factor authentication": "Autentificare în doi factori",
+  "Two-factor authentication is enabled": "Autentificarea în doi factori este activată",
+  "Enter your password to turn it off": "Introduceți parola pentru a o dezactiva",
+  "Disable": "Dezactivare",
+  "Enable": "Activare",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Scanați codul QR cu aplicația de autentificare sau introduceți manual această cheie secretă",
+  "invalid authentication code": "cod de autentificare nevalid",
+  "two-factor authentication is not available for this account": "autentificarea în doi factori nu este disponibilă pentru acest cont",
+  "two-factor authentication is already enabled": "autentificarea în doi factori este deja activată",
+  "two-factor authentication is not set up": "autentificarea în doi factori nu este configurată",
+  "two-factor authentication is misconfigured": "autentificarea în doi factori este configurată greșit",
+  "current password is incorrect": "parola actuală este incorectă",
+  "authentication code is required": "este necesar codul de autentificare",
+  "login expired, sign in again": "autentificarea a expirat, conectați-vă din nou"
 }

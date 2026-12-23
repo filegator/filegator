@@ -42,9 +42,13 @@ requests must also send the `X-CSRF-Token` header, whose value is the
 <!-- BEGIN apidoc:auth -->
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/auth/login` | `{"username","password"}` → user |
+| `POST` | `/api/auth/login` | `{"username","password"}` → user, or `mfa_required` with a challenge |
 | `POST` | `/api/auth/logout` | Ends the session |
 | `GET` | `/api/auth/me` | The signed-in user, or `401` |
+| `POST` | `/api/auth/mfa` | `{"challenge","code"}` → user; completes a two-factor login |
+| `POST` | `/api/auth/mfa/disable` | `{"password"}` turns off your own two-factor authentication |
+| `POST` | `/api/auth/mfa/enable` | `{"code"}` confirms the pending secret and activates two-factor authentication |
+| `POST` | `/api/auth/mfa/setup` | Start two-factor enrolment; returns the secret, URI and QR SVG |
 | `POST` | `/api/auth/password` | Change your own password |
 | `GET` | `/api/ping` | Health check |
 <!-- END apidoc:auth -->
@@ -469,6 +473,7 @@ token.
 | `POST` | `/api/admin/users` | Create a user |
 | `POST` | `/api/admin/users/{username}` | Update a user |
 | `POST` | `/api/admin/users/{username}/delete` | Delete a user |
+| `POST` | `/api/admin/users/{username}/mfa/clear` | Clear a user's two-factor authentication |
 | `POST` | `/api/admin/users/{username}/password` | Set a password without knowing the old one |
 <!-- END apidoc:admin -->
 

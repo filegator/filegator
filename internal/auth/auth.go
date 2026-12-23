@@ -66,6 +66,14 @@ var (
 	// ErrUnsupported is returned by providers that cannot perform an
 	// operation, such as user management on a read-only directory.
 	ErrUnsupported = errors.New("auth: operation not supported by this provider")
+	// ErrMFAAlreadyEnabled is returned when a new TOTP secret is offered for
+	// an account that already has one active.
+	ErrMFAAlreadyEnabled = errors.New("auth: two-factor authentication is already enabled")
+	// ErrMFANotSetUp is returned when confirming or using MFA before setup.
+	ErrMFANotSetUp = errors.New("auth: two-factor authentication is not set up")
+	// ErrMFAStepUsed is returned when a TOTP time step has already been
+	// accepted, which stops a captured code from being replayed.
+	ErrMFAStepUsed = errors.New("auth: authentication code already used")
 )
 
 // User is a FileGator account.
@@ -85,6 +93,25 @@ type User struct {
 	// never leaves the server, but it feeds session fingerprints so a
 	// credential change logs the user out.
 	credential string
+	// mfaEnabled and totpSecret mirror the provider's stored two-factor state.
+	// The secret never leaves the server: handlers only use it to verify a
+	// code, and responses are built explicitly without it.
+	mfaEnabled bool
+	totpSecret string
+}
+
+// MFAEnabled reports whether the account requires a TOTP code after its
+// password.
+func (u *User) MFAEnabled() bool { return u.mfaEnabled }
+
+// TOTPSecret returns the account's TOTP secret. It is for the server's code
+// verification only and must never be put in a response or a log line.
+func (u *User) TOTPSecret() string { return u.totpSecret }
+
+// SetMFA records the account's two-factor state for providers building a User.
+func (u *User) SetMFA(secret string, enabled bool) {
+	u.totpSecret = secret
+	u.mfaEnabled = enabled
 }
 
 // Credential returns the provider's opaque credential marker. It is used only

@@ -77,4 +77,5 @@ func (h *Handler) Routes(rt *router.Router) {
 	rt.Post("/api/admin/users/{username}", h.adminOnly(h.UpdateUser))
 	rt.Post("/api/admin/users/{username}/delete", h.adminOnly(h.DeleteUser))
 	rt.Post("/api/admin/users/{username}/password", h.adminOnly(h.SetPassword))
+	rt.Post("/api/admin/users/{username}/mfa/clear", h.adminOnly(h.ClearMFA))
 }

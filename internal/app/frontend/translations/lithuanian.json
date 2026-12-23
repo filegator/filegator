@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Administratoriaus paskyra vis dar naudoja numatytąjį slaptažodį. Pakeiskite jį dabar.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Konfigūracijos failas skirtas tik skaitymui. Pakeitimai neišsaugomi po paleidimo iš naujo.",
   "The users file is read-only. User changes cannot be saved.": "Vartotojų failas skirtas tik skaitymui. Vartotojų pakeitimų išsaugoti negalima.",
-  "Unsaved changes": "Neišsaugoti pakeitimai"
-,
+  "Unsaved changes": "Neišsaugoti pakeitimai",
   "Calculate size": "Apskaičiuoti dydį",
   "Size: {0}": "Dydis: {0}",
   "Share": "Bendrinti",
@@ -113,5 +112,21 @@
   "This link has expired": "Šios nuorodos galiojimas baigėsi",
   "This link is not available": "Ši nuoroda nepasiekiama",
   "This file is no longer available": "Šis failas nebepasiekiamas",
-  "This link expires on {0}": "Šios nuorodos galiojimas baigsis {0}"
+  "This link expires on {0}": "Šios nuorodos galiojimas baigsis {0}",
+  "Authentication code": "Autentifikavimo kodas",
+  "Please enter the authentication code": "Įveskite autentifikavimo kodą",
+  "Two-factor authentication": "Dviejų veiksnių autentifikavimas",
+  "Two-factor authentication is enabled": "Dviejų veiksnių autentifikavimas įjungtas",
+  "Enter your password to turn it off": "Norėdami jį išjungti, įveskite slaptažodį",
+  "Disable": "Išjungti",
+  "Enable": "Įjungti",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Nuskaitykite QR kodą autentifikavimo programa arba įveskite šį slaptą raktą ranka",
+  "invalid authentication code": "neteisingas autentifikavimo kodas",
+  "two-factor authentication is not available for this account": "dviejų veiksnių autentifikavimas šiai paskyrai nepasiekiamas",
+  "two-factor authentication is already enabled": "dviejų veiksnių autentifikavimas jau įjungtas",
+  "two-factor authentication is not set up": "dviejų veiksnių autentifikavimas nenustatytas",
+  "two-factor authentication is misconfigured": "dviejų veiksnių autentifikavimas sukonfigūruotas neteisingai",
+  "current password is incorrect": "dabartinis slaptažodis neteisingas",
+  "authentication code is required": "reikalingas autentifikavimo kodas",
+  "login expired, sign in again": "prisijungimas baigėsi, prisijunkite iš naujo"
 }

@@ -145,6 +145,40 @@ readable and refuses to start with a message pointing at that page.
 The DSN is write-only: the API never returns it, and an empty value in the admin
 form keeps the stored one.
 
+## Two-factor authentication
+
+Time-based one-time passwords (TOTP) add a six-digit code from an authenticator
+app after the password, for the **users file provider only**. LDAP and SQL
+accounts have no place to store a secret, so the capability stays off for them
+and the controls are hidden. Enrolment is self-service in the account menu;
+administrators can clear a user's second factor from **Admin → Users** and an
+operator with shell access can clear it with:
+
+```
+filegator -reset-admin-mfa alice
+```
+
+There are no recovery codes: a lost authenticator is
+recovered by an administrator or the CLI, both of which end every session of
+that account. Changing the password does not remove MFA.
+
+The feature is **off by default**. **Admin → Auth** has one three-way
+setting under the users file provider, `mfa.policy`: `"disabled"`, `"admins"` (administrators only) or
+`"users"` (administrators and ordinary users). While a policy is active,
+password logins for accounts that have enrolled stop at a signed, five-minute
+challenge and return no session cookie until the code verifies; accounts that
+have not enrolled keep the ordinary login. Turning the policy off stops
+requiring codes and hides setup without deleting secrets, and turning it back on
+applies existing enrolments again. Codes are accepted one step either side of
+the server clock and a time step can be used once, which prevents replaying a
+captured code. SSO hand-offs are not password logins and do not ask for a code.
+
+The secret lives in `users.json` in clear, protected by the file's `0600` mode
+like the password hash: treat a copy of that file as a credential. A version of
+FileGator older than this feature ignores the extra fields on read and drops
+them on its next write, so do not point an older binary at an enrolled users
+file.
+
 ## Choosing one
 
 | | Users file | LDAP | MySQL / Postgres |

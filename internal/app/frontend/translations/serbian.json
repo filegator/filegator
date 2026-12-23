@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Администраторски налог још користи подразумевану лозинку. Промените је сада.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Датотека конфигурације је само за читање. Промене се не чувају након поновног покретања.",
   "The users file is read-only. User changes cannot be saved.": "Датотека корисника је само за читање. Промене корисника не могу се сачувати.",
-  "Unsaved changes": "Несачуване промене"
-,
+  "Unsaved changes": "Несачуване промене",
   "Calculate size": "Израчунај величину",
   "Size: {0}": "Величина: {0}",
   "Share": "Подели",
@@ -113,5 +112,21 @@
   "This link has expired": "Овај линк је истекао",
   "This link is not available": "Овај линк није доступан",
   "This file is no longer available": "Ова датотека више није доступна",
-  "This link expires on {0}": "Овај линк истиче {0}"
+  "This link expires on {0}": "Овај линк истиче {0}",
+  "Authentication code": "Код за потврду",
+  "Please enter the authentication code": "Унесите код за потврду",
+  "Two-factor authentication": "Двофакторска аутентификација",
+  "Two-factor authentication is enabled": "Двофакторска аутентификација је укључена",
+  "Enter your password to turn it off": "Унесите лозинку да бисте је искључили",
+  "Disable": "Искључи",
+  "Enable": "Укључи",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Скенирајте QR код апликацијом за аутентификацију или ручно унесите ову тајну",
+  "invalid authentication code": "неважећи код за потврду",
+  "two-factor authentication is not available for this account": "двофакторска аутентификација није доступна за овај налог",
+  "two-factor authentication is already enabled": "двофакторска аутентификација је већ укључена",
+  "two-factor authentication is not set up": "двофакторска аутентификација није подешена",
+  "two-factor authentication is misconfigured": "двофакторска аутентификација је погрешно подешена",
+  "current password is incorrect": "тренутна лозинка је нетачна",
+  "authentication code is required": "потребан је код за потврду",
+  "login expired, sign in again": "пријава је истекла, пријавите се поново"
 }

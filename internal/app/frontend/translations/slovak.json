@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Účet správcu stále používa predvolené heslo. Zmeňte ho teraz.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Konfiguračný súbor je len na čítanie. Zmeny sa po reštarte neuložia.",
   "The users file is read-only. User changes cannot be saved.": "Súbor používateľov je len na čítanie. Zmeny používateľov nemožno uložiť.",
-  "Unsaved changes": "Neuložené zmeny"
-,
+  "Unsaved changes": "Neuložené zmeny",
   "Calculate size": "Vypočítať veľkosť",
   "Size: {0}": "Veľkosť: {0}",
   "Share": "Zdieľať",
@@ -113,5 +112,21 @@
   "This link has expired": "Platnosť odkazu vypršala",
   "This link is not available": "Tento odkaz nie je dostupný",
   "This file is no longer available": "Tento súbor už nie je dostupný",
-  "This link expires on {0}": "Platnosť odkazu vyprší {0}"
+  "This link expires on {0}": "Platnosť odkazu vyprší {0}",
+  "Authentication code": "Overovací kód",
+  "Please enter the authentication code": "Zadajte overovací kód",
+  "Two-factor authentication": "Dvojfaktorové overenie",
+  "Two-factor authentication is enabled": "Dvojfaktorové overenie je zapnuté",
+  "Enter your password to turn it off": "Na jeho vypnutie zadajte svoje heslo",
+  "Disable": "Vypnúť",
+  "Enable": "Zapnúť",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Naskenujte QR kód aplikáciou na overovanie alebo tento tajný kľúč zadajte ručne",
+  "invalid authentication code": "neplatný overovací kód",
+  "two-factor authentication is not available for this account": "dvojfaktorové overenie nie je pre tento účet dostupné",
+  "two-factor authentication is already enabled": "dvojfaktorové overenie je už zapnuté",
+  "two-factor authentication is not set up": "dvojfaktorové overenie nie je nastavené",
+  "two-factor authentication is misconfigured": "dvojfaktorové overenie je nesprávne nastavené",
+  "current password is incorrect": "súčasné heslo je nesprávne",
+  "authentication code is required": "vyžaduje sa overovací kód",
+  "login expired, sign in again": "prihlásenie vypršalo, prihláste sa znova"
 }

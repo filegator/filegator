@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Администраторският профил все още използва паролата по подразбиране. Сменете я сега.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Конфигурационният файл е само за четене. Промените не се запазват след рестарт.",
   "The users file is read-only. User changes cannot be saved.": "Файлът с потребители е само за четене. Промените на потребители не могат да бъдат запазени.",
-  "Unsaved changes": "Незапазени промени"
-,
+  "Unsaved changes": "Незапазени промени",
   "Calculate size": "Изчисли размера",
   "Size: {0}": "Размер: {0}",
   "Share": "Споделяне",
@@ -113,5 +112,21 @@
   "This link has expired": "Връзката е изтекла",
   "This link is not available": "Тази връзка не е налична",
   "This file is no longer available": "Този файл вече не е наличен",
-  "This link expires on {0}": "Връзката изтича на {0}"
+  "This link expires on {0}": "Връзката изтича на {0}",
+  "Authentication code": "Код за удостоверяване",
+  "Please enter the authentication code": "Моля, въведете кода за удостоверяване",
+  "Two-factor authentication": "Двуфакторно удостоверяване",
+  "Two-factor authentication is enabled": "Двуфакторното удостоверяване е включено",
+  "Enter your password to turn it off": "Въведете паролата си, за да го изключите",
+  "Disable": "Изключване",
+  "Enable": "Включване",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Сканирайте QR кода с приложението си за удостоверяване или въведете тази тайна ръчно",
+  "invalid authentication code": "невалиден код за удостоверяване",
+  "two-factor authentication is not available for this account": "двуфакторното удостоверяване не е налично за този профил",
+  "two-factor authentication is already enabled": "двуфакторното удостоверяване вече е включено",
+  "two-factor authentication is not set up": "двуфакторното удостоверяване не е настроено",
+  "two-factor authentication is misconfigured": "двуфакторното удостоверяване е неправилно настроено",
+  "current password is incorrect": "текущата парола е грешна",
+  "authentication code is required": "изисква се код за удостоверяване",
+  "login expired, sign in again": "сесията за вход изтече, влезте отново"
 }

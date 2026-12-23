@@ -315,6 +315,45 @@ type SSO struct {
 	Applications []SSOApplication `json:"applications"`
 }
 
+// MFAPolicy selects who may enrol in TOTP two-factor authentication. The
+// zero value and the default are "disabled": the feature is off until an
+// administrator turns it on, and existing logins behave exactly as before.
+type MFAPolicy string
+
+// MFA policies. "users" means administrators and ordinary users.
+const (
+	MFAPolicyDisabled MFAPolicy = "disabled"
+	MFAPolicyAdmins   MFAPolicy = "admins"
+	MFAPolicyUsers    MFAPolicy = "users"
+)
+
+// ValidMFAPolicy reports whether p is one of the known policies.
+func ValidMFAPolicy(p MFAPolicy) bool {
+	switch p {
+	case MFAPolicyDisabled, MFAPolicyAdmins, MFAPolicyUsers:
+		return true
+	}
+	return false
+}
+
+// MFA configures TOTP two-factor authentication. Policy is the only switch:
+// "disabled" neither requires nor offers a second factor, "admins" restricts
+// enrolment to administrators, and "users" lets every non-guest account enrol.
+// Codes are required at password login only while a policy other than
+// "disabled" is in force, so turning it off removes the hurdle without
+// destroying stored secrets; turning it back on applies them again.
+type MFA struct {
+	Policy MFAPolicy `json:"policy"`
+}
+
+// ValidateMFA checks the two-factor policy.
+func ValidateMFA(m MFA) error {
+	if !ValidMFAPolicy(m.Policy) {
+		return fmt.Errorf("config: mfa.policy %q must be disabled, admins or users", m.Policy)
+	}
+	return nil
+}
+
 // Sharing configures zero-state share links.
 //
 // A link is a token sealed with Key; nothing about it is stored on the server.
@@ -387,6 +426,7 @@ type Config struct {
 	Logging         Logging  `json:"logging"`
 	SSO             SSO      `json:"sso"`
 	Sharing         Sharing  `json:"sharing"`
+	MFA             MFA      `json:"mfa"`
 }
 
 // The logo defaults point at the artwork embedded in the binary, not at the
@@ -462,6 +502,10 @@ func Default() *Config {
 			Lifetime:   DefaultSharingLifetime,
 			Key:        "",
 		},
+		// Two-factor authentication is off until an administrator enables it
+		// for administrators or for everyone: requiring it by default would
+		// change the login every existing installation uses.
+		MFA: MFA{Policy: MFAPolicyDisabled},
 		Logging: Logging{
 			Enabled: true,
 			File:    "-",
@@ -727,6 +771,9 @@ func (c *Config) Validate() error {
 		return err
 	}
 	if _, err := c.SharingKeyBytes(); err != nil {
+		return err
+	}
+	if err := ValidateMFA(c.MFA); err != nil {
 		return err
 	}
 	switch c.Logging.Level {

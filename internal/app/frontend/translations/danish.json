@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Administratorkontoen bruger stadig standardadgangskoden. Skift den nu.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Konfigurationsfilen er skrivebeskyttet. Ændringer gemmes ikke efter en genstart.",
   "The users file is read-only. User changes cannot be saved.": "Brugerfilen er skrivebeskyttet. Brugerændringer kan ikke gemmes.",
-  "Unsaved changes": "Ugemte ændringer"
-,
+  "Unsaved changes": "Ugemte ændringer",
   "Calculate size": "Beregn størrelse",
   "Size: {0}": "Størrelse: {0}",
   "Share": "Del",
@@ -113,5 +112,21 @@
   "This link has expired": "Dette link er udløbet",
   "This link is not available": "Dette link er ikke tilgængeligt",
   "This file is no longer available": "Denne fil er ikke længere tilgængelig",
-  "This link expires on {0}": "Dette link udløber den {0}"
+  "This link expires on {0}": "Dette link udløber den {0}",
+  "Authentication code": "Godkendelseskode",
+  "Please enter the authentication code": "Indtast venligst godkendelseskoden",
+  "Two-factor authentication": "Totrinsgodkendelse",
+  "Two-factor authentication is enabled": "Totrinsgodkendelse er aktiveret",
+  "Enter your password to turn it off": "Indtast din adgangskode for at slå det fra",
+  "Disable": "Deaktiver",
+  "Enable": "Aktivér",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Scan QR-koden med din autentificeringsapp, eller indtast denne hemmelighed manuelt",
+  "invalid authentication code": "ugyldig godkendelseskode",
+  "two-factor authentication is not available for this account": "totrinsgodkendelse er ikke tilgængelig for denne konto",
+  "two-factor authentication is already enabled": "totrinsgodkendelse er allerede aktiveret",
+  "two-factor authentication is not set up": "totrinsgodkendelse er ikke opsat",
+  "two-factor authentication is misconfigured": "totrinsgodkendelse er forkert konfigureret",
+  "current password is incorrect": "den nuværende adgangskode er forkert",
+  "authentication code is required": "godkendelseskode kræves",
+  "login expired, sign in again": "login er udløbet, log ind igen"
 }

@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "Konto administratora nadal używa domyślnego hasła. Zmień je teraz.",
   "The configuration file is read-only. Changes are not saved after a restart.": "Plik konfiguracyjny jest tylko do odczytu. Zmiany nie zostaną zapisane po ponownym uruchomieniu.",
   "The users file is read-only. User changes cannot be saved.": "Plik użytkowników jest tylko do odczytu. Zmiany użytkowników nie mogą zostać zapisane.",
-  "Unsaved changes": "Niezapisane zmiany"
-,
+  "Unsaved changes": "Niezapisane zmiany",
   "Calculate size": "Oblicz rozmiar",
   "Size: {0}": "Rozmiar: {0}",
   "Share": "Udostępnij",
@@ -113,5 +112,21 @@
   "This link has expired": "Ten link wygasł",
   "This link is not available": "Ten link jest niedostępny",
   "This file is no longer available": "Ten plik nie jest już dostępny",
-  "This link expires on {0}": "Ten link wygasa {0}"
+  "This link expires on {0}": "Ten link wygasa {0}",
+  "Authentication code": "Kod uwierzytelniający",
+  "Please enter the authentication code": "Wprowadź kod uwierzytelniający",
+  "Two-factor authentication": "Uwierzytelnianie dwuskładnikowe",
+  "Two-factor authentication is enabled": "Uwierzytelnianie dwuskładnikowe jest włączone",
+  "Enter your password to turn it off": "Wprowadź hasło, aby je wyłączyć",
+  "Disable": "Wyłącz",
+  "Enable": "Włącz",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Zeskanuj kod QR aplikacją uwierzytelniającą lub wprowadź ten sekret ręcznie",
+  "invalid authentication code": "nieprawidłowy kod uwierzytelniający",
+  "two-factor authentication is not available for this account": "uwierzytelnianie dwuskładnikowe nie jest dostępne dla tego konta",
+  "two-factor authentication is already enabled": "uwierzytelnianie dwuskładnikowe jest już włączone",
+  "two-factor authentication is not set up": "uwierzytelnianie dwuskładnikowe nie jest skonfigurowane",
+  "two-factor authentication is misconfigured": "uwierzytelnianie dwuskładnikowe jest błędnie skonfigurowane",
+  "current password is incorrect": "bieżące hasło jest nieprawidłowe",
+  "authentication code is required": "wymagany jest kod uwierzytelniający",
+  "login expired, sign in again": "sesja logowania wygasła, zaloguj się ponownie"
 }

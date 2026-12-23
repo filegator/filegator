@@ -13,7 +13,7 @@ import { createUserMenu, userMenuItems } from "./modules/user_menu.js";
 import { createAdmin } from "./views/admin.js";
 import { createBrowser } from "./views/browser.js";
 import { createLogin } from "./views/login.js";
-import { openChangePassword } from "./views/profile.js";
+import { openChangePassword, openTwoFactor } from "./views/profile.js";
 import { createShareView } from "./views/share.js";
 
 let login;
@@ -238,6 +238,29 @@ async function main() {
   }
 
   /**
+   * Reports whether the account-menu item for two-factor authentication is
+   * offered. The provider must store secrets, the administrator's policy must
+   * cover this account, and an account that already enrolled can always open
+   * the dialog to turn it off even if the policy later narrowed.
+   */
+  function canMFA() {
+    if (capabilities.auth_mfa === false || !currentUser || currentUser.guest) {
+      return false;
+    }
+    if (currentUser.mfa_enabled) {
+      return true;
+    }
+    const policy = capabilities.mfa_policy || "disabled";
+    if (policy === "disabled") {
+      return false;
+    }
+    if (policy === "admins") {
+      return currentUser.role === "admin";
+    }
+    return policy === "users";
+  }
+
+  /**
    * Reports whether the signed-in user may log out.
    *
    * With SSO the identity provider keeps the session, so a local logout only
@@ -359,6 +382,7 @@ async function main() {
       userMenuItems({
         user: currentUser,
         canChangePassword: canChangePassword(),
+        canMFA: canMFA(),
         canLogout: canLogout(),
         canPickLanguage: canPickLanguage(),
         theme: theme.get(),
@@ -381,6 +405,19 @@ async function main() {
           // The session cookie was reissued; refresh the notice bar so the
           // default-password warning disappears immediately.
           notices.refresh();
+        }
+        return;
+      }
+      if (id === "mfa") {
+        if (!canMFA()) {
+          return;
+        }
+        const updated = await openTwoFactor(currentUser);
+        if (updated) {
+          // Enabling or disabling changes the session fingerprint: the server
+          // reissued this browser's cookie, so update the held user.
+          currentUser = updated;
+          browser.setUser(updated);
         }
         return;
       }

@@ -42,11 +42,26 @@ export function createLogin({ onSuccess, onLanguageChange }) {
   const form = el("login-form");
   const username = el("login-username");
   const password = el("login-password");
+  const code = el("login-code");
+  const usernameField = el("login-username-field");
+  const passwordField = el("login-password-field");
+  const codeField = el("login-code-field");
   const error = el("login-error");
   const submit = el("login-submit");
   const langButton = el("login-language");
   // Set from /api/config; empty means the form is shown as usual.
   let config = {};
+  // Signed challenge from the password step while waiting for the second
+  // factor. Empty in the ordinary username-and-password state.
+  let challenge = "";
+
+  function setStep(waiting) {
+    challenge = waiting ? challenge : "";
+    setVisible(usernameField, !waiting);
+    setVisible(passwordField, !waiting);
+    setVisible(codeField, waiting);
+    submit.textContent = t(waiting ? "Confirm" : "Login");
+  }
 
   /** Shows the language link only when there is a choice to make. */
   function renderLanguage() {
@@ -76,9 +91,17 @@ export function createLogin({ onSuccess, onLanguageChange }) {
     event.preventDefault();
     clearError();
 
+    const waiting = Boolean(challenge);
     const name = username.value.trim();
     const pass = password.value;
-    if (!name || !pass) {
+    const oneTime = code.value.trim();
+    if (waiting) {
+      if (!oneTime) {
+        showError("Please enter the authentication code");
+        code.focus();
+        return;
+      }
+    } else if (!name || !pass) {
       showError("Please enter username and password");
       return;
     }
@@ -86,16 +109,35 @@ export function createLogin({ onSuccess, onLanguageChange }) {
     submit.disabled = true;
     submit.textContent = t("Signing in");
     try {
-      const user = await api.login(name, pass);
+      const result = waiting
+        ? await api.verifyMfa(challenge, oneTime)
+        : await api.login(name, pass);
+      if (!waiting && result && result.mfa_required) {
+        // Keep the signed challenge in memory only; the password is cleared
+        // and the username is no longer editable until the flow finishes.
+        challenge = result.challenge;
+        password.value = "";
+        code.value = "";
+        setStep(true);
+        code.focus();
+        return;
+      }
       password.value = "";
-      onSuccess(user);
+      code.value = "";
+      setStep(false);
+      onSuccess(result);
     } catch (err) {
       showError(err instanceof ApiError ? err.message : "Unknown error");
-      password.value = "";
-      password.focus();
+      if (waiting) {
+        code.value = "";
+        code.focus();
+      } else {
+        password.value = "";
+        password.focus();
+      }
     } finally {
       submit.disabled = false;
-      submit.textContent = t("Login");
+      submit.textContent = t(challenge ? "Confirm" : "Login");
     }
   });
 
@@ -103,7 +145,8 @@ export function createLogin({ onSuccess, onLanguageChange }) {
   function render() {
     el("label-username").textContent = t("Username");
     el("label-password").textContent = t("Password");
-    submit.textContent = t("Login");
+    el("label-code").textContent = t("Authentication code");
+    submit.textContent = t(challenge ? "Verify" : "Login");
     el("login-language-label").textContent = t("Language");
     renderLanguage();
     if (error.dataset.key) {
@@ -127,6 +170,11 @@ export function createLogin({ onSuccess, onLanguageChange }) {
         window.location.assign(target);
         return;
       }
+      // A fresh visit starts with the credentials step, never a stale
+      // second-factor challenge from an earlier attempt.
+      setStep(false);
+      code.value = "";
+      clearError();
       render();
       view.classList.remove("hidden");
       username.focus();

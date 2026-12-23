@@ -102,8 +102,7 @@
   "The admin account still uses the default password. Change it now.": "The admin account still uses the default password. Change it now.",
   "The configuration file is read-only. Changes are not saved after a restart.": "The configuration file is read-only. Changes are not saved after a restart.",
   "The users file is read-only. User changes cannot be saved.": "The users file is read-only. User changes cannot be saved.",
-  "Unsaved changes": "Unsaved changes"
-,
+  "Unsaved changes": "Unsaved changes",
   "Calculate size": "Calculate size",
   "Size: {0}": "Size: {0}",
   "Share": "Share",
@@ -113,5 +112,21 @@
   "This link has expired": "This link has expired",
   "This link is not available": "This link is not available",
   "This file is no longer available": "This file is no longer available",
-  "This link expires on {0}": "This link expires on {0}"
+  "This link expires on {0}": "This link expires on {0}",
+  "Authentication code": "Authentication code",
+  "Please enter the authentication code": "Please enter the authentication code",
+  "Two-factor authentication": "Two-factor authentication",
+  "Two-factor authentication is enabled": "Two-factor authentication is enabled",
+  "Enter your password to turn it off": "Enter your password to turn it off",
+  "Disable": "Disable",
+  "Enable": "Enable",
+  "Scan the QR code with your authenticator app, or enter this secret manually": "Scan the QR code with your authenticator app, or enter this secret manually",
+  "invalid authentication code": "invalid authentication code",
+  "two-factor authentication is not available for this account": "two-factor authentication is not available for this account",
+  "two-factor authentication is already enabled": "two-factor authentication is already enabled",
+  "two-factor authentication is not set up": "two-factor authentication is not set up",
+  "two-factor authentication is misconfigured": "two-factor authentication is misconfigured",
+  "current password is incorrect": "current password is incorrect",
+  "authentication code is required": "authentication code is required",
+  "login expired, sign in again": "login expired, sign in again"
 }
