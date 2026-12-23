@@ -51,6 +51,8 @@ on your own server.
 
 ## Operating it
 
+- [Security hardening and limits]({{< ref "security.md" >}}) — the business
+  deployment checklist, and what FileGator does not provide
 - [Event log]({{< ref "logging.md" >}}) — sign-ins, changes and refusals, in
   JSON Lines
 - [HTTP API]({{< ref "api.md" >}}) — the JSON endpoints

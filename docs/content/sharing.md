@@ -92,8 +92,9 @@ until it expires. Pass it the way you would pass the file.
 
 - Links are AES-256-GCM encrypted with the sharing key. The path and the login
   name are not readable from the URL, browser history or proxy logs.
-- The token is never written to the event log; access entries identify the link
-  by an opaque id and the owner's account, not by the URL.
+- The token is never written to the event log — including IP-blocked requests,
+  where both `/s/` and `/api/share/` paths are redacted; access entries identify
+  the link by an opaque id and the owner's account, not by the URL.
 - The landing page is served with `no-store`, `noindex` and `no-referrer`.
 - A link is bound to the storage backend that created it. Changing the storage
   root or backend makes old links answer `404` instead of resolving a

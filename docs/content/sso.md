@@ -27,11 +27,18 @@ The signed URL is a **ticket**, not a session:
 
 | | Lifetime |
 |---|---|
-| Ticket (`/auth/sso?...`) | 60 seconds, **single use** |
+| Ticket (`/auth/sso?...`) | Until its signed `exp`; the helper defaults to 60 seconds |
 | Session it creates | `security.session_ttl`, **8 hours** by default |
 
-Once exchanged, the ticket is spent. Replaying it returns `403` and issues
-nothing, so a URL leaked through browser history or a proxy log is worthless.
+Once exchanged, the ticket is spent in the running process and replaying it
+there returns `403` and issues nothing. The spent-nonce cache is **in memory and
+per process**, however: a restart clears it and parallel replicas do not share
+it, so a captured ticket can be replayed within its signed lifetime after a
+restart or against another replica. The server also does **not** cap the signed
+`exp` at the application's configured `expiry`; the linking application chooses
+`exp` (the helper below uses 60 seconds). Keep the ticket short and run a single
+instance when relying on single-use behavior; a persistent shared nonce store is
+not implemented yet.
 
 ## Configure an application
 
@@ -63,8 +70,8 @@ characters.
 | `mode` | `existing`, `policy` or `create` — see below. Required |
 | `home` | Home template; `%s` becomes the username. **Required** for `policy` and `create`; ignored by `existing`, which uses the account's own home |
 | `permissions` | Granted in `policy`, and to accounts made by `create`. Ignored by `existing` |
-| `admin_usernames` | Administrators **inside this application's sessions only**. Empty is normal |
-| `expiry` | Ticket lifetime in seconds, `0`–`3600`. **`0` means the default of 60**, not "no expiry" |
+| `admin_usernames` | Administrators **inside this application's sessions only**. Empty is normal. A promoted administrator is a full FileGator administrator — see below |
+| `expiry` | Advertised ticket lifetime in seconds, `0`–`3600` (`0` means the default of 60). **Not enforced as a cap on a signed `exp`**; the linking application controls `exp` |
 
 A configuration that fails any of these checks stops startup with the
 application's name and the reason, rather than failing at the first handoff.
@@ -180,10 +187,13 @@ url = f"https://files.example.com/auth/sso?user=alice&app=panel&exp={exp}&nonce=
 
 ## Rules the implementation enforces
 
-- **Single use.** A nonce is remembered until the ticket expires; a second use
-  is refused.
-- **Short-lived.** Past `exp` the ticket is refused. Extending `exp` breaks the
-  signature, so a link cannot be made to last longer.
+- **Single use within one process.** A nonce is remembered in memory until the
+  ticket expires; a second use in the same running process is refused. A
+  restart or another replica can accept the same ticket again within its
+  lifetime.
+- **Short-lived by convention.** A past `exp` is refused, and editing `exp`
+  breaks the signature, but the trusted signing application can set any future
+  `exp`; FileGator does not cap it at the configured `expiry`.
 - **One reading.** `app` and `nonce` cannot contain `|`, so a signature made
   for one set of fields does not verify for another.
 - **Constant-time comparison**, so a signature cannot be guessed byte by byte.
@@ -205,8 +215,12 @@ A normal FileGator login is unaffected. A promoted stored account keeps the
 account's session fingerprint, so editing or deleting the account still ends its
 session.
 
-Leave the list empty unless you mean it: an application that can grant
-administrator can also change storage settings.
+Leave the list empty unless you mean it. A promoted administrator session is a
+**full FileGator administrator**: it can create permanent administrator
+accounts, set other users' passwords, and change authentication, storage and
+security settings. An application that can grant administrator therefore
+delegates full administration to itself for those names; `admin_usernames` is
+not a limited-admin or containment boundary.
 
 ## What a session created this way can do
 

@@ -333,10 +333,16 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// headers here as well.
 	if !a.api.IPFilter.Allow(r) {
 		// A share URL contains a working credential, so the path must not be
-		// copied into the log even when the request is refused.
+		// copied into the log even when the request is refused. Both the
+		// landing/download path and the public metadata endpoint carry the
+		// token in the path.
 		loggedPath := r.URL.Path
-		if prefix := a.router.BasePath() + "/s/"; strings.HasPrefix(loggedPath, prefix) {
-			loggedPath = a.router.BasePath() + "/s/[redacted]"
+		base := a.router.BasePath()
+		for _, prefix := range []string{"/s/", "/api/share/"} {
+			if strings.HasPrefix(loggedPath, base+prefix) {
+				loggedPath = base + prefix + "[redacted]"
+				break
+			}
 		}
 		fields := logger.RequestFields(r)
 		fields["path"] = loggedPath

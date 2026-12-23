@@ -60,29 +60,42 @@ func TestSharingKeyIsGeneratedOnStart(t *testing.T) {
 }
 
 // A share URL is a credential, so the IP-block log must not record it even
-// though the request is refused before any handler runs.
+// though the request is refused before any handler runs. Both the public
+// landing/download path and the metadata endpoint carry the token in the path.
 func TestBlockedSharePathIsRedacted(t *testing.T) {
-	logPath := filepath.Join(t.TempDir(), "app.log")
-	a := newAppWithConfig(t, "", func(c *config.Config) {
-		c.Security.IPDenylist = []string{"192.0.2.1"}
-		c.Logging.Enabled = true
-		c.Logging.File = logPath
-	})
+	cases := []struct {
+		path     string
+		redacted string
+	}{
+		{"/s/secret-token", "/s/[redacted]"},
+		{"/s/secret-token/download", "/s/[redacted]"},
+		{"/api/share/secret-token", "/api/share/[redacted]"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.path, func(t *testing.T) {
+			logPath := filepath.Join(t.TempDir(), "app.log")
+			a := newAppWithConfig(t, "", func(c *config.Config) {
+				c.Security.IPDenylist = []string{"192.0.2.1"}
+				c.Logging.Enabled = true
+				c.Logging.File = logPath
+			})
 
-	rec := httptest.NewRecorder()
-	a.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/s/secret-token", nil))
-	if rec.Code != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", rec.Code)
-	}
+			rec := httptest.NewRecorder()
+			a.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tc.path, nil))
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want 403", rec.Code)
+			}
 
-	data, err := os.ReadFile(logPath)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if strings.Contains(string(data), "secret-token") {
-		t.Fatalf("the blocked share token reached the log: %s", data)
-	}
-	if !strings.Contains(string(data), "/s/[redacted]") {
-		t.Errorf("the log does not show a redacted share path: %s", data)
+			data, err := os.ReadFile(logPath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(string(data), "secret-token") {
+				t.Fatalf("the blocked share token reached the log: %s", data)
+			}
+			if !strings.Contains(string(data), tc.redacted) {
+				t.Errorf("the log does not show a redacted share path: %s", data)
+			}
+		})
 	}
 }
