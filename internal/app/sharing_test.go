@@ -96,6 +96,12 @@ func TestBlockedSharePathIsRedacted(t *testing.T) {
 			if !strings.Contains(string(data), tc.redacted) {
 				t.Errorf("the log does not show a redacted share path: %s", data)
 			}
+			if got := rec.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+				t.Errorf("blocked response X-Content-Type-Options = %q, want nosniff", got)
+			}
+			if got := rec.Header().Get("X-Frame-Options"); got != "SAMEORIGIN" {
+				t.Errorf("blocked response X-Frame-Options = %q, want SAMEORIGIN", got)
+			}
 		})
 	}
 }

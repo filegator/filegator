@@ -63,6 +63,18 @@ func findEvent(records []map[string]any, name string) map[string]any {
 	return nil
 }
 
+func TestGetAuthDoesNotLogABackendChange(t *testing.T) {
+	e, path := logEnv(t)
+
+	rec := e.req(http.MethodGet, "/api/admin/auth", "")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status %d body %s", rec.Code, rec.Body)
+	}
+	if findEvent(events(t, path), logger.EventAdminAuthChanged) != nil {
+		t.Fatal("reading the auth settings was logged as an authentication backend change")
+	}
+}
+
 func TestLogsUserCreation(t *testing.T) {
 	e, path := logEnv(t)
 

@@ -47,15 +47,11 @@ func (s *Server) CurrentUser(r *http.Request) (*auth.User, error) {
 // address and the request path. It keeps every handler's logging call to one
 // line and guarantees the user is always present.
 func (s *Server) logEvent(r *http.Request, u *auth.User, event, message string, fields logger.Fields) {
-	// The handler's own fields come first so the request context cannot
-	// overwrite them, and none of the caller's data is lost: an earlier
-	// version replaced the whole map with the request fields, which silently
-	// dropped the target of every admin event.
-	merged := make(logger.Fields, len(fields)+4)
+	// Request context goes in first so the handler's own fields can override
+	// it (for example a share's target path rather than the endpoint URL);
+	// otherwise a handler field named path/ip/method would be silently lost.
+	merged := logger.RequestFields(r)
 	for key, value := range fields {
-		merged[key] = value
-	}
-	for key, value := range logger.RequestFields(r) {
 		merged[key] = value
 	}
 	if u != nil {

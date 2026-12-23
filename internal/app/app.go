@@ -331,6 +331,13 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// application, not to the router: assets are served before the router runs,
 	// so a blocked address must be refused and every response must carry the
 	// headers here as well.
+	// Apply response headers before the IP filter so a blocked response still
+	// carries the security headers (nosniff, frame policy, and so on).
+	for name, value := range a.responseHeaders() {
+		if value != "" {
+			w.Header().Set(name, value)
+		}
+	}
 	if !a.api.IPFilter.Allow(r) {
 		// A share URL contains a working credential, so the path must not be
 		// copied into the log even when the request is refused. Both the
@@ -349,11 +356,6 @@ func (a *App) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		a.api.Log.Warn(logger.EventIPBlocked, "blocked by the IP allow/deny lists", fields)
 		http.Error(w, http.StatusText(http.StatusForbidden), http.StatusForbidden)
 		return
-	}
-	for name, value := range a.responseHeaders() {
-		if value != "" {
-			w.Header().Set(name, value)
-		}
 	}
 	a.serveHTTP(w, r)
 }

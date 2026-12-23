@@ -46,7 +46,13 @@ func (s *Sessions) CurrentUser(r *http.Request) (*auth.User, error) {
 		}
 		u, findErr := s.Store.Find(sess.Username)
 		if findErr != nil {
-			return s.guest("not logged in")
+			if errors.Is(findErr, auth.ErrUserNotFound) {
+				return s.guest("not logged in")
+			}
+			// A provider outage is not an anonymous visit: falling back to the
+			// guest here would silently change the caller's identity and home.
+			return nil, Errorf(http.StatusServiceUnavailable, CodeInternal,
+				"authentication service unavailable")
 		}
 		if s.Store.SessionFingerprint(u) != sess.Fingerprint {
 			// An expired session is not a guest visit: the user was logged in

@@ -309,6 +309,34 @@ func TestLogsPasswordChange(t *testing.T) {
 	}
 }
 
+func TestLogEventHandlerFieldsWinOverRequestFields(t *testing.T) {
+	e, path := logEnv(t)
+	r := httptest.NewRequest(http.MethodPost, "/api/shares", nil)
+	r.RemoteAddr = "127.0.0.1:12345"
+
+	e.srv.logEvent(r, &auth.User{Username: "alice"}, "test.event", "message", logger.Fields{
+		"path": "/alice/docs/report.txt",
+		"ip":   "handler-ip",
+	})
+
+	record := findEvent(events(t, path), "test.event")
+	if record == nil {
+		t.Fatal("test event was not logged")
+	}
+	if record["path"] != "/alice/docs/report.txt" {
+		t.Errorf("path = %v, want the handler's target, not the request path", record["path"])
+	}
+	if record["ip"] != "handler-ip" {
+		t.Errorf("ip = %v, want the handler field to win", record["ip"])
+	}
+	if record["method"] != http.MethodPost {
+		t.Errorf("method = %v, want request context preserved", record["method"])
+	}
+	if record["user"] != "alice" {
+		t.Errorf("user = %v, want alice", record["user"])
+	}
+}
+
 func TestLogsCSRFFailure(t *testing.T) {
 	e, path := logEnv(t)
 	session := e.login("admin", "admin123")

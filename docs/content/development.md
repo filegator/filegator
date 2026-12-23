@@ -204,7 +204,9 @@ A second grouped pull request covers the `golang` and `alpine` base images in
 the `Dockerfile`; it proposes pinned versions, never `latest`. It never merges:
 review it like a hand-written change. Security updates are turned on in the
 repository's code security settings and are separate from the version updates
-configured there.
+configured there. Workflows pin Actions to commit SHAs with a `# vN` comment and
+are bumped by hand when needed; `govulncheck@latest` stays deliberately floating
+so the nightly scan follows the current vulnerability database.
 
 ## Frontend conventions
 

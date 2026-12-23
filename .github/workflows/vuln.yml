@@ -52,11 +52,11 @@ jobs:
       GOFLAGS: ""
       GOPROXY: "https://proxy.golang.org"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       # Same toolchain selection as every other job: the version comes from
       # go.mod, so this file does not need editing when it is bumped.
-      - uses: actions/setup-go@v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
           go-version-file: go.mod
           cache: false

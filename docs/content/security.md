@@ -103,9 +103,10 @@ rotated.
 
 - Dependencies are vendored and builds run offline (`-mod=vendor`,
   `GOPROXY=off`). Review dependency updates before merging.
-- CI runs tests, lint, docs checks and a nightly `govulncheck`. For high-assurance
-  builds, pin GitHub Actions to commit SHAs in your fork; upstream workflows use
-  floating major tags and `govulncheck@latest`.
+- CI runs tests, lint, docs checks and a nightly `govulncheck`. GitHub Actions
+  are pinned to commit SHAs with a `# vN` comment; bump them by hand when
+  needed. `govulncheck@latest` remains intentionally floating so the nightly
+  scan follows the current vulnerability database.
 - Review `upgrading.md` before major upgrades; test restores and upgrades in a
   staging copy.
 

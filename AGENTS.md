@@ -66,9 +66,11 @@ These are the project rules. Treat them as constraints, not preferences.
   grouped pull request for the `golang` and `alpine` Docker base images. A
   dependency change is still a decision: review the PR, run `make lint`,
   `make test` and `make docs-check`, and merge only when approved. Security
-  updates come from the repository's code security settings, not this file, and
-  the workflows' action versions are not updated automatically — bump them by
-  hand when a reason appears, such as GitHub retiring an action's Node runtime.
+  updates come from the repository's code security settings, not this file.
+  Workflows pin Actions to commit SHAs with a `# vN` comment and are bumped by
+  hand when a reason appears, such as GitHub retiring an action's Node runtime;
+  Dependabot does not update them. `govulncheck@latest` stays intentionally
+  floating so the nightly scan follows the current vulnerability database.
 
 ### Working process
 

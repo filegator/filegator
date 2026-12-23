@@ -53,8 +53,6 @@ type AuthConfig struct {
 // GetAuth handles GET /api/admin/auth.
 func (h *Handler) GetAuth(w http.ResponseWriter, r *http.Request, _ router.Params) {
 	cfg := h.Core.Config.Get().Auth
-	h.Core.LogAdmin(r, logger.EventAdminAuthChanged, "authentication backend changed",
-		logger.Fields{"type": h.Core.Config.Get().Auth.Type})
 	httpx.WriteJSON(w, http.StatusOK, AuthConfig{
 		Type:                   cfg.Type,
 		UsersFile:              cfg.UsersFile,
