@@ -27,16 +27,27 @@ func newWriteEnv(t *testing.T) *writeEnv {
 		auth.PermRead, auth.PermWrite, auth.PermChmod)
 	session := e.login("alice", "pw-alice")
 
-	// Issue a CSRF token the way the real frontend would.
+	// Issue a CSRF token the way the real frontend would: bound to the session.
 	e.srv.Config.Update(func(c *config.Config) error {
 		c.Security.CSRFProtection = true
 		return nil
 	})
-	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, err := e.srv.CSRF.IssueForSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return &writeEnv{env: e, session: session, csrf: token}
+}
+
+// refreshCSRF reissues a CSRF token bound to the current session cookie, for
+// tests that sign in again or update the session.
+func (w *writeEnv) refreshCSRF() {
+	w.t.Helper()
+	token, err := w.srv.CSRF.IssueForSession(w.session)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.csrf = token
 }
 
 // post performs a state-changing request with CSRF and session cookies.

@@ -67,7 +67,12 @@ func (s *Server) ChangePassword(w http.ResponseWriter, r *http.Request, _ router
 	s.logEvent(r, u, logger.EventPasswordChanged, "own password changed", nil)
 
 	// The session fingerprint covers the password hash, so the existing cookie
-	// is now stale. Issue a fresh one so the user is not logged out.
-	http.SetCookie(w, s.Sessions.Issue(updated.Username, s.Users().SessionFingerprint(updated)))
+	// is now stale. Issue a fresh session and rotate the CSRF token with it;
+	// the old token was bound to the old session cookie.
+	sessionCookie := s.Sessions.Issue(updated.Username, s.Users().SessionFingerprint(updated))
+	http.SetCookie(w, sessionCookie)
+	if token, err := s.CSRF.IssueForSession(sessionCookie.Value); err == nil {
+		http.SetCookie(w, s.CSRF.Cookie(token))
+	}
 	WriteJSON(w, http.StatusOK, toUserResponse(updated))
 }

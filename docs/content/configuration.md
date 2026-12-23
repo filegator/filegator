@@ -261,7 +261,7 @@ may browse, they never see the login screen at all.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
-| `csrf_protection` | `true` | Double-submit token on state-changing requests. Turn off only for debugging |
+| `csrf_protection` | `true` | Signed, session-bound double-submit token on state-changing requests, rotated at login and cleared on logout. Turn off only for debugging |
 | `session_key` | generated | HMAC key for session cookies. **Generated on first start**; changing it logs everyone out. At least 32 bytes (64 hex characters); a shorter key is refused at startup |
 | `session_ttl` | `28800` (8 h) | Session lifetime in seconds |
 | `secure_cookies` | `false` | Mark cookies `Secure`. Set to `true` behind HTTPS. **Needs a restart** — the cookie flags are built at startup |

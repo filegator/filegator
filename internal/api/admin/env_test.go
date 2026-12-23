@@ -197,7 +197,7 @@ func (e *testEnv) adminSession() (string, string) {
 	e.t.Helper()
 	e.addUser("root", "pw-root", "/", auth.RoleAdmin, auth.PermRead, auth.PermWrite)
 	session := e.login("root", "pw-root")
-	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, err := e.srv.CSRF.IssueForSession(session)
 	if err != nil {
 		e.t.Fatal(err)
 	}

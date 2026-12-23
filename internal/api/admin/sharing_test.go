@@ -107,7 +107,11 @@ func TestAdminSharingRotateInvalidates(t *testing.T) {
 
 	w.addUser("alice", "pw-alice", "/alice", auth.RoleUser, auth.PermRead, auth.PermDownload)
 	session := w.login("alice", "pw-alice")
-	rec := w.post("/api/shares", `{"path":"/docs/report.txt"}`, session, w.csrf)
+	token, err := w.srv.CSRF.IssueForSession(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := w.post("/api/shares", `{"path":"/docs/report.txt"}`, session, token)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create share: %d %s", rec.Code, rec.Body)
 	}

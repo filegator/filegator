@@ -86,7 +86,7 @@ func (s *Server) Handoff(w http.ResponseWriter, r *http.Request, _ router.Params
 		cookie = s.Sessions.Issue(user.Username, s.ssoFingerprint(handoff.Application, user))
 	}
 	http.SetCookie(w, cookie)
-	if token, fresh, csrfErr := s.CSRF.Token(r); csrfErr == nil && fresh {
+	if token, csrfErr := s.CSRF.IssueForSession(cookie.Value); csrfErr == nil {
 		http.SetCookie(w, s.CSRF.Cookie(token))
 	}
 

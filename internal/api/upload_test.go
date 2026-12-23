@@ -27,7 +27,7 @@ func uploadEnv(t *testing.T) *writeEnv {
 	e.addUser("alice", "pw", "/alice", auth.RoleUser,
 		auth.PermRead, auth.PermWrite, auth.PermUpload)
 	session := e.login("alice", "pw")
-	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, err := e.srv.CSRF.IssueForSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +233,7 @@ func TestUploadRequiresPermission(t *testing.T) {
 	e := newEnv(t)
 	e.addUser("readonly", "pw", "/alice", auth.RoleUser, auth.PermRead)
 	session := e.login("readonly", "pw")
-	token, _, _ := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, _ := e.srv.CSRF.IssueForSession(session)
 
 	w := &writeEnv{env: e, session: session, csrf: token}
 	rec := w.singleShot("nope.txt", "/", []byte("x"))
@@ -249,7 +249,7 @@ func uploadOnlyEnv(t *testing.T) *writeEnv {
 	e := newEnv(t)
 	e.addUser("bob", "pw", "/alice", auth.RoleUser, auth.PermRead, auth.PermUpload)
 	session := e.login("bob", "pw")
-	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, err := e.srv.CSRF.IssueForSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}

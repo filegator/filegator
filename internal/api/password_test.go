@@ -36,6 +36,7 @@ func TestChangeOwnPassword(t *testing.T) {
 	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
+	w.refreshCSRF()
 
 	rec := w.changePassword(`{"current_password":"oldpass","new_password":"newpass123"}`)
 	if rec.Code != http.StatusOK {
@@ -67,7 +68,7 @@ func TestChangePasswordFromPolicySessionKeepsStoredAccount(t *testing.T) {
 	if session == "" {
 		t.Fatal("no policy session")
 	}
-	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, err := e.srv.CSRF.IssueForSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,7 +112,7 @@ func TestChangePasswordFromPromotedSessionKeepsStoredAccount(t *testing.T) {
 	if session == "" {
 		t.Fatal("no promoted session")
 	}
-	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, err := e.srv.CSRF.IssueForSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,6 +141,7 @@ func TestChangeOwnPasswordKeepsSessionAlive(t *testing.T) {
 	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
+	w.refreshCSRF()
 
 	rec := w.changePassword(`{"current_password":"oldpass","new_password":"newpass123"}`)
 	if rec.Code != http.StatusOK {
@@ -168,6 +170,7 @@ func TestChangePasswordWrongCurrent(t *testing.T) {
 	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
+	w.refreshCSRF()
 
 	rec := w.changePassword(`{"current_password":"wrong","new_password":"newpass123"}`)
 	if rec.Code != http.StatusForbidden {
@@ -226,6 +229,7 @@ func TestPasswordChangeClearsDefaultWarning(t *testing.T) {
 	e := w.env
 	// Sign in as the default admin and change the password through the UI path.
 	w.session = e.login("admin", jsonfile.DefaultAdminPassword)
+	w.refreshCSRF()
 
 	rec := w.changePassword(`{"current_password":"admin123","new_password":"much-better-password"}`)
 	if rec.Code != http.StatusOK {
@@ -255,6 +259,7 @@ func TestChangePasswordDisabledByAdmin(t *testing.T) {
 	e.srv.Users().Delete("alice")
 	e.addUser("alice", "oldpass", "/alice", auth.RoleUser, auth.PermRead)
 	w.session = e.login("alice", "oldpass")
+	w.refreshCSRF()
 
 	if err := e.srv.Config.Update(func(c *config.Config) error {
 		c.Security.AllowPasswordChange = false

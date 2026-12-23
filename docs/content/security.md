@@ -126,9 +126,10 @@ These are current product limits, not deployment mistakes:
   be started concurrently.
 - **No antivirus/content scanning, DLP, encryption at rest, file versioning or
   trash.** Deletion is permanent; protect the underlying volume accordingly.
-- **CSRF uses a double-submit cookie** that is not signed or bound to the
-  session and is not rotated at login; the custom header requirement blocks
-  ordinary cross-site form attacks, but it is not a per-session token.
+- **CSRF uses a signed, session-bound double-submit cookie** that is rotated at
+  login and cleared on logout. Tokens are also signed with `security.session_key`,
+  so rotating that key invalidates outstanding CSRF tokens (they are reissued by
+  `GET /api/auth/me` on the next page load).
 - **SSO replay protection is per-process and in memory**, and a signed `exp` is
   not capped at the configured `expiry`; see `sso.md`.
 - **LDAP session fingerprints include directory timestamps/state attributes**;

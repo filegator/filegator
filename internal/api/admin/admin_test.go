@@ -118,7 +118,7 @@ func TestAdminSetRootRequiresAdmin(t *testing.T) {
 	e := newEnv(t)
 	e.addUser("bob", "pw", "/bob", auth.RoleUser, auth.PermRead, auth.PermWrite)
 	session := e.login("bob", "pw")
-	token, _, err := e.srv.CSRF.Token(httptest.NewRequest(http.MethodGet, "/", nil))
+	token, err := e.srv.CSRF.IssueForSession(session)
 	if err != nil {
 		t.Fatal(err)
 	}

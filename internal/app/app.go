@@ -202,7 +202,7 @@ func (a *App) initAPI() error {
 	a.api = &api.Server{
 		Config:   a.config,
 		Sessions: sessions,
-		CSRF:     newCSRF(cfg.Security.SecureCookies, basePath),
+		CSRF:     newCSRF(cfg.Security.SecureCookies, basePath, key),
 		Lockout:  security.NewLockout(cfg.LockoutAttempts, time.Duration(cfg.LockoutTimeout)*time.Second),
 		IPFilter: ipFilter,
 	}
@@ -314,9 +314,10 @@ func (a *App) writeIndex(w http.ResponseWriter, r *http.Request, cacheControl st
 	w.Write([]byte(page))
 }
 
-// newCSRF builds the double-submit protector, scoped to the mount point.
-func newCSRF(secure bool, basePath string) *security.CSRF {
-	c := security.NewCSRF(secure)
+// newCSRF builds the signed double-submit protector, scoped to the mount point
+// and keyed by the session key.
+func newCSRF(secure bool, basePath string, key []byte) *security.CSRF {
+	c := security.NewCSRFWithKey(secure, key)
 	c.Path = basePath
 	return c
 }
