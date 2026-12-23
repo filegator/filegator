@@ -1,0 +1,49 @@
+# Run the repository's Go fuzz targets daily so parser and path-handling
+# regressions surface without waiting for a pull request.
+#
+# Each target gets a bounded fuzz window; a failing input fails the job and is
+# written to the runner's workspace for the job log. The workflow is the one
+# scheduled job allowed to run longer than the normal test suite, but it still
+# builds from the vendored modules with the network proxy disabled.
+
+name: Fuzz tests
+
+on:
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    name: ${{ matrix.fuzz }} (${{ matrix.pkg }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GOPROXY: "off"
+      GOFLAGS: "-mod=vendor"
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { pkg: "./internal/storage", fuzz: "FuzzCleanPath" }
+          - { pkg: "./internal/storage", fuzz: "FuzzValidateName" }
+          - { pkg: "./internal/archiver", fuzz: "FuzzEntryTarget" }
+          - { pkg: "./internal/security", fuzz: "FuzzCSRFValid" }
+          - { pkg: "./internal/share", fuzz: "FuzzManagerOpen" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Fuzz ${{ matrix.fuzz }}
+        run: go test -run=^$ -fuzz=^${{ matrix.fuzz }}$ -fuzztime=60s ${{ matrix.pkg }}

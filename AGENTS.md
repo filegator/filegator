@@ -446,6 +446,12 @@ an arrow returns to a label.
 ## Tests and CI
 
 - `make test` → `go test ./...` (about 20 s here).
+- Fuzz targets (`FuzzCleanPath`/`FuzzValidateName` in `internal/storage`,
+  `FuzzEntryTarget` in `internal/archiver`, `FuzzCSRFValid` in
+  `internal/security`, `FuzzManagerOpen` in `internal/share`) run their seed
+  corpora as ordinary tests; fuzz longer with `go test -fuzz=Fuzz... <pkg>`.
+  `.github/workflows/fuzz.yml` runs each target for 60 seconds daily (04:47 UTC)
+  and on manual dispatch.
 - `make lint` → gofmt check + `go vet ./...` (blocks a PR).
 - `make docs-check` → regenerate endpoint tables in check mode, build the docs
   site, verify every internal link and anchor (blocks a PR).

@@ -163,7 +163,11 @@ make test
 
 Every package has `_test.go` files. API tests build a real server with
 `httptest` and a temporary storage root, so they exercise routing, permissions,
-CSRF and confinement together rather than in isolation.
+CSRF and confinement together rather than in isolation. Fuzz targets cover path
+and name normalization, archive entry targets, CSRF validation and share token
+parsing; run them with `go test -fuzz=FuzzCleanPath ./internal/storage` (or the
+other `Fuzz*` names). `.github/workflows/fuzz.yml` runs every target for 60
+seconds daily and on manual dispatch.
 
 The frontend has **no test runner and no Node**. It is covered by Go tests
 only — the asset and module checks in `internal/app/app_test.go` and
