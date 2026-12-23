@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Security hardening and limits — FileGator</title>
+<meta name="description" content="This page is the operator&#39;s security checklist and the list of things FileGator does not provide. SECURITY.md in the repository describes the threat model and reporting process. Read both before exposing an instance to a business network.">
+<link rel="icon" href="../img/filegator-logo.svg" type="image/svg+xml">
+<meta name="theme-color" content="#34b891">
+<link rel="stylesheet" href="../fonts.css">
+<link rel="stylesheet" href="../style.css">
+<script>
+// Applied before the first paint. A stored choice wins over the system
+// setting, and a reader who picked light on a dark machine must not see a
+// flash of dark before the stylesheet loads — which is why this is inline in
+// the head rather than in search.js.
+try {
+  var saved = localStorage.getItem('filegator-docs-theme');
+  if (saved === 'light' || saved === 'dark') {
+    document.documentElement.setAttribute('data-theme', saved);
+  }
+} catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="../index.html">
+      <img class="brand-logo" data-light="../img/filegator-logo.svg"
+           data-dark="../img/filegator-logo-dark.svg"
+           src="../img/filegator-logo.svg"
+           alt="FileGator" width="146" height="30">
+      <script>
+      // Runs immediately after the logo exists and before the page is painted,
+      // so a reader whose preference is dark never sees the light logo first.
+      (function () {
+        var root = document.documentElement, img = document.currentScript.previousElementSibling;
+        var theme = root.getAttribute('data-theme');
+        if (!theme) {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+            ? 'dark' : 'light';
+        }
+        var src = img && img.getAttribute('data-' + theme);
+        if (src) { img.setAttribute('src', src); }
+      })();
+      </script>
+    </a>
+    <span class="tagline">Documentation for FileGator v8</span>
+    <label class="search">
+      <span class="visually-hidden">Search the documentation</span>
+      <input id="search" type="search" placeholder="Search the docs" autocomplete="off" spellcheck="false">
+    </label>
+    <button class="theme-toggle" type="button" aria-label="Switch theme"
+            title="Switch between light and dark">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path d="M12 2.6v2.6M12 18.8v2.6M2.6 12h2.6M18.8 12h2.6M5.4 5.4l1.9 1.9M16.7 16.7l1.9 1.9M18.6 5.4l-1.9 1.9M7.3 16.7l-1.9 1.9"></path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M20.5 14.6A8.6 8.6 0 0 1 9.4 3.5a8.7 8.7 0 1 0 11.1 11.1z"></path>
+      </svg>
+    </button>
+    <a class="github-link" href="https://github.com/filegator/filegator"
+       aria-label="FileGator on GitHub" title="View FileGator on GitHub">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M12 .5C5.65.5.5 5.65.5 12a11.5 11.5 0 0 0 7.86 10.92c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.23-1.28-5.23-5.7 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.18 1.18a11 11 0 0 1 5.8 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.43-2.69 5.41-5.25 5.69.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"></path>
+      </svg>
+    </a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="sidebar">Menu</button>
+  </div>
+</header>
+<div class="search-results hidden" id="search-results" role="listbox" aria-label="Search results"></div>
+<div class="shell">
+<aside id="sidebar">
+<nav aria-label="Documentation">
+<ul>
+<li><a href="../index.html">FileGator</a></li>
+<li><a href="../license/index.html">License and contributing</a></li>
+<li><a href="../upgrading/index.html">Upgrading and what&#39;s new</a></li>
+<li><a href="../install/index.html">Installation</a></li>
+<li><a href="../first-steps/index.html">First five minutes</a></li>
+<li><a href="../configuration/index.html">Configuration</a></li>
+<li><a href="../docker/index.html">Docker</a></li>
+<li><a href="../api/index.html">HTTP API</a></li>
+<li><a href="../storage/index.html">Storage backends</a></li>
+<li><a href="../users/index.html">Users, roles and permissions</a></li>
+<li><a href="../authentication/index.html">Authentication</a></li>
+<li><a href="../database/index.html">Database users</a></li>
+<li><a href="../logging/index.html">Event log</a></li>
+<li><a class="active" aria-current="page" href="../security/index.html">Security hardening and limits</a></li>
+<li><a href="../guest-access/index.html">Guest access</a></li>
+<li><a href="../sharing/index.html">Sharing</a></li>
+<li><a href="../sso/index.html">Single sign-on from other apps</a></li>
+<li><a href="../subpath/index.html">Running under a subpath</a></li>
+<li><a href="../customising/index.html">Customising the interface</a></li>
+<li><a href="../development/index.html">Development</a></li>
+</ul>
+</nav>
+</aside>
+<main id="content">
+<p>This page is the operator&#39;s security checklist and the list of things FileGator
+does <strong>not</strong> provide. <code>SECURITY.md</code> in the repository describes the threat model
+and reporting process. Read both before exposing an instance to a business
+network.</p>
+<h2 id="trust-model-in-one-paragraph">Trust model in one paragraph</h2>
+<p>The <strong>administrator is fully trusted</strong>: an administrator session — including
+one created by an SSO application through <code>admin_usernames</code> — can create
+permanent administrator accounts, set passwords, and change authentication,
+storage and security settings. A <strong>user</strong> is confined to their home folder by
+the storage backend and may only do what their permissions allow. The <strong>guest</strong>
+is anonymous and read-only. <strong>Share links</strong> are bearer credentials: anyone
+holding one can download the file until it expires or the sharing key is
+rotated.</p>
+<h2 id="hardening-checklist-before-business-use">Hardening checklist before business use</h2>
+<h3 id="network-and-transport">Network and transport</h3>
+<ul>
+<li>Run FileGator behind a TLS-terminating reverse proxy (nginx, Caddy, Traefik). The binary has no built-in TLS. Listen on loopback or a Unix socket, not a public interface.</li>
+<li>Set <code>security.secure_cookies</code> to <code>true</code> <strong>and restart</strong>: the session and CSRF cookie flags are built at startup.</li>
+<li>Set <code>security.trusted_ip_header</code> only when the origin is unreachable except through the proxy (firewall the port or use the proxy&#39;s authenticated origin feature), and prefer a header the proxy overwrites such as <code>CF-Connecting-IP</code>/<code>X-Real-IP</code> over <code>X-Forwarded-For</code>. Otherwise a direct client can spoof it and bypass IP lists and the login lockout.</li>
+<li>If the instance is on the public internet, put MFA at the identity provider/reverse-proxy layer (for example Authentik, oauth2-proxy or an SSO gateway). FileGator has no built-in MFA/2FA.</li>
+</ul>
+<h3 id="accounts-and-authentication">Accounts and authentication</h3>
+<ul>
+<li>Change the shipped <code>admin</code> / <code>admin123</code> password immediately, or seed it before first start with <code>FILEGATOR_ADMIN_PASSWORD</code>.</li>
+<li>There is <strong>no password policy</strong> in the API or UI beyond &#34;not empty&#34; and bcrypt&#39;s 72-byte maximum. Enforce password strength in your identity provider or operating procedure.</li>
+<li>Keep admin accounts few; use ordinary users with explicit permissions for day-to-day work.</li>
+<li>Disable guest access unless it is intentional (clear the guest permissions).</li>
+<li>Prefer LDAP/SQL/SSO for centralised account lifecycle. If using LDAP, set a service bind account and use TLS (<code>ldaps://</code>) where available; without a bind DN the search runs anonymously if the directory allows it. LDAP/SQL user caches delay changes by <code>user_cache_ttl</code> seconds.</li>
+<li>For SSO, keep secrets at least 32 characters, use short ticket lifetimes, and keep <code>admin_usernames</code> empty unless the application should have full administrator control. Review <code>sso.md</code> for the ticket-expiry cap and the per-process replay-cache caveat.</li>
+</ul>
+<h3 id="storage-and-filesystem">Storage and filesystem</h3>
+<ul>
+<li>Run as a dedicated, unprivileged OS user; give it write access only to the storage root and <code>private/</code>.</li>
+<li>Keep managed storage roots free of symlinks placed from outside. FileGator cannot create symlinks, and local/SFTP operations reject links that resolve outside the home or root, but external links are still discouraged.</li>
+<li>The local free-space guard (<code>storage.min_free_percent</code>) is a filesystem safety margin, <strong>not a per-user quota</strong>. SFTP and S3 have no free-space guard. Use filesystem quotas or separate volumes if you need per-user limits.</li>
+<li>Temporary disk use is separate from the storage free-space guard: <code>Zip</code> writes an archive to <code>os.TempDir()</code> with no configured size cap, <code>Unzip</code> reads up to 2 GiB there, and S3 uploads spool up to the 5 GiB single-PUT limit. Multipart upload parsing can also spill large parts to the temp directory. Put the service&#39;s temp directory on a monitored volume with enough space; do not rely on the storage-disk reserve to protect <code>/tmp</code>.</li>
+<li>Back up <code>private/</code> (configuration, users, session and sharing keys) securely. Restoring an old <code>config.json</code> restores its sharing key and can revive share links from that period until their expiry.</li>
+</ul>
+<h3 id="sharing-and-access-without-accounts">Sharing and access without accounts</h3>
+<ul>
+<li>Sharing is off by default. Keep it off if public links are not needed.</li>
+<li>When enabled, set a short lifetime, restrict creation to administrators when appropriate, and rotate the sharing key when offboarding someone.</li>
+<li>Links are bearer credentials: no per-link revocation and no list of active links exist. Deleting the owner or removing their permissions does not revoke existing links; rotate the key to revoke all of them.</li>
+<li>Public share pages are served with <code>no-store</code>, <code>noindex</code> and <code>no-referrer</code>; tokens are not logged, including blocked requests to <code>/s/</code> and <code>/api/share/</code>.</li>
+</ul>
+<h3 id="logging-and-monitoring">Logging and monitoring</h3>
+<ul>
+<li>The event log records sign-ins, changes, refusals, IP addresses, usernames and file paths. Enable it (<code>logging.enabled</code>) and collect it to a central, access-controlled sink. Log files are created <code>0600</code>, and rotation keeps one previous file.</li>
+<li>The event log is not tamper-evident against the server process/OS user; forward it promptly if audit integrity matters.</li>
+<li>Alert on repeated <code>auth.login_failed</code>, <code>security.ip_blocked</code>, <code>security.csrf_failed</code> and storage errors.</li>
+</ul>
+<h3 id="updates-dependencies-and-ci">Updates, dependencies and CI</h3>
+<ul>
+<li>Dependencies are vendored and builds run offline (<code>-mod=vendor</code>, <code>GOPROXY=off</code>). Review dependency updates before merging.</li>
+<li>CI runs tests, lint, docs checks and a nightly <code>govulncheck</code>. GitHub Actions are pinned to commit SHAs with a <code># vN</code> comment; bump them by hand when needed. <code>govulncheck@latest</code> remains intentionally floating so the nightly scan follows the current vulnerability database.</li>
+<li>Review <code>upgrading.md</code> before major upgrades; test restores and upgrades in a staging copy.</li>
+</ul>
+<h2 id="known-limitations">Known limitations</h2>
+<p>These are current product limits, not deployment mistakes:</p>
+<ul>
+<li><strong>No built-in TLS, MFA/2FA, password policy, or self-service account recovery.</strong> Use a reverse proxy / identity provider and operational controls.</li>
+<li><strong>No server-side session store.</strong> Logout clears the cookie but does not revoke a copied session cookie. A password, role, home-folder or permission change invalidates the account&#39;s sessions (after provider cache expiry); with JSON users this is immediate. Rotating <code>security.session_key</code> ends every session. <code>secure_cookies</code> changes need a restart.</li>
+<li><strong>No per-user quotas, upload rate limits, or search/folder-size concurrency limits.</strong> Search and folder-size walks are capped at 30 seconds each but can be started concurrently.</li>
+<li><strong>No antivirus/content scanning, DLP, encryption at rest, file versioning or trash.</strong> Deletion is permanent; protect the underlying volume accordingly.</li>
+<li><strong>CSRF uses a signed, session-bound double-submit cookie</strong> that is rotated at login and cleared on logout. Tokens are also signed with <code>security.session_key</code>, so rotating that key invalidates outstanding CSRF tokens (they are reissued by <code>GET /api/auth/me</code> on the next page load).</li>
+<li><strong>SSO replay protection is per-process and in memory</strong>, so a restart or another replica can replay a captured ticket within its lifetime; the signed <code>exp</code> is capped at the application&#39;s configured <code>expiry</code>; see <code>sso.md</code>.</li>
+<li><strong>LDAP session fingerprints include directory timestamps/state attributes</strong>; some directories change them on failed binds or metadata updates, which can log users out once the cache refreshes.</li>
+<li><strong>The administrator role has no capability split.</strong> There is no limited-admin role: an administrator can create admins and change auth/storage settings.</li>
+<li><strong>Symlinks placed in managed storage from outside are unsupported.</strong> Keep storage roots clean and review existing links before pointing FileGator at an existing tree.</li>
+<li><strong>No independent third-party security audit or certification is claimed.</strong></li>
+</ul>
+<p>For regulated or hostile multi-tenant environments, combine FileGator with an
+external IdP/MFA proxy, WAF/network controls, filesystem quotas, endpoint
+malware scanning, centralised immutable logging, and a patch cadence that
+covers both the binary and its dependencies.</p>
+<nav class="toc" aria-label="On this page">
+<p class="toc-title">On this page</p>
+<ul>
+<li><a href="#trust-model-in-one-paragraph">Trust model in one paragraph</a></li>
+<li><a href="#hardening-checklist-before-business-use">Hardening checklist before business use</a></li>
+<li><a href="#known-limitations">Known limitations</a></li>
+</ul>
+</nav>
+<nav class="pager">
+<a class="prev" href="../logging/index.html"><span>Previous</span>Event log</a>
+<a class="next" href="../guest-access/index.html"><span>Next</span>Guest access</a>
+</nav>
+
+</main>
+</div>
+<script src="../search.js"></script>
+</body>
+</html>
