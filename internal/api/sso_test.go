@@ -250,6 +250,44 @@ func TestSSOCreateModeAdminList(t *testing.T) {
 	if u.Role != "admin" || u.HomeDir != "/" {
 		t.Errorf("user = %+v, want a created administrator with home /", u)
 	}
+
+	// The stored account keeps the policy role and home: administrator access
+	// belongs to the application session, not to users.json.
+	stored, err := e.srv.Users().Find("newbie")
+	if err != nil {
+		t.Fatalf("created account missing: %v", err)
+	}
+	if stored.IsAdmin() || stored.HomeDir != "/newbie" {
+		t.Errorf("stored account = role %q home %q, want user /newbie", stored.Role, stored.HomeDir)
+	}
+
+	// Removing the name demotes the existing session on the next request.
+	if err := e.srv.Config.Update(func(c *config.Config) error {
+		c.SSO.Applications[0].AdminUsernames = nil
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	decode(t, e.do(http.MethodGet, "/api/auth/me", "", session), &u)
+	if u.Role != "user" || u.HomeDir != "/newbie" {
+		t.Errorf("after removal: user = %+v, want user /newbie", u)
+	}
+
+	// Removing the application leaves the stored account as an ordinary user.
+	if err := e.srv.Config.Update(func(c *config.Config) error {
+		c.SSO.Applications = nil
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	rec := e.do(http.MethodGet, "/api/auth/me", "", session)
+	if rec.Code != http.StatusOK {
+		t.Errorf("after app removal: status %d, want 200", rec.Code)
+	}
+	decode(t, rec, &u)
+	if u.Role != "user" || u.HomeDir != "/newbie" {
+		t.Errorf("after app removal: user = %+v, want user /newbie", u)
+	}
 }
 
 func TestSSOCreateModeAddsTheUserOnce(t *testing.T) {

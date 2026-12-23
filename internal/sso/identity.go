@@ -62,7 +62,10 @@ func Resolve(app config.SSOApplication, username string, users auth.Provider, en
 		if err != nil {
 			return nil, err
 		}
-		return &Resolved{User: created, Created: true}, nil
+		// Administrator access for a name in admin_usernames is applied to the
+		// session only. The stored account keeps the policy role and home, so
+		// removing the name or the application demotes it on the next request.
+		return &Resolved{User: ApplyAdminList(created, app), Created: true}, nil
 
 	default:
 		return nil, ErrInvalid
@@ -122,10 +125,6 @@ func createUser(app config.SSOApplication, username string, users auth.Provider,
 		Role:        auth.RoleUser,
 		HomeDir:     home,
 		Permissions: permissions(app),
-	}
-	if slices.Contains(app.AdminUsernames, username) {
-		candidate.Role = auth.RoleAdmin
-		candidate.HomeDir = "/"
 	}
 
 	// The folder must exist before the account does, or the first request from
