@@ -116,6 +116,13 @@ func (v *Verifier) Verify(cfg config.SSO, username, application string, expiry i
 	if expiry <= now.Unix() {
 		return nil, ErrExpired
 	}
+	// The signing application may choose exp, but only within the lifetime the
+	// administrator configured for it. Without this cap a misconfigured or
+	// compromised application could issue a ticket valid for years, and a
+	// leaked URL would stay usable until that expiry.
+	if time.Unix(expiry, 0).After(now.Add(Expiry(*app))) {
+		return nil, ErrInvalid
+	}
 
 	if !v.spend(nonce, time.Unix(expiry, 0)) {
 		return nil, ErrReplayed

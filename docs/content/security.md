@@ -53,8 +53,8 @@ rotated.
   caches delay changes by `user_cache_ttl` seconds.
 - For SSO, keep secrets at least 32 characters, use short ticket lifetimes, and
   keep `admin_usernames` empty unless the application should have full
-  administrator control. Review `sso.md` for the replay-cache and ticket-expiry
-  caveats.
+  administrator control. Review `sso.md` for the ticket-expiry cap and the
+  per-process replay-cache caveat.
 
 ### Storage and filesystem
 
@@ -130,8 +130,9 @@ These are current product limits, not deployment mistakes:
   login and cleared on logout. Tokens are also signed with `security.session_key`,
   so rotating that key invalidates outstanding CSRF tokens (they are reissued by
   `GET /api/auth/me` on the next page load).
-- **SSO replay protection is per-process and in memory**, and a signed `exp` is
-  not capped at the configured `expiry`; see `sso.md`.
+- **SSO replay protection is per-process and in memory**, so a restart or
+  another replica can replay a captured ticket within its lifetime; the signed
+  `exp` is capped at the application's configured `expiry`; see `sso.md`.
 - **LDAP session fingerprints include directory timestamps/state attributes**;
   some directories change them on failed binds or metadata updates, which can
   log users out once the cache refreshes.

@@ -34,11 +34,11 @@ Once exchanged, the ticket is spent in the running process and replaying it
 there returns `403` and issues nothing. The spent-nonce cache is **in memory and
 per process**, however: a restart clears it and parallel replicas do not share
 it, so a captured ticket can be replayed within its signed lifetime after a
-restart or against another replica. The server also does **not** cap the signed
-`exp` at the application's configured `expiry`; the linking application chooses
-`exp` (the helper below uses 60 seconds). Keep the ticket short and run a single
-instance when relying on single-use behavior; a persistent shared nonce store is
-not implemented yet.
+restart or against another replica. The signed `exp` is capped at the
+application's configured `expiry` (`0` means 60 seconds); a ticket claiming to
+outlive that is refused. Keep the ticket short and run a single instance when
+relying on single-use behavior; a persistent shared nonce store is not
+implemented yet.
 
 ## Configure an application
 
@@ -71,7 +71,7 @@ characters.
 | `home` | Home template; `%s` becomes the username. **Required** for `policy` and `create`; ignored by `existing`, which uses the account's own home |
 | `permissions` | Granted in `policy`, and to accounts made by `create`. Ignored by `existing` |
 | `admin_usernames` | Administrators **inside this application's sessions only**. Empty is normal. A promoted administrator is a full FileGator administrator — see below |
-| `expiry` | Advertised ticket lifetime in seconds, `0`–`3600` (`0` means the default of 60). **Not enforced as a cap on a signed `exp`**; the linking application controls `exp` |
+| `expiry` | Ticket lifetime in seconds, `0`–`3600` (`0` means the default of 60). The signed `exp` must be in the future and no later than `now + expiry`; a ticket claiming a longer life is refused |
 
 A configuration that fails any of these checks stops startup with the
 application's name and the reason, rather than failing at the first handoff.
@@ -191,9 +191,10 @@ url = f"https://files.example.com/auth/sso?user=alice&app=panel&exp={exp}&nonce=
   ticket expires; a second use in the same running process is refused. A
   restart or another replica can accept the same ticket again within its
   lifetime.
-- **Short-lived by convention.** A past `exp` is refused, and editing `exp`
-  breaks the signature, but the trusted signing application can set any future
-  `exp`; FileGator does not cap it at the configured `expiry`.
+- **Short-lived and capped.** A past `exp` is refused, and editing `exp` breaks
+  the signature. A signed `exp` later than the application's configured
+  `expiry` (or the 60-second default when it is `0`) is also refused, so the
+  linking application cannot issue a ticket that outlives that window.
 - **One reading.** `app` and `nonce` cannot contain `|`, so a signature made
   for one set of fields does not verify for another.
 - **Constant-time comparison**, so a signature cannot be guessed byte by byte.
@@ -254,7 +255,7 @@ Every refusal is logged as `auth.sso_failed` with the reason:
 | `expired` | The link was built more than `expiry` seconds ago — clock skew between servers is the usual culprit |
 | `replayed` | The link was already used. Build a new one per redirect |
 | `unknown user` | `mode: existing` and the account does not exist |
-| `invalid` | Wrong secret, wrong `app` name, a field edited after signing, or a vertical bar in `app` or `nonce` |
+| `invalid` | Wrong secret, wrong `app` name, an expiry beyond the configured `expiry`, a field edited after signing, or a vertical bar in `app` or `nonce` |
 
 A successful handoff logs `auth.sso_login`, naming the application and whether
 an account was created.

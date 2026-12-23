@@ -362,6 +362,21 @@ func TestSSORejectsReplayedURL(t *testing.T) {
 	}
 }
 
+func TestSSORejectsTicketBeyondApplicationExpiry(t *testing.T) {
+	app := config.SSOApplication{
+		Name: "panel", Secret: ssoSecret, Mode: config.SSOModeExisting, Expiry: 60,
+	}
+	e := ssoEnv(t, app)
+
+	rec, session := e.follow(handoffURL("panel", time.Now().Add(time.Hour).Unix(), "admin", "long-exp", ssoSecret))
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status %d, want 403 for a ticket beyond the configured expiry", rec.Code)
+	}
+	if session != "" {
+		t.Error("a ticket beyond the configured expiry issued a session")
+	}
+}
+
 func TestSSORejectsBadSignatureAndUnknownApp(t *testing.T) {
 	app := config.SSOApplication{Name: "panel", Secret: ssoSecret, Mode: config.SSOModeExisting}
 	e := ssoEnv(t, app)

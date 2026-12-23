@@ -151,7 +151,9 @@ sure everything works:
   `existing`, `policy` or `create` behaviour. Version 7 could not do this. A
   `policy` session is re-checked against the current application on every
   request, so removing or changing the application ends it; sessions issued by
-  an earlier version are invalidated on upgrade and need a fresh hand-off. See
+  an earlier version are invalidated on upgrade and need a fresh hand-off. A
+  ticket's signed expiry must be no later than the application's configured
+  `expiry` (default 60 seconds), or the hand-off is refused. See
   [Single sign-on]({{< ref "sso.md" >}}).
 - **The last administrator cannot be deleted or demoted**, so an installation
   cannot be left with nobody who can manage it.

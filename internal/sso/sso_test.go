@@ -26,6 +26,45 @@ func testConfig() config.SSO {
 // future returns an expiry far enough ahead to be valid.
 func future() int64 { return time.Now().Add(time.Minute).Unix() }
 
+func TestVerifyCapsExpiryAtConfiguredLifetime(t *testing.T) {
+	v := NewVerifier()
+	fixed := time.Unix(1_750_000_000, 0)
+	v.now = func() time.Time { return fixed }
+	cfg := config.SSO{Applications: []config.SSOApplication{
+		{Name: "short", Secret: secret, Mode: config.SSOModeCreate, Home: "/%s", Expiry: 60},
+		{Name: "default", Secret: secret, Mode: config.SSOModeCreate, Home: "/%s", Expiry: 0},
+		{Name: "long", Secret: secret, Mode: config.SSOModeCreate, Home: "/%s", Expiry: 120},
+	}}
+
+	cases := []struct {
+		app     string
+		seconds int64
+		wantErr error
+	}{
+		{"short", 60, nil},
+		{"short", 61, ErrInvalid},
+		{"default", 60, nil},
+		{"default", 61, ErrInvalid},
+		{"long", 120, nil},
+		{"long", 121, ErrInvalid},
+	}
+	for i, tc := range cases {
+		exp := fixed.Add(time.Duration(tc.seconds) * time.Second).Unix()
+		nonce := "cap-" + strconv.Itoa(i)
+		sig := Signature(secret, "alice", tc.app, exp, nonce)
+		_, err := v.Verify(cfg, "alice", tc.app, exp, nonce, sig)
+		if tc.wantErr != nil {
+			if !errors.Is(err, tc.wantErr) {
+				t.Errorf("%s +%ds: err = %v, want %v", tc.app, tc.seconds, err, tc.wantErr)
+			}
+			continue
+		}
+		if err != nil {
+			t.Errorf("%s +%ds: unexpected err %v", tc.app, tc.seconds, err)
+		}
+	}
+}
+
 func TestVerifyAcceptsAValidHandoff(t *testing.T) {
 	v := NewVerifier()
 	exp := future()
