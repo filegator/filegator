@@ -7,6 +7,8 @@ import (
 	"unsafe"
 )
 
+const freeSpaceReported = true
+
 var (
 	kernel32         = syscall.NewLazyDLL("kernel32.dll")
 	getDiskFreeSpace = kernel32.NewProc("GetDiskFreeSpaceExW")

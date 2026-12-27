@@ -291,8 +291,9 @@ Follow the surrounding style. These are patterns already used throughout:
   and a broken probe must not make the file manager read-only. The setting is on
   **Admin → Files**.
   Backends with a filesystem can implement `storage.SpaceReporter`; the local
-  backend does, while SFTP and S3 do not report free space, so the guard does
-  not apply to them.
+  backend does on Unix, Windows, FreeBSD, DragonFly and OpenBSD, while SFTP, S3
+  and the NetBSD build do not report free space, so the guard does not apply to
+  them.
 - `private/` and `repository/` are created as needed **once the first start is
   allowed**, so a binary started in an empty folder works on the first run. That
   is also what makes a wrong `-config` path look like a working instance: the

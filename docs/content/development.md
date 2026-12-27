@@ -329,8 +329,10 @@ not in the HTTP layer.
 `Capabilities` decides what the UI hides: no `Chmod` means no permission action,
 no `ServerBrowse` means no host folder picker. A backend with a filesystem can
 implement `storage.SpaceReporter` and report `FreeSpace: true`; the local
-backend does, and the free-space guard applies only to a backend that reports
-it. SFTP and S3 do not report free space in this release.
+backend does on Linux, macOS, Windows, FreeBSD, DragonFly and OpenBSD, and
+reports it unavailable on NetBSD where Go's `syscall` has no statfs wrapper; the
+free-space guard applies only to a backend that reports it. SFTP and S3 do not
+report free space in this release.
 
 ## Adding an auth provider
 

@@ -73,8 +73,10 @@ archive that would cross the line is refused instead of filling the disk.
 If free space cannot be read, the write is allowed: the operating system still
 refuses a genuinely full disk, and a broken probe must not turn the file manager
 into a read-only one. **Admin → Files** shows the current free space when the
-backend reports it, alongside the threshold. The guard is not a per-user quota,
-and it cannot stop another process on the same machine from filling the disk.
+backend reports it, alongside the threshold. The NetBSD build cannot read free
+space with the standard library and therefore reports it as unavailable, so the
+guard does not apply there. The guard is not a per-user quota, and it cannot
+stop another process on the same machine from filling the disk.
 
 ## SFTP
 

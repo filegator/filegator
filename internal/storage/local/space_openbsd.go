@@ -4,6 +4,8 @@ package local
 
 import "syscall"
 
+const freeSpaceReported = true
+
 // FreeSpace reports the bytes available to unprivileged writers and the total
 // size of the filesystem holding the root. F_bavail is used rather than F_bfree
 // so the reserve the operating system keeps for root is not counted as usable.
