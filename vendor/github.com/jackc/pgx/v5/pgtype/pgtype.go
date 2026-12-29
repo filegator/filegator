@@ -8,7 +8,10 @@ import (
 	"net"
 	"net/netip"
 	"reflect"
+	"strconv"
 	"time"
+
+	"github.com/jackc/pgx/v5/internal/sqlscanner"
 )
 
 // PostgreSQL oids for common types
@@ -1039,9 +1042,8 @@ func TryWrapPtrMultiDimSliceScanPlan(target any) (plan WrappedScanPlanNextSetter
 	if targetElemValue.Kind() == reflect.Slice {
 		elemElemKind := targetElemValue.Type().Elem().Kind()
 		if elemElemKind == reflect.Slice {
-			if !isRagged(targetElemValue) {
-				return &wrapPtrMultiDimSliceScanPlan{}, &anyMultiDimSliceArray{slice: targetValue.Elem()}, true
-			}
+			// The existing contents of the target do not matter because SetDimensions replaces them.
+			return &wrapPtrMultiDimSliceScanPlan{}, &anyMultiDimSliceArray{slice: targetElemValue}, true
 		}
 	}
 
@@ -1226,6 +1228,15 @@ func (m *Map) planEncodeDepth(oid uint32, format int16, value any, depth int) En
 	// Guard against infinite recursion.
 	if depth > 8 {
 		return nil
+	}
+
+	// These reflection wrappers erase the element type of the value they wrap. A plan memoized under the wrapper's
+	// own reflect.Type would be reused for values with a different element type. For example, the one-dimensional
+	// plan built for []*float64 would be reused for [][]float64 instead of falling through to the multi-dimensional
+	// wrapper. Skip the cache for them; concrete caller types are still memoized.
+	switch value.(type) {
+	case anySliceArrayReflect, anyArrayArrayReflect, *anyMultiDimSliceArray:
+		return m.planEncode(oid, format, value, depth)
 	}
 
 	oidMemo := m.memoizedEncodePlans[oid]
@@ -1683,13 +1694,34 @@ func (plan *wrapStringEncodePlan) Encode(value any, buf []byte) (newBuf []byte, 
 }
 
 type wrapTimeEncodePlan struct {
+	next timeEncodePlan
+}
+
+// timeEncodePlan is an EncodePlan that can encode a time.Time without a timeWrapper.
+type timeEncodePlan interface {
+	encodeTime(t time.Time, buf []byte) ([]byte, error)
+}
+
+// timeWrapperEncodePlan encodes a time.Time as a timeWrapper with an EncodePlan
+// that does not implement timeEncodePlan.
+type timeWrapperEncodePlan struct {
 	next EncodePlan
 }
 
-func (plan *wrapTimeEncodePlan) SetNext(next EncodePlan) { plan.next = next }
+func (plan timeWrapperEncodePlan) encodeTime(t time.Time, buf []byte) ([]byte, error) {
+	return plan.next.Encode(timeWrapper(t), buf)
+}
+
+func (plan *wrapTimeEncodePlan) SetNext(next EncodePlan) {
+	if p, ok := next.(timeEncodePlan); ok {
+		plan.next = p
+		return
+	}
+	plan.next = timeWrapperEncodePlan{next: next}
+}
 
 func (plan *wrapTimeEncodePlan) Encode(value any, buf []byte) (newBuf []byte, err error) {
-	return plan.next.Encode(timeWrapper(value.(time.Time)), buf)
+	return plan.next.encodeTime(value.(time.Time), buf)
 }
 
 type wrapDurationEncodePlan struct {
@@ -1944,8 +1976,16 @@ type wrapMultiDimSliceEncodePlan struct {
 func (plan *wrapMultiDimSliceEncodePlan) SetNext(next EncodePlan) { plan.next = next }
 
 func (plan *wrapMultiDimSliceEncodePlan) Encode(value any, buf []byte) (newBuf []byte, err error) {
+	sliceValue := reflect.ValueOf(value)
+
+	// Plans are memoized by type, but whether a slice is ragged depends on its value. So it must be checked for every
+	// value, not only when planning. Otherwise, elements could be silently dropped or Index could panic.
+	if isRagged(sliceValue) {
+		return nil, fmt.Errorf("cannot encode ragged multi-dimensional slice %T", value)
+	}
+
 	w := anyMultiDimSliceArray{
-		slice: reflect.ValueOf(value),
+		slice: sliceValue,
 	}
 
 	return plan.next.Encode(&w, buf)
@@ -2039,7 +2079,7 @@ func (m *Map) Encode(oid uint32, formatCode int16, value any, buf []byte) (newBu
 // with m by calling RegisterDefaultPgType.
 //
 // As of Go 1.27, database/sql calls the driver directly to scan columns when using pgx's stdlib package, so this is
-// no longer necessary.
+// no longer necessary. The stdlib package then scans into v as if v had been passed directly, using m.
 func (m *Map) SQLScanner(v any) sql.Scanner {
 	if s, ok := v.(sql.Scanner); ok {
 		return s
@@ -2051,6 +2091,15 @@ func (m *Map) SQLScanner(v any) sql.Scanner {
 type sqlScannerWrapper struct {
 	m *Map
 	v any
+}
+
+func init() {
+	sqlscanner.Unwrap = func(s any) (m, dst any, ok bool) {
+		if w, ok := s.(*sqlScannerWrapper); ok {
+			return w.m, w.v, true
+		}
+		return nil, nil, false
+	}
 }
 
 func (w *sqlScannerWrapper) Scan(src any) error {
@@ -2067,11 +2116,71 @@ func (w *sqlScannerWrapper) Scan(src any) error {
 		case []byte:
 			bufSrc = src
 		default:
-			bufSrc = fmt.Append(nil, bufSrc)
+			// src is already decoded (e.g. int64, float64, bool, or time.Time). If w.v points to that type, assign it
+			// directly rather than round trip it through text, which could lose precision or change a time.Time's location.
+			dst := reflect.ValueOf(w.v)
+			if setDriverValue(dst, reflect.ValueOf(src)) {
+				return nil
+			}
+
+			bufSrc = driverValueToText(w.m, t, dst, src)
 		}
 	}
 
 	return w.m.Scan(t.OID, TextFormatCode, bufSrc, w.v)
+}
+
+// setDriverValue sets the value dst points to, through any number of pointers, to src if it has src's type. e.g. dst
+// can be a *time.Time or a **time.Time for a time.Time src. Like pointerPointerScanPlan, it allocates a new value for
+// each intermediate pointer rather than write through one the caller already set. It reports whether it set the value.
+func setDriverValue(dst, src reflect.Value) bool {
+	if dst.Kind() != reflect.Pointer || dst.IsNil() {
+		return false
+	}
+
+	t := dst.Type()
+	for t.Kind() == reflect.Pointer && t.Elem() != src.Type() {
+		t = t.Elem()
+	}
+	if t.Kind() != reflect.Pointer {
+		return false
+	}
+
+	for dst.Type() != t {
+		dst = dst.Elem()
+		dst.Set(reflect.New(dst.Type().Elem()))
+	}
+	dst.Elem().Set(src)
+	return true
+}
+
+// driverValueToText converts src, a driver.Value other than string or []byte (e.g. int64, float64, bool, or
+// time.Time), to text for the codec of t to scan into dst.
+func driverValueToText(m *Map, t *Type, dst reflect.Value, src any) []byte {
+	toString := dst.Kind() == reflect.Pointer && dst.Type().Elem().Kind() == reflect.String
+
+	switch src := src.(type) {
+	case time.Time:
+		// Match database/sql, which converts a time.Time to a string with RFC 3339 rather than time.Time.String.
+		if toString {
+			return src.AppendFormat(nil, time.RFC3339Nano)
+		}
+
+		// Otherwise use the format the codec parses (e.g. a PostgreSQL date or timestamptz).
+		if buf, err := m.Encode(t.OID, TextFormatCode, src, nil); err == nil {
+			return buf
+		}
+	case float64:
+		// Use decimal notation so an integer codec accepts a whole number such as 1e6, which fmt formats as "1e+06".
+		// Strings keep fmt's format, which matches database/sql.
+		if !toString {
+			return strconv.AppendFloat(nil, src, 'f', -1, 64)
+		}
+	}
+
+	// Format numbers and bools as plain text rather than encoding them with the codec, which could convert them lossily
+	// (e.g. truncate 1.9 into an int8). The codec's text parser rejects values it cannot represent.
+	return fmt.Append(nil, src)
 }
 
 var valuerReflectType = reflect.TypeFor[driver.Valuer]()

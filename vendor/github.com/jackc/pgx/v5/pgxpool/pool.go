@@ -3,6 +3,7 @@ package pgxpool
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math/rand/v2"
 	"runtime"
 	"strconv"
@@ -31,6 +32,7 @@ type connResource struct {
 	poolRows   []poolRow
 	poolRowss  []poolRows
 	maxAgeTime time.Time
+	readyTime  time.Time // when the connection, including AfterConnect, was established
 }
 
 func (cr *connResource) getConn(p *Pool, res *puddle.Resource[*connResource]) *Conn {
@@ -83,7 +85,7 @@ type Pool struct {
 
 	p                     *puddle.Pool[*connResource]
 	config                *Config
-	beforeConnect         func(context.Context, *pgx.ConnConfig) error
+	connect               func(context.Context) (*pgx.Conn, error)
 	afterConnect          func(context.Context, *pgx.Conn) error
 	prepareConn           func(context.Context, *pgx.Conn) (bool, error)
 	afterRelease          func(*pgx.Conn) bool
@@ -112,14 +114,25 @@ type Pool struct {
 
 // ShouldPingParams are the parameters passed to ShouldPing.
 type ShouldPingParams struct {
-	Conn         *pgx.Conn
+	Conn *pgx.Conn
+
+	// IdleDuration is how long it has been since the connection was last released, or since it was established if it has
+	// never been released. It does not include the time taken to establish the connection.
 	IdleDuration time.Duration
 }
 
-// Config is the configuration struct for creating a pool. It must be created by [ParseConfig] and then it can be
-// modified.
+// Config describes pool inputs and lifecycle settings. Configs passed to
+// [NewWithConfig] must be created by [ParseConfig]. [New2] returns an inspection
+// snapshot through [Pool.Config]; it cannot be used with NewWithConfig.
 type Config struct {
+	// For New2 snapshots, ConnConfig contains the inputs passed to pgx.Connect2,
+	// with pool settings removed. Inspect an acquired connection's Config for
+	// the effective execution settings.
 	ConnConfig *pgx.ConnConfig
+
+	// New2Options captures the original New2 options, including pointer presence.
+	// It is nil for legacy configs and is ignored by NewWithConfig.
+	New2Options *Options
 
 	// BeforeConnect is called before a new connection is made. It is passed a copy of the underlying [pgx.ConnConfig] and
 	// will not impact any existing open connections.
@@ -199,24 +212,37 @@ type Config struct {
 	// The default is 1 minute.
 	HealthCheckPeriod time.Duration
 
-	createdByParseConfig bool // Used to enforce created by ParseConfig rule.
+	new2ConnString       string // Original input before removing pool settings.
+	createdByParseConfig bool   // Used to enforce created by ParseConfig rule.
 }
 
 // Copy returns a deep copy of the config that is safe to use and modify.
 // The only exception is the tls.Config:
 // according to the tls.Config docs it must not be modified after creation.
+// Callback closures and tracer implementations are shared.
 func (c *Config) Copy() *Config {
 	newConfig := new(Config)
 	*newConfig = *c
 	newConfig.ConnConfig = c.ConnConfig.Copy()
+	if c.New2Options != nil {
+		opts := c.New2Options.Copy()
+		newConfig.New2Options = &opts
+	}
 	return newConfig
 }
 
-// ConnString returns the connection string as parsed by pgxpool.ParseConfig into pgxpool.Config.
-func (c *Config) ConnString() string { return c.ConnConfig.ConnString() }
+// ConnString returns the original string supplied to ParseConfig or New2.
+func (c *Config) ConnString() string {
+	if !c.createdByParseConfig {
+		return c.new2ConnString
+	}
+	return c.ConnConfig.ConnString()
+}
 
 // New creates a new Pool. See [ParseConfig] for information on connString format and
 // [NewWithConfig] for how connections are established in the background.
+//
+// [New2] is recommended instead.
 func New(ctx context.Context, connString string) (*Pool, error) {
 	config, err := ParseConfig(connString)
 	if err != nil {
@@ -231,6 +257,8 @@ func New(ctx context.Context, connString string) (*Pool, error) {
 // The startup attempt uses ctx's values but ignores its cancellation and deadline.
 // Connection errors are not returned by NewWithConfig. Acquire a connection to check if a
 // connection can be established.
+//
+// [New2] is recommended instead.
 func NewWithConfig(ctx context.Context, config *Config) (*Pool, error) {
 	// Default values are set in ParseConfig. Enforce initial creation by ParseConfig rather than setting defaults from
 	// zero values.
@@ -238,6 +266,23 @@ func NewWithConfig(ctx context.Context, config *Config) (*Pool, error) {
 		panic("config must be created by ParseConfig")
 	}
 
+	beforeConnect := config.BeforeConnect
+	factory := func(ctx context.Context) (*pgx.Conn, error) {
+		connConfig := config.ConnConfig.Copy()
+		if connConfig.ConnectTimeout <= 0 {
+			connConfig.ConnectTimeout = 2 * time.Minute
+		}
+		if beforeConnect != nil {
+			if err := beforeConnect(ctx, connConfig); err != nil {
+				return nil, err
+			}
+		}
+		return pgx.ConnectConfig(ctx, connConfig)
+	}
+	return newPool(ctx, config, factory, 0)
+}
+
+func newPool(ctx context.Context, config *Config, factory func(context.Context) (*pgx.Conn, error), connectTimeout time.Duration) (*Pool, error) {
 	prepareConn := config.PrepareConn
 	if prepareConn == nil && config.BeforeAcquire != nil {
 		prepareConn = func(ctx context.Context, conn *pgx.Conn) (bool, error) {
@@ -247,7 +292,7 @@ func NewWithConfig(ctx context.Context, config *Config) (*Pool, error) {
 
 	p := &Pool{
 		config:                config,
-		beforeConnect:         config.BeforeConnect,
+		connect:               factory,
 		afterConnect:          config.AfterConnect,
 		prepareConn:           prepareConn,
 		afterRelease:          config.AfterRelease,
@@ -285,34 +330,30 @@ func NewWithConfig(ctx context.Context, config *Config) (*Pool, error) {
 		&puddle.Config[*connResource]{
 			Constructor: func(ctx context.Context) (*connResource, error) {
 				p.newConnsCount.Add(1)
-				connConfig := p.config.ConnConfig.Copy()
-
-				// Connection will continue in background even if Acquire is canceled. Ensure that a connect won't hang forever.
-				if connConfig.ConnectTimeout <= 0 {
-					connConfig.ConnectTimeout = 2 * time.Minute
+				if connectTimeout > 0 {
+					var cancel context.CancelFunc
+					ctx, cancel = context.WithTimeout(ctx, connectTimeout)
+					defer cancel()
 				}
-
-				if p.beforeConnect != nil {
-					if err := p.beforeConnect(ctx, connConfig); err != nil {
-						return nil, err
-					}
-				}
-
-				conn, err := pgx.ConnectConfig(ctx, connConfig)
+				conn, err := p.connect(ctx)
 				if err != nil {
 					return nil, err
 				}
 
 				if p.afterConnect != nil {
 					err = p.afterConnect(ctx, conn)
-					if err != nil {
-						conn.Close(ctx)
-						return nil, err
-					}
+				}
+				if err == nil && connectTimeout > 0 {
+					err = ctx.Err()
+				}
+				if err != nil {
+					conn.Close(ctx)
+					return nil, err
 				}
 
 				jitterSecs := rand.Float64() * config.MaxConnLifetimeJitter.Seconds()
-				maxAgeTime := time.Now().Add(config.MaxConnLifetime).Add(time.Duration(jitterSecs) * time.Second)
+				readyTime := time.Now()
+				maxAgeTime := readyTime.Add(config.MaxConnLifetime).Add(time.Duration(jitterSecs) * time.Second)
 
 				cr := &connResource{
 					conn:       conn,
@@ -320,6 +361,7 @@ func NewWithConfig(ctx context.Context, config *Config) (*Pool, error) {
 					poolRows:   make([]poolRow, 64),
 					poolRowss:  make([]poolRows, 64),
 					maxAgeTime: maxAgeTime,
+					readyTime:  readyTime,
 				}
 
 				return cr, nil
@@ -372,6 +414,8 @@ func NewWithConfig(ctx context.Context, config *Config) (*Pool, error) {
 //
 //	# Example URL
 //	postgres://jack:secret@pg.example.com:5432/mydb?sslmode=verify-full&pool_max_conns=10&pool_max_conn_lifetime=1h30m
+//
+// [New2] is recommended instead of parsing a config and creating a pool with it.
 func ParseConfig(connString string) (*Config, error) {
 	connConfig, err := pgx.ParseConfig(connString)
 	if err != nil {
@@ -383,99 +427,65 @@ func ParseConfig(connString string) (*Config, error) {
 		createdByParseConfig: true,
 	}
 
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_max_conns"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_max_conns")
-		n, err := strconv.ParseInt(s, 10, 32)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_max_conns", err)
-		}
-		if n < 1 {
-			return nil, pgconn.NewParseConfigError(connString, "pool_max_conns too small", err)
-		}
-		config.MaxConns = int32(n)
-	} else {
-		config.MaxConns = defaultMaxConns
-		if numCPU := int32(runtime.NumCPU()); numCPU > config.MaxConns {
-			config.MaxConns = numCPU
-		}
+	key, err := config.parsePoolSettings(connConfig.RuntimeParams)
+	if config.MaxConns < 1 {
+		return nil, pgconn.NewParseConfigError(connString, "pool_max_conns too small", nil)
 	}
-
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_min_conns"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_min_conns")
-		n, err := strconv.ParseInt(s, 10, 32)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_min_conns", err)
-		}
-		config.MinConns = int32(n)
-	} else {
-		config.MinConns = defaultMinConns
+	if err != nil {
+		return nil, pgconn.NewParseConfigError(connString, "cannot parse "+key, err)
 	}
-
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_min_idle_conns"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_min_idle_conns")
-		n, err := strconv.ParseInt(s, 10, 32)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_min_idle_conns", err)
-		}
-		config.MinIdleConns = int32(n)
-	} else {
-		config.MinIdleConns = defaultMinIdleConns
-	}
-
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_max_conn_lifetime"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_max_conn_lifetime")
-		d, err := time.ParseDuration(s)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_max_conn_lifetime", err)
-		}
-		config.MaxConnLifetime = d
-	} else {
-		config.MaxConnLifetime = defaultMaxConnLifetime
-	}
-
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_max_conn_idle_time"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_max_conn_idle_time")
-		d, err := time.ParseDuration(s)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_max_conn_idle_time", err)
-		}
-		config.MaxConnIdleTime = d
-	} else {
-		config.MaxConnIdleTime = defaultMaxConnIdleTime
-	}
-
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_health_check_period"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_health_check_period")
-		d, err := time.ParseDuration(s)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_health_check_period", err)
-		}
-		config.HealthCheckPeriod = d
-	} else {
-		config.HealthCheckPeriod = defaultHealthCheckPeriod
-	}
-
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_max_conn_lifetime_jitter"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_max_conn_lifetime_jitter")
-		d, err := time.ParseDuration(s)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_max_conn_lifetime_jitter", err)
-		}
-		config.MaxConnLifetimeJitter = d
-	}
-
-	if s, ok := config.ConnConfig.Config.RuntimeParams["pool_ping_timeout"]; ok {
-		delete(connConfig.Config.RuntimeParams, "pool_ping_timeout")
-		d, err := time.ParseDuration(s)
-		if err != nil {
-			return nil, pgconn.NewParseConfigError(connString, "cannot parse pool_ping_timeout", err)
-		}
-		config.PingTimeout = d
-	} else {
-		config.PingTimeout = defaultPingTimeout
-	}
-
 	return config, nil
+}
+
+// parsePoolSettings consumes the pool parameters in settings. ParseConfig
+// supplies legacy RuntimeParams, while New2 supplies only parameters extracted
+// from the original string. Each caller handles errors and overrides separately.
+func (c *Config) parsePoolSettings(settings map[string]string) (string, error) {
+	c.MaxConns = max(defaultMaxConns, int32(runtime.NumCPU()))
+	c.MinConns = defaultMinConns
+	c.MinIdleConns = defaultMinIdleConns
+	c.MaxConnLifetime = defaultMaxConnLifetime
+	c.MaxConnIdleTime = defaultMaxConnIdleTime
+	c.HealthCheckPeriod = defaultHealthCheckPeriod
+	c.PingTimeout = defaultPingTimeout
+
+	for _, setting := range []struct {
+		key string
+		dst *int32
+	}{
+		{"pool_max_conns", &c.MaxConns},
+		{"pool_min_conns", &c.MinConns},
+		{"pool_min_idle_conns", &c.MinIdleConns},
+	} {
+		if value, ok := settings[setting.key]; ok {
+			n, err := strconv.ParseInt(value, 10, 32)
+			if err != nil {
+				return setting.key, err
+			}
+			*setting.dst = int32(n)
+			delete(settings, setting.key)
+		}
+	}
+	for _, setting := range []struct {
+		key string
+		dst *time.Duration
+	}{
+		{"pool_max_conn_lifetime", &c.MaxConnLifetime},
+		{"pool_max_conn_idle_time", &c.MaxConnIdleTime},
+		{"pool_health_check_period", &c.HealthCheckPeriod},
+		{"pool_max_conn_lifetime_jitter", &c.MaxConnLifetimeJitter},
+		{"pool_ping_timeout", &c.PingTimeout},
+	} {
+		if value, ok := settings[setting.key]; ok {
+			d, err := time.ParseDuration(value)
+			if err != nil {
+				return setting.key, err
+			}
+			*setting.dst = d
+			delete(settings, setting.key)
+		}
+	}
+	return "", nil
 }
 
 // Close closes all connections in the pool and rejects future [Pool.Acquire] calls. Blocks until all connections are returned
@@ -640,7 +650,7 @@ func (p *Pool) Acquire(ctx context.Context) (c *Conn, err error) {
 	// Try to acquire from the connection pool up to maxConns + 1 times, so that
 	// any that fatal errors would empty the pool and still at least try 1 fresh
 	// connection.
-	for range int(p.maxConns) + 1 {
+	for retriesLeft := p.maxConns; retriesLeft >= 0; retriesLeft-- {
 		res, err := p.p.Acquire(ctx)
 		if err != nil {
 			return nil, err
@@ -657,7 +667,11 @@ func (p *Pool) Acquire(ctx context.Context) (c *Conn, err error) {
 			continue
 		}
 
-		shouldPingParams := ShouldPingParams{Conn: cr.conn, IdleDuration: res.IdleDuration()}
+		// Until a resource is first released, puddle measures its idle duration from before the connection attempt started.
+		// Do not count the time spent connecting as idle time. Otherwise, a new connection that was slow to establish would
+		// be pinged immediately.
+		idleDuration := min(res.IdleDuration(), time.Since(cr.readyTime))
+		shouldPingParams := ShouldPingParams{Conn: cr.conn, IdleDuration: idleDuration}
 		if p.shouldPing(ctx, shouldPingParams) {
 			pingErrChan := make(chan error, 1)
 			pingCtx, cancelPing := context.WithCancel(context.WithoutCancel(ctx))
@@ -680,6 +694,9 @@ func (p *Pool) Acquire(ctx context.Context) (c *Conn, err error) {
 			case err := <-pingErrChan:
 				if err != nil {
 					res.Destroy()
+					if retriesLeft == 0 {
+						return nil, fmt.Errorf("pgxpool: too many failed attempts acquiring connection: ping failed: %w", err)
+					}
 					continue
 				}
 			case <-ctx.Done():
@@ -761,8 +778,13 @@ func (p *Pool) Reset() {
 	p.p.Reset()
 }
 
-// Config returns a copy of config that was used to initialize this [Pool].
-func (p *Pool) Config() *Config { return p.config.Copy() }
+// Config returns an independent copy of the pool inputs and effective lifecycle settings.
+// For New2 pools, ConnString and New2Options can be passed to New2 to create another
+// pool with fresh external inputs. These snapshots cannot be used with NewWithConfig.
+// Callback closures and tracer implementations are shared.
+func (p *Pool) Config() *Config {
+	return p.config.Copy()
+}
 
 // Stat returns a pgxpool.Stat struct with a snapshot of Pool statistics.
 func (p *Pool) Stat() *Stat {
