@@ -181,14 +181,17 @@ func (plan *scanPlanTextCompositeToCompositeIndexScanner) Scan(src []byte, targe
 	scanner := NewCompositeTextScanner(plan.m, src)
 	for i, field := range plan.cc.Fields {
 		if scanner.Next() {
-			fieldTarget := targetScanner.ScanIndex(i)
+			fieldTarget, err := compositeFieldTarget(targetScanner, i)
+			if err != nil {
+				return err
+			}
 			if fieldTarget != nil {
 				fieldPlan := plan.m.PlanScan(field.Type.OID, TextFormatCode, fieldTarget)
 				if fieldPlan == nil {
 					return fmt.Errorf("unable to encode %v into OID %d in text format", field, field.Type.OID)
 				}
 
-				err := fieldPlan.Scan(scanner.Bytes(), fieldTarget)
+				err = fieldPlan.Scan(scanner.Bytes(), fieldTarget)
 				if err != nil {
 					return err
 				}
@@ -335,11 +338,23 @@ func (cfs *CompositeBinaryScanner) FieldCount() int {
 // a slice, so indexing past its end would panic. A source with more fields than
 // the destination is a mismatch that must be reported as an error.
 func compositeFieldTarget(targetScanner CompositeIndexScanner, i int) (any, error) {
-	if cf, ok := targetScanner.(CompositeFields); ok && i >= len(cf) {
+	var cf CompositeFields
+	switch target := targetScanner.(type) {
+	case CompositeFields:
+		cf = target
+	case *CompositeFields:
+		if target != nil {
+			cf = *target
+		}
+	default:
+		return targetScanner.ScanIndex(i), nil
+	}
+
+	if i >= len(cf) {
 		return nil, fmt.Errorf("cannot scan composite field %d into CompositeFields of length %d", i, len(cf))
 	}
 
-	return targetScanner.ScanIndex(i), nil
+	return cf[i], nil
 }
 
 // Bytes returns the bytes of the field most recently read by Scan().

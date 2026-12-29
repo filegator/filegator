@@ -17,12 +17,20 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-// ConnConfig contains all the options used to establish a connection. It must be created by [ParseConfig] and
-// then it can be modified. A manually initialized ConnConfig will cause [ConnectConfig] to panic.
+// ConnConfig describes connection inputs and pgx execution settings. Configs used
+// with [ConnectConfig] must be created by [ParseConfig]. [Connect2] returns an
+// inspection snapshot through [Conn.Config]; it cannot be used with ConnectConfig.
 type ConnConfig struct {
 	pgconn.Config
 
 	Tracer QueryTracer
+
+	// Connect2String and Connect2Options capture the arguments supplied to Connect2.
+	// Connect2Options is nil for legacy configs. The embedded pgconn.Config is empty
+	// for Connect2 snapshots; use PgConn().ConnectionInfo() for the selected endpoint.
+	// Legacy constructors ignore these fields and reject snapshots returned by Connect2.
+	Connect2String  string
+	Connect2Options *ConnectOptions2
 
 	// Original connection string that was parsed into config.
 	connString string
@@ -53,21 +61,31 @@ type ParseConfigOptions struct {
 // Copy returns a deep copy of the config that is safe to use and modify.
 // The only exception is the tls.Config:
 // according to the tls.Config docs it must not be modified after creation.
+// Callback closures and tracer implementations are shared.
 func (cc *ConnConfig) Copy() *ConnConfig {
 	newConfig := new(ConnConfig)
 	*newConfig = *cc
 	newConfig.Config = *newConfig.Config.Copy()
+	if cc.Connect2Options != nil {
+		opts := cc.Connect2Options.Copy()
+		newConfig.Connect2Options = &opts
+	}
 	return newConfig
 }
 
-// ConnString returns the connection string as parsed by pgx.ParseConfig into pgx.ConnConfig.
-func (cc *ConnConfig) ConnString() string { return cc.connString }
+// ConnString returns the original string supplied to ParseConfig or Connect2.
+func (cc *ConnConfig) ConnString() string {
+	if !cc.createdByParseConfig {
+		return cc.Connect2String
+	}
+	return cc.connString
+}
 
 // Conn is a PostgreSQL connection handle. It is not safe for concurrent usage. Use a connection pool to manage access
 // to multiple database connections from multiple goroutines.
 type Conn struct {
 	pgConn                  *pgconn.PgConn
-	config                  *ConnConfig // config used when establishing this connection
+	config                  *ConnConfig // legacy configuration or Connect2 input snapshot
 	preparedStatements      map[string]*pgconn.StatementDescription
 	failedDescribeStatement string
 	statementCache          stmtcache.Cache
@@ -133,6 +151,8 @@ var (
 
 // Connect establishes a connection with a PostgreSQL server with a connection string. See
 // [pgconn.Connect] for details.
+//
+// [Connect2] is recommended instead.
 func Connect(ctx context.Context, connString string) (*Conn, error) {
 	connConfig, err := ParseConfig(connString)
 	if err != nil {
@@ -143,6 +163,8 @@ func Connect(ctx context.Context, connString string) (*Conn, error) {
 
 // ConnectWithOptions behaves exactly like Connect with the addition of options. At the present options is only used to
 // provide a [pgconn.GetSSLPasswordFunc] function.
+//
+// [Connect2] is recommended instead.
 func ConnectWithOptions(ctx context.Context, connString string, options ParseConfigOptions) (*Conn, error) {
 	connConfig, err := ParseConfigWithOptions(connString, options)
 	if err != nil {
@@ -153,6 +175,8 @@ func ConnectWithOptions(ctx context.Context, connString string, options ParseCon
 
 // ConnectConfig establishes a connection with a PostgreSQL server with a configuration struct.
 // connConfig must have been created by [ParseConfig].
+//
+// [Connect2] is recommended instead.
 func ConnectConfig(ctx context.Context, connConfig *ConnConfig) (*Conn, error) {
 	// In general this improves safety. In particular avoid the config.Config.OnNotification mutation from affecting other
 	// connections with the same config. See https://github.com/jackc/pgx/issues/618.
@@ -163,6 +187,8 @@ func ConnectConfig(ctx context.Context, connConfig *ConnConfig) (*Conn, error) {
 
 // ParseConfigWithOptions behaves exactly as [ParseConfig] does with the addition of options. At the present options is
 // only used to provide a [pgconn.GetSSLPasswordFunc] function.
+//
+// [Connect2] is recommended instead of parsing a config and connecting with it.
 func ParseConfigWithOptions(connString string, options ParseConfigOptions) (*ConnConfig, error) {
 	config, err := pgconn.ParseConfigWithOptions(connString, options.ParseConfigOptions)
 	if err != nil {
@@ -192,18 +218,9 @@ func ParseConfigWithOptions(connString string, options ParseConfigOptions) (*Con
 	defaultQueryExecMode := QueryExecModeCacheStatement
 	if s, ok := config.RuntimeParams["default_query_exec_mode"]; ok {
 		delete(config.RuntimeParams, "default_query_exec_mode")
-		switch s {
-		case "cache_statement":
-			defaultQueryExecMode = QueryExecModeCacheStatement
-		case "cache_describe":
-			defaultQueryExecMode = QueryExecModeCacheDescribe
-		case "describe_exec":
-			defaultQueryExecMode = QueryExecModeDescribeExec
-		case "exec":
-			defaultQueryExecMode = QueryExecModeExec
-		case "simple_protocol":
-			defaultQueryExecMode = QueryExecModeSimpleProtocol
-		default:
+		var ok bool
+		defaultQueryExecMode, ok = parseQueryExecMode(s)
+		if !ok {
 			return nil, pgconn.NewParseConfigError(
 				connString, "invalid default_query_exec_mode", fmt.Errorf("unknown value %q", s),
 			)
@@ -236,23 +253,25 @@ func ParseConfigWithOptions(connString string, options ParseConfigOptions) (*Con
 //   - description_cache_capacity.
 //     The maximum size of the description cache used when executing a query with "cache_describe" query exec mode.
 //     Default: 512.
+//
+// [Connect2] is recommended instead of parsing a config and connecting with it.
 func ParseConfig(connString string) (*ConnConfig, error) {
 	return ParseConfigWithOptions(connString, ParseConfigOptions{})
 }
 
 // connect connects to a database. connect takes ownership of config. The caller must not use or access it again.
 func connect(ctx context.Context, config *ConnConfig) (c *Conn, err error) {
+	// Default values are set in ParseConfig. Enforce initial creation by ParseConfig rather than setting defaults from
+	// zero values.
+	if !config.createdByParseConfig {
+		panic("config must be created by ParseConfig")
+	}
+
 	if connectTracer, ok := config.Tracer.(ConnectTracer); ok {
 		ctx = connectTracer.TraceConnectStart(ctx, TraceConnectStartData{ConnConfig: config})
 		defer func() {
 			connectTracer.TraceConnectEnd(ctx, TraceConnectEndData{Conn: c, Err: err})
 		}()
-	}
-
-	// Default values are set in ParseConfig. Enforce initial creation by ParseConfig rather than setting defaults from
-	// zero values.
-	if !config.createdByParseConfig {
-		panic("config must be created by ParseConfig")
 	}
 
 	c = &Conn{
@@ -470,8 +489,16 @@ func (c *Conn) PgConn() *pgconn.PgConn { return c.pgConn }
 // TypeMap returns the connection info used for this connection.
 func (c *Conn) TypeMap() *pgtype.Map { return c.typeMap }
 
-// Config returns a copy of config that was used to establish this connection.
-func (c *Conn) Config() *ConnConfig { return c.config.Copy() }
+// Config returns an independent copy of the connection inputs and execution settings.
+// For Connect2, Connect2String and Connect2Options contain captured inputs, and the
+// cache capacities and query mode contain effective values. The embedded pgconn.Config
+// is empty. This snapshot cannot be passed to legacy config-based constructors.
+// To reconnect with fresh external inputs, call Connect2 with a context,
+// config.ConnString(), and *config.Connect2Options. Callback closures and tracer
+// implementations are shared.
+func (c *Conn) Config() *ConnConfig {
+	return c.config.Copy()
+}
 
 // Exec executes sql. sql can be either a prepared statement name or an SQL string. arguments should be referenced
 // positionally from the sql string as $1, $2, etc.
@@ -707,6 +734,23 @@ const (
 	// support the extended protocol.
 	QueryExecModeSimpleProtocol
 )
+
+func parseQueryExecMode(s string) (QueryExecMode, bool) {
+	switch s {
+	case "cache_statement":
+		return QueryExecModeCacheStatement, true
+	case "cache_describe":
+		return QueryExecModeCacheDescribe, true
+	case "describe_exec":
+		return QueryExecModeDescribeExec, true
+	case "exec":
+		return QueryExecModeExec, true
+	case "simple_protocol":
+		return QueryExecModeSimpleProtocol, true
+	default:
+		return 0, false
+	}
+}
 
 func (m QueryExecMode) String() string {
 	switch m {
@@ -1266,6 +1310,8 @@ func (c *Conn) sendBatchExtendedWithDescription(ctx context.Context, b *Batch, d
 			pipeline.SendQueryStatement(bi.sd, c.eqb.ParamValues, c.eqb.ParamFormats, resultFormats)
 		}
 	}
+
+	c.eqb.reset() // Allow c.eqb internal memory to be GC'ed as soon as possible.
 
 	err := pipeline.Sync()
 	if err != nil {

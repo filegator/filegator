@@ -25,13 +25,15 @@ github.com/jackc/pgpassfile
 # github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761
 ## explicit; go 1.14
 github.com/jackc/pgservicefile
-# github.com/jackc/pgx/v5 v5.13.0
+# github.com/jackc/pgx/v5 v5.14.0
 ## explicit; go 1.25.0
 github.com/jackc/pgx/v5
+github.com/jackc/pgx/v5/internal/connstring
 github.com/jackc/pgx/v5/internal/iobufpool
 github.com/jackc/pgx/v5/internal/pgdatetime
 github.com/jackc/pgx/v5/internal/pgio
 github.com/jackc/pgx/v5/internal/sanitize
+github.com/jackc/pgx/v5/internal/sqlscanner
 github.com/jackc/pgx/v5/internal/stmtcache
 github.com/jackc/pgx/v5/pgconn
 github.com/jackc/pgx/v5/pgconn/ctxwatch
@@ -75,16 +77,5 @@ golang.org/x/sys/cpu
 golang.org/x/sys/windows
 # golang.org/x/text v0.45.0
 ## explicit; go 1.26.0
-golang.org/x/text/cases
-golang.org/x/text/internal
-golang.org/x/text/internal/language
-golang.org/x/text/internal/language/compact
-golang.org/x/text/internal/tag
-golang.org/x/text/language
-golang.org/x/text/runes
-golang.org/x/text/secure/bidirule
-golang.org/x/text/secure/precis
 golang.org/x/text/transform
-golang.org/x/text/unicode/bidi
 golang.org/x/text/unicode/norm
-golang.org/x/text/width

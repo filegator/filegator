@@ -18,6 +18,7 @@ import (
 
 	"github.com/jackc/pgpassfile"
 	"github.com/jackc/pgservicefile"
+	"github.com/jackc/pgx/v5/internal/connstring"
 	"github.com/jackc/pgx/v5/pgconn/ctxwatch"
 	"github.com/jackc/pgx/v5/pgproto3"
 )
@@ -222,10 +223,12 @@ type FallbackConfig struct {
 
 // connectOneConfig is the configuration for a single attempt to connect to a single host.
 type connectOneConfig struct {
-	network          string
-	address          string
-	originalHostname string      // original hostname before resolving
-	tlsConfig        *tls.Config // nil disables TLS
+	info           ConnectionInfo
+	tlsConfigFunc  func(context.Context) (*tls.Config, error)
+	allowPlaintext bool
+	usedPlaintext  bool
+	usedPassword   bool        // the server requested password authentication
+	tlsConfig      *tls.Config // nil disables TLS
 }
 
 // isAbsolutePath checks if the provided value is an absolute path either
@@ -347,6 +350,11 @@ func NetworkAddress(host string, port uint16) (network, address string) {
 // When multiple hosts are specified, libpq allows them to have different passwords set via the .pgpass file. pgconn
 // does not.
 //
+// When sslmode is verify-ca or verify-full and no root certificate is configured (sslrootcert, PGSSLROOTCERT, or the
+// default root.crt file), libpq fails. ParseConfig verifies the server certificate against the system roots instead.
+// Because anyone can get a certificate from a system-trusted CA for a host they control, verify-ca then also verifies
+// the host name, the same as verify-full. Roots assigned to TLSConfig.RootCAs count as configured roots.
+//
 // URL query parameters that libpq does not recognize cause libpq to fail with an "invalid URI query parameter" error.
 // ParseConfig accepts them: they become runtime parameters or pgx-specific options (e.g. pool_max_conns).
 //
@@ -367,6 +375,8 @@ func NetworkAddress(host string, port uint16) (network, address string) {
 //   - servicefile.
 //     libpq only reads servicefile from the PGSERVICEFILE environment variable. ParseConfig accepts servicefile as a
 //     part of the connection string.
+//
+// [Connect2] is recommended instead of parsing a config and connecting with it.
 func ParseConfig(connString string) (*Config, error) {
 	var parseConfigOptions ParseConfigOptions
 	return ParseConfigWithOptions(connString, parseConfigOptions)
@@ -375,81 +385,17 @@ func ParseConfig(connString string) (*Config, error) {
 // ParseConfigWithOptions builds a *Config from connString and options with similar behavior to the PostgreSQL standard
 // C library libpq. options contains settings that cannot be specified in a connString such as providing a function to
 // get the SSL password.
+//
+// [Connect2] is recommended instead of parsing a config and connecting with it.
 func ParseConfigWithOptions(connString string, options ParseConfigOptions) (*Config, error) {
 	defaultSettings := defaultSettings()
 	envSettings := parseEnvSettings()
+	// Legacy parsing ignores empty environment settings except sslcertmode.
+	maps.DeleteFunc(envSettings, func(k, v string) bool { return v == "" && k != "sslcertmode" })
 
-	connStringSettings := make(map[string]string)
-	var urlMeta parseURLMeta
-	if connString != "" {
-		var err error
-		// connString may be a database URL or in PostgreSQL keyword/value format
-		if strings.HasPrefix(connString, "postgres://") || strings.HasPrefix(connString, "postgresql://") {
-			connStringSettings, urlMeta, err = parseURLSettings(connString)
-			if err != nil {
-				return nil, &ParseConfigError{ConnString: connString, msg: "failed to parse as URL", err: err}
-			}
-		} else {
-			connStringSettings, err = parseKeywordValueSettings(connString)
-			if err != nil {
-				return nil, &ParseConfigError{ConnString: connString, msg: "failed to parse as keyword/value", err: err}
-			}
-		}
-	}
-
-	if options.ConnStringAllowedKeys != nil {
-		allowed := make(map[string]struct{}, len(options.ConnStringAllowedKeys))
-		for _, k := range options.ConnStringAllowedKeys {
-			allowed[canonicalConnStringKey(k)] = struct{}{}
-		}
-		notAllowed := func(k string) error {
-			return &ParseConfigError{ConnString: connString, msg: fmt.Sprintf("connection string key %q is not in ConnStringAllowedKeys", k)}
-		}
-		_, sslAllowed := allowed["ssl"]
-		_, sslmodeAllowed := allowed["sslmode"]
-
-		// Repeated-key handling and the URI ssl=true alias rewrite can remove
-		// ssl/sslmode occurrences from the final settings map, so those two keys
-		// are validated from what the user actually wrote -- every occurrence,
-		// fail closed -- rather than from what survived. The alias itself is
-		// accepted under either spelling, the same way dbname/database are
-		// interchangeable; an explicit sslmode key or a non-"true" ssl value
-		// only matches its own spelling.
-		if urlMeta.sawRawSSLKey && !sslAllowed {
-			return nil, notAllowed("ssl")
-		}
-		if urlMeta.sawExplicitSSLModeKey && !sslmodeAllowed {
-			return nil, notAllowed("sslmode")
-		}
-		if urlMeta.sawSSLTrueAlias && !sslAllowed && !sslmodeAllowed {
-			return nil, notAllowed("ssl")
-		}
-
-		for k := range connStringSettings {
-			if _, ok := allowed[k]; ok {
-				continue
-			}
-			// A multi-host URI with no explicit ports produces an implied
-			// all-empty port list (e.g. ","), matching libpq. Only that list
-			// -- identified by the parser from the raw syntax, not inferred
-			// from the value -- is exempt from the allow-list: it carries no
-			// user-supplied port text. An explicit empty port (?port= in a
-			// URI or port= in keyword/value form) is user-supplied, and
-			// because a present-but-empty port still shadows PGPORT it must
-			// pass the allow-list like any other key.
-			if k == "port" && urlMeta.impliedEmptyPortList {
-				continue
-			}
-			// A surviving ssl or sslmode entry from a URI was already
-			// validated above against every spelling the user wrote.
-			if k == "ssl" && urlMeta.sawRawSSLKey {
-				continue
-			}
-			if k == "sslmode" && (urlMeta.sawSSLTrueAlias || urlMeta.sawExplicitSSLModeKey) {
-				continue
-			}
-			return nil, notAllowed(k)
-		}
+	connStringSettings, err := parseConnectionString(connString, options.ConnStringAllowedKeys)
+	if err != nil {
+		return nil, err
 	}
 
 	settings := mergeSettings(defaultSettings, envSettings, connStringSettings)
@@ -512,7 +458,6 @@ func ParseConfigWithOptions(connString string, options ParseConfigOptions) (*Con
 	if !present {
 		sslCertMode = "allow"
 	}
-	var err error
 	config.SSLCertMode, err = parseSSLCertMode(sslCertMode)
 	if err != nil {
 		return nil, &ParseConfigError{ConnString: connString, msg: "invalid sslcertmode", err: err}
@@ -726,6 +671,83 @@ func ParseConfigWithOptions(connString string, options ParseConfigOptions) (*Con
 	return config, nil
 }
 
+func parseConnectionString(connString string, allowedKeys []string) (map[string]string, error) {
+	connStringSettings := make(map[string]string)
+	var urlMeta parseURLMeta
+	if connString != "" {
+		var err error
+		// connString may be a database URL or in PostgreSQL keyword/value format
+		if strings.HasPrefix(connString, "postgres://") || strings.HasPrefix(connString, "postgresql://") {
+			connStringSettings, urlMeta, err = parseURLSettings(connString)
+			if err != nil {
+				return nil, &ParseConfigError{ConnString: connString, msg: "failed to parse as URL", err: err}
+			}
+		} else {
+			connStringSettings, err = parseKeywordValueSettings(connString)
+			if err != nil {
+				return nil, &ParseConfigError{ConnString: connString, msg: "failed to parse as keyword/value", err: err}
+			}
+		}
+	}
+
+	if allowedKeys != nil {
+		allowed := make(map[string]struct{}, len(allowedKeys))
+		for _, k := range allowedKeys {
+			allowed[canonicalConnStringKey(k)] = struct{}{}
+		}
+		notAllowed := func(k string) error {
+			return &ParseConfigError{ConnString: connString, msg: fmt.Sprintf("connection string key %q is not in ConnStringAllowedKeys", k)}
+		}
+		_, sslAllowed := allowed["ssl"]
+		_, sslmodeAllowed := allowed["sslmode"]
+
+		// Repeated-key handling and the URI ssl=true alias rewrite can remove
+		// ssl/sslmode occurrences from the final settings map, so those two keys
+		// are validated from what the user actually wrote -- every occurrence,
+		// fail closed -- rather than from what survived. The alias itself is
+		// accepted under either spelling, the same way dbname/database are
+		// interchangeable; an explicit sslmode key or a non-"true" ssl value
+		// only matches its own spelling.
+		if urlMeta.sawRawSSLKey && !sslAllowed {
+			return nil, notAllowed("ssl")
+		}
+		if urlMeta.sawExplicitSSLModeKey && !sslmodeAllowed {
+			return nil, notAllowed("sslmode")
+		}
+		if urlMeta.sawSSLTrueAlias && !sslAllowed && !sslmodeAllowed {
+			return nil, notAllowed("ssl")
+		}
+
+		for k := range connStringSettings {
+			if _, ok := allowed[k]; ok {
+				continue
+			}
+			// A multi-host URI with no explicit ports produces an implied
+			// all-empty port list (e.g. ","), matching libpq. Only that list
+			// -- identified by the parser from the raw syntax, not inferred
+			// from the value -- is exempt from the allow-list: it carries no
+			// user-supplied port text. An explicit empty port (?port= in a
+			// URI or port= in keyword/value form) is user-supplied, and
+			// because a present-but-empty port still shadows PGPORT it must
+			// pass the allow-list like any other key.
+			if k == "port" && urlMeta.impliedEmptyPortList {
+				continue
+			}
+			// A surviving ssl or sslmode entry from a URI was already
+			// validated above against every spelling the user wrote.
+			if k == "ssl" && urlMeta.sawRawSSLKey {
+				continue
+			}
+			if k == "sslmode" && (urlMeta.sawSSLTrueAlias || urlMeta.sawExplicitSSLModeKey) {
+				continue
+			}
+			return nil, notAllowed(k)
+		}
+	}
+
+	return connStringSettings, nil
+}
+
 func mergeSettings(settingSets ...map[string]string) map[string]string {
 	settings := make(map[string]string)
 
@@ -768,9 +790,7 @@ func parseEnvSettings() map[string]string {
 	}
 
 	for envname, realname := range nameMap {
-		value, present := os.LookupEnv(envname)
-		// Preserve an explicitly empty sslcertmode so it is rejected, like libpq.
-		if value != "" || (present && realname == "sslcertmode") {
+		if value, present := os.LookupEnv(envname); present {
 			settings[realname] = value
 		}
 	}
@@ -778,123 +798,28 @@ func parseEnvSettings() map[string]string {
 	return settings
 }
 
-var asciiSpace = [256]uint8{'\t': 1, '\n': 1, '\v': 1, '\f': 1, '\r': 1, ' ': 1}
-
-// unescapeKeywordValue applies libpq's backslash rule to the raw text of a
-// keyword/value value: a backslash is dropped and whatever follows it is taken
-// literally, whatever that character is. A backslash at the very end escapes
-// the end of the string, so it is dropped and contributes nothing -- which is
-// how libpq accepts `host=a\`. Only the unquoted branch can reach that case;
-// inside quotes the escaped terminator leaves the string unterminated and the
-// caller has already rejected it.
-func unescapeKeywordValue(s string) string {
-	if !strings.ContainsRune(s, '\\') {
-		return s
-	}
-
-	var sb strings.Builder
-	sb.Grow(len(s))
-	for i := 0; i < len(s); i++ {
-		if s[i] == '\\' {
-			i++
-			if i == len(s) {
-				break
-			}
-		}
-		sb.WriteByte(s[i])
-	}
-	return sb.String()
+func parseKeywordValueSettings(s string) (map[string]string, error) {
+	return parseKeywordValueSettingsChecked(s, nil)
 }
 
-func parseKeywordValueSettings(s string) (map[string]string, error) {
+func parseKeywordValueSettingsChecked(s string, checkKey func(string) error) (map[string]string, error) {
 	settings := make(map[string]string)
 
-	// Reject NUL bytes up front, as parseURLSettings does. libpq never sees one
-	// because its conninfo strings are NUL-terminated C strings; a Go string can
-	// carry a NUL through to the startup packet, where it acts as a parameter
-	// delimiter rather than data. StartupMessage.Encode refuses such parameters,
-	// but failing here reports the problem against the input that caused it.
-	if strings.IndexByte(s, 0) >= 0 {
-		return nil, errors.New("forbidden NUL byte in connection string")
-	}
-
-	// Trim any leading whitespace so that the loop exits cleanly when only
-	// spaces remain (e.g. trailing spaces after the last value).
-	s = strings.TrimLeft(s, " \t\n\r\v\f")
-	for len(s) > 0 {
-		var key, val string
-		eqIdx := strings.IndexRune(s, '=')
-		if eqIdx < 0 {
-			return nil, errors.New("invalid keyword/value")
-		}
-
-		key = strings.Trim(s[:eqIdx], " \t\n\r\v\f")
-		// libpq reads a keyword as a run of non-space characters and then
-		// requires the next non-space character to be '=', so whitespace
-		// inside a keyword terminates it and is an error. Trimming alone would
-		// accept the space as part of the key and turn a typo into a bogus
-		// RuntimeParam that only the server rejects. Report it as libpq does,
-		// naming the keyword it had read.
-		if i := strings.IndexAny(key, " \t\n\r\v\f"); i >= 0 {
-			return nil, fmt.Errorf(`missing "=" after %q in connection info string`, key[:i])
-		}
-		s = strings.TrimLeft(s[eqIdx+1:], " \t\n\r\v\f")
-		switch {
-		case len(s) == 0:
-		case s[0] != '\'':
-			end := 0
-			for ; end < len(s); end++ {
-				if asciiSpace[s[end]] == 1 {
-					break
-				}
-				if s[end] == '\\' {
-					end++
-					// A trailing backslash escapes the end of the string.
-					// libpq drops it and ends the value there. Break rather
-					// than let the loop's post-increment push end past len(s).
-					if end == len(s) {
-						break
-					}
-				}
-			}
-			val = unescapeKeywordValue(s[:end])
-			// Consume the value and trim any subsequent whitespace so that
-			// multiple trailing spaces don't cause a spurious parse failure.
-			s = strings.TrimLeft(s[end:], " \t\n\r\v\f")
-		default: // quoted string
-			s = s[1:]
-			end := 0
-			for ; end < len(s); end++ {
-				if s[end] == '\'' {
-					break
-				}
-				if s[end] == '\\' {
-					end++
-					if end == len(s) {
-						return nil, errors.New("unterminated quoted string in connection info string")
-					}
-				}
-			}
-			if end == len(s) {
-				return nil, errors.New("unterminated quoted string in connection info string")
-			}
-			val = unescapeKeywordValue(s[:end])
-			// Consume the closing quote and any subsequent whitespace.
-			s = strings.TrimLeft(s[end+1:], " \t\n\r\v\f")
-		}
-
+	err := connstring.ScanKeywords(s, func(key, val string, _, _ int) error {
 		key = canonicalConnStringKey(key)
-
-		if key == "" {
-			return nil, errors.New("invalid keyword/value")
+		if checkKey != nil {
+			if err := checkKey(key); err != nil {
+				return err
+			}
 		}
-
-		if key == "user" && val == "" {
-			continue
+		if key != "user" || val != "" {
+			settings[key] = val
 		}
-		settings[key] = val
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-
 	return settings, nil
 }
 
@@ -952,31 +877,13 @@ func (c *Config) configTLS(settings map[string]string, thisHost string, parseCon
 	}
 
 	if sslrootcert != "" {
-		var caCertPool *x509.CertPool
-
-		if sslrootcert == "system" {
-			var err error
-
-			caCertPool, err = x509.SystemCertPool()
-			if err != nil {
-				return nil, fmt.Errorf("unable to load system certificate pool: %w", err)
-			}
-
-			sslmode = "verify-full"
-		} else {
-			caCertPool = x509.NewCertPool()
-
-			caPath := sslrootcert
-			caCert, err := os.ReadFile(caPath)
-			if err != nil {
-				return nil, fmt.Errorf("unable to read CA file: %w", err)
-			}
-
-			if !caCertPool.AppendCertsFromPEM(caCert) {
-				return nil, errors.New("unable to add CA to cert pool")
-			}
+		caCertPool, err := loadRootCAs(sslrootcert)
+		if err != nil {
+			return nil, err
 		}
-
+		if sslrootcert == "system" {
+			sslmode = "verify-full"
+		}
 		tlsConfig.RootCAs = caCertPool
 		tlsConfig.ClientCAs = caCertPool
 	}
@@ -1024,12 +931,27 @@ func (c *Config) configTLS(settings map[string]string, thisHost string, parseCon
 				Roots:         tlsConfig.RootCAs,
 				Intermediates: x509.NewCertPool(),
 			}
+			// Without roots the chain is verified against the system roots.
+			// Anyone can get a certificate from a system-trusted CA for a
+			// host they control, so the host name must be verified too, as
+			// it is for sslrootcert=system. RootCAs is read here rather
+			// than in ParseConfig because it may be assigned afterwards.
+			if opts.Roots == nil {
+				opts.DNSName = tlsConfig.ServerName
+				if opts.DNSName == "" {
+					opts.DNSName = host
+				}
+			}
 			// Skip the first cert because it's the leaf. All others
 			// are intermediates.
 			for _, cert := range certs[1:] {
 				opts.Intermediates.AddCert(cert)
 			}
 			_, err := certs[0].Verify(opts)
+			var hostnameErr x509.HostnameError
+			if errors.As(err, &hostnameErr) {
+				return fmt.Errorf("sslmode=verify-ca without a root certificate uses the system roots and verifies the host name: %w", err)
+			}
 			return err
 		}
 	case "verify-full":
@@ -1097,6 +1019,25 @@ func (c *Config) configTLS(settings map[string]string, thisHost string, parseCon
 	default:
 		panic("BUG: bad sslmode should already have been caught")
 	}
+}
+
+func loadRootCAs(path string) (*x509.CertPool, error) {
+	if path == "system" {
+		roots, err := x509.SystemCertPool()
+		if err != nil {
+			return nil, fmt.Errorf("unable to load system certificate pool: %w", err)
+		}
+		return roots, nil
+	}
+	pem, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("unable to read CA file: %w", err)
+	}
+	roots := x509.NewCertPool()
+	if !roots.AppendCertsFromPEM(pem) {
+		return nil, errors.New("unable to add CA to cert pool")
+	}
+	return roots, nil
 }
 
 // loadClientCertificate reads sslcert and sslkey and returns the pair, along
@@ -1188,7 +1129,12 @@ func (c *Config) prepareTLSConfigForConnect(config *tls.Config) (*tls.Config, *s
 			config.GetClientCertificate = loader
 		}
 	}
-	switch c.SSLCertMode {
+	return applySSLCertMode(config, c.SSLCertMode)
+}
+
+// applySSLCertMode keeps the certificate exchange state local to one handshake.
+func applySSLCertMode(config *tls.Config, mode string) (*tls.Config, *sslCertState) {
+	switch mode {
 	case "disable":
 		config = config.Clone()
 		config.Certificates = nil

@@ -157,7 +157,7 @@ func (*TimestamptzCodec) PlanEncode(m *Map, oid uint32, format int16, value any)
 
 type encodePlanTimestamptzCodecBinary struct{}
 
-func (encodePlanTimestamptzCodecBinary) Encode(value any, buf []byte) (newBuf []byte, err error) {
+func (plan encodePlanTimestamptzCodecBinary) Encode(value any, buf []byte) (newBuf []byte, err error) {
 	ts, err := value.(TimestamptzValuer).TimestamptzValue()
 	if err != nil {
 		return nil, err
@@ -170,8 +170,7 @@ func (encodePlanTimestamptzCodecBinary) Encode(value any, buf []byte) (newBuf []
 	var microsecSinceY2K int64
 	switch ts.InfinityModifier {
 	case Finite:
-		microsecSinceUnixEpoch := ts.Time.Unix()*1000000 + int64(ts.Time.Nanosecond())/1000
-		microsecSinceY2K = microsecSinceUnixEpoch - microsecFromUnixEpochToY2K
+		return plan.encodeTime(ts.Time, buf)
 	case Infinity:
 		microsecSinceY2K = infinityMicrosecondOffset
 	case NegativeInfinity:
@@ -183,9 +182,15 @@ func (encodePlanTimestamptzCodecBinary) Encode(value any, buf []byte) (newBuf []
 	return buf, nil
 }
 
+// encodeTime encodes t as a finite timestamptz.
+func (encodePlanTimestamptzCodecBinary) encodeTime(t time.Time, buf []byte) ([]byte, error) {
+	microsecSinceUnixEpoch := t.Unix()*1000000 + int64(t.Nanosecond())/1000
+	return pgio.AppendInt64(buf, microsecSinceUnixEpoch-microsecFromUnixEpochToY2K), nil
+}
+
 type encodePlanTimestamptzCodecText struct{}
 
-func (encodePlanTimestamptzCodecText) Encode(value any, buf []byte) (newBuf []byte, err error) {
+func (plan encodePlanTimestamptzCodecText) Encode(value any, buf []byte) (newBuf []byte, err error) {
 	ts, err := value.(TimestamptzValuer).TimestamptzValue()
 	if err != nil {
 		return nil, err
@@ -197,7 +202,7 @@ func (encodePlanTimestamptzCodecText) Encode(value any, buf []byte) (newBuf []by
 
 	switch ts.InfinityModifier {
 	case Finite:
-		buf = pgdatetime.AppendTimestamp(buf, ts.Time.UTC(), "Z")
+		return plan.encodeTime(ts.Time, buf)
 	case Infinity:
 		buf = append(buf, "infinity"...)
 	case NegativeInfinity:
@@ -205,6 +210,11 @@ func (encodePlanTimestamptzCodecText) Encode(value any, buf []byte) (newBuf []by
 	}
 
 	return buf, nil
+}
+
+// encodeTime encodes t as a finite timestamptz.
+func (encodePlanTimestamptzCodecText) encodeTime(t time.Time, buf []byte) ([]byte, error) {
+	return pgdatetime.AppendTimestamp(buf, t.UTC(), "Z"), nil
 }
 
 func (c *TimestamptzCodec) PlanScan(m *Map, oid uint32, format int16, target any) ScanPlan {
