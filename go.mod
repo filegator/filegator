@@ -5,7 +5,7 @@ go 1.27.5
 require (
 	github.com/go-ldap/ldap/v3 v3.4.15
 	github.com/go-sql-driver/mysql v1.11.0
-	github.com/jackc/pgx/v5 v5.14.0
+	github.com/jackc/pgx/v5 v5.14.1
 	github.com/pkg/sftp v1.13.13
 	golang.org/x/crypto v0.62.0
 )
