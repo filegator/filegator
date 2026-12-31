@@ -3,7 +3,6 @@ package sso
 import (
 	"crypto/rand"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -154,11 +153,7 @@ func HomeFor(app config.SSOApplication, username string) string {
 	// The username becomes a path segment, so a name containing a separator or
 	// ".." would climb elsewhere. Such names are encoded instead of rejected,
 	// because the remote application may legitimately use them.
-	safe := username
-	if strings.ContainsAny(username, `/\`) || username == "." || username == ".." ||
-		strings.ContainsRune(username, 0) {
-		safe = hex.EncodeToString([]byte(username))
-	}
+	safe := auth.SafeHomeSegment(username)
 	if strings.Contains(home, "%s") {
 		return strings.ReplaceAll(home, "%s", safe)
 	}

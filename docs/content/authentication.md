@@ -75,7 +75,7 @@ Full key reference: [Configuration]({{< ref "configuration.md" >}}).
 | `remove_domains` | `[]` | Stripped from a typed username before searching, e.g. `["EXAMPLE\\"]` |
 | `default_permissions` | `[]` | Granted to every resolved user |
 | `admin_usernames` | `[]` | Promoted to administrators, with all permissions and home `/` |
-| `home_template` | `/` | Home folder for each user; `%s` becomes the login name. Without it every LDAP user shares the storage root. Use `/%s` to give every user a private folder |
+| `home_template` | `/` | Home folder for each user; `%s` becomes the login name. Without it every LDAP user shares the storage root. Use `/%s` to give every user a private folder. A login name containing `/`, `\`, NUL, or equal to `.` or `..` is hex-encoded in this segment so it cannot escape the template prefix |
 | `user_cache_ttl` | `60` | Seconds a resolved user is cached. `0` means the default, not "no cache" |
 | `timeout` | `10` | Seconds per LDAP operation |
 

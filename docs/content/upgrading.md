@@ -146,6 +146,13 @@ sure everything works:
   username already ends with the suffix gets it again (`jo@lab.test` maps to
   `jo@lab.test@lab.test`), so it cannot collide with a separate `uid=jo` entry
   and share its home, permissions or administrator match.
+- **LDAP `home_template` encodes unsafe login names.** A directory username
+  containing `/`, `\`, NUL, or equal to `.` or `..` is hex-encoded before `%s`
+  is substituted, so it stays one folder under the template instead of
+  climbing to the storage root or another user's parent folder. Ordinary names
+  keep their existing home unchanged. An existing directory account whose
+  username actually contains a separator gets a new encoded home folder after
+  this upgrade; move its files or change the username.
 - **Single sign-on hand-off** (`/auth/sso`): another application signs a
   short-lived ticket and FileGator opens a session for that user, with
   `existing`, `policy` or `create` behaviour. Version 7 could not do this. A

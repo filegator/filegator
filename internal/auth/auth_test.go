@@ -63,6 +63,24 @@ func TestHasPermissions(t *testing.T) {
 	}
 }
 
+func TestSafeHomeSegment(t *testing.T) {
+	for in, want := range map[string]string{
+		"alice":    "alice",
+		"jane.doe": "jane.doe",
+		"jo@x.com": "jo@x.com",
+		".":        "2e",
+		"..":       "2e2e",
+		"../bob":   "2e2e2f626f62",
+		"a/b":      "612f62",
+		`a\b`:      "615c62",
+		"a\x00b":   "610062",
+	} {
+		if got := SafeHomeSegment(in); got != want {
+			t.Errorf("SafeHomeSegment(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestRoles(t *testing.T) {
 	if (&User{Role: RoleAdmin}).IsAdmin() == false {
 		t.Error("admin should be admin")

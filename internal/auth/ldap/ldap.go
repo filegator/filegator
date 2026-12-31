@@ -413,13 +413,15 @@ func (p *Provider) mapEntry(entry *ldapv3.Entry) (ldapUser, bool) {
 	}, true
 }
 
-// homeFor applies the configured home template.
+// homeFor applies the configured home template. The username is encoded as a
+// path segment so a directory account named "..", "." or one containing a
+// separator cannot escape the template prefix when CleanPath normalises it.
 func (p *Provider) homeFor(username string) string {
 	tpl := strings.TrimSpace(p.cfg.HomeTemplate)
 	if tpl == "" {
 		return "/"
 	}
-	home := strings.ReplaceAll(tpl, "%s", username)
+	home := strings.ReplaceAll(tpl, "%s", auth.SafeHomeSegment(username))
 	if !strings.HasPrefix(home, "/") {
 		home = "/" + home
 	}

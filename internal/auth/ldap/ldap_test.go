@@ -1,6 +1,7 @@
 package ldap
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 
 	"github.com/filegator/filegator/internal/auth"
 	"github.com/filegator/filegator/internal/config"
+	"github.com/filegator/filegator/internal/storage"
 )
 
 // testConfig returns a valid configuration that never connects anywhere.
@@ -170,6 +172,39 @@ func TestHomeForTemplate(t *testing.T) {
 	p = newProvider(t, cfg)
 	if got := p.homeFor("alice"); got != "/home/alice" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestHomeForEncodesUnsafeUsernames(t *testing.T) {
+	cfg := testConfig()
+	cfg.HomeTemplate = "/users/%s"
+	p := newProvider(t, cfg)
+
+	for _, name := range []string{".", "..", "../bob", "bob/../alice", `a\b`, "a\x00b"} {
+		home := p.homeFor(name)
+		cleaned, err := storage.CleanPath(home)
+		if err != nil {
+			t.Errorf("homeFor(%q) = %q: CleanPath: %v", name, home, err)
+			continue
+		}
+		if want := "/users/" + auth.SafeHomeSegment(name); home != want {
+			t.Errorf("homeFor(%q) = %q, want %q", name, home, want)
+		}
+		if !strings.HasPrefix(cleaned, "/users/") || cleaned == "/users" || cleaned == "/" {
+			t.Errorf("homeFor(%q) = %q cleans to %q, outside /users/", name, home, cleaned)
+		}
+	}
+
+	// mapEntry applies the same encoding before the home reaches the scope.
+	u, ok := p.mapEntry(entry("..", "Dot Dot", "uid=..,dc=example,dc=com"))
+	if !ok {
+		t.Fatal("entry rejected")
+	}
+	if u.user.HomeDir != "/users/2e2e" {
+		t.Errorf("home = %q, want /users/2e2e", u.user.HomeDir)
+	}
+	if cleaned, err := storage.CleanPath(u.user.HomeDir); err != nil || cleaned != "/users/2e2e" {
+		t.Errorf("mapEntry home cleans to %q, err=%v", cleaned, err)
 	}
 }
 

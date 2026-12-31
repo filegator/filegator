@@ -8,6 +8,7 @@
 package auth
 
 import (
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"slices"
@@ -163,6 +164,18 @@ func (u *User) has(p Permission) bool {
 		return IsGuestPermission(p)
 	}
 	return true
+}
+
+// SafeHomeSegment turns an account name into one path segment for a home
+// template. Names containing a separator, NUL, "." or ".." are hex-encoded so
+// substituting %s cannot climb out of the template prefix; ordinary names are
+// returned unchanged so existing homes stay where they are.
+func SafeHomeSegment(username string) string {
+	if username == "." || username == ".." ||
+		strings.ContainsAny(username, `/\`) || strings.ContainsRune(username, 0) {
+		return hex.EncodeToString([]byte(username))
+	}
+	return username
 }
 
 // ValidRole reports whether r is a known role.
