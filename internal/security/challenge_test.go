@@ -3,6 +3,7 @@ package security
 import (
 	"bytes"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 )
@@ -36,7 +37,13 @@ func TestChallengeTamperAndExpiry(t *testing.T) {
 	s := testSessions(t)
 	token := s.IssueChallenge("alice", "fp-1", 5*time.Minute)
 
-	if _, err := s.VerifyChallenge(token[:len(token)-1] + "0"); err == nil {
+	// Change the last signature character to a different one; writing a fixed
+	// "0" left the token unchanged whenever the signature already ended in 0.
+	tampered := token[:len(token)-1] + "0"
+	if strings.HasSuffix(token, "0") {
+		tampered = token[:len(token)-1] + "1"
+	}
+	if _, err := s.VerifyChallenge(tampered); err == nil {
 		t.Error("tampered signature accepted")
 	}
 	parts := bytes.Split([]byte(token), []byte("|"))

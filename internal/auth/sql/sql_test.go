@@ -8,6 +8,7 @@ import (
 	"io"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -47,6 +48,7 @@ type row struct {
 }
 
 var fakeDrivers sync.Map
+var fakeDriverSeq atomic.Int64
 
 func (d *fakeDriver) Open(name string) (driver.Conn, error) { return &fakeConn{d: d}, nil }
 
@@ -344,7 +346,9 @@ func newFakeProviderColumns(t *testing.T, dialect Dialect, seed map[string]row, 
 		d.rows[d.key(k)] = []row{v}
 	}
 
-	name := "fake-" + dialect.Name + "-" + t.Name()
+	// A counter keeps names unique under -count=N, where the same test name
+	// runs more than once and sql.Register panics on a duplicate driver.
+	name := fmt.Sprintf("fake-%s-%d-%s", dialect.Name, fakeDriverSeq.Add(1), t.Name())
 	name = strings.ReplaceAll(name, "/", "_")
 	sql.Register(name, d)
 

@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -168,8 +169,17 @@ func TestMFAEnrollConfirmLoginAndReplay(t *testing.T) {
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("replayed login code: status %d, want 401", rec.Code)
 	}
-	// A wrong code is refused and counts toward the lockout.
-	rec = e.do(http.MethodPost, "/api/auth/mfa", `{"challenge":"`+challenge.Challenge+`","code":"000000"}`, "")
+	// A wrong code is refused and counts toward the lockout. Pick one that is
+	// certainly not a valid code in the accepted window.
+	wrong := "000000"
+	for i := 0; i < 10; i++ {
+		candidate := fmt.Sprintf("%06d", i)
+		if candidate != codeNow && candidate != codeNext {
+			wrong = candidate
+			break
+		}
+	}
+	rec = e.do(http.MethodPost, "/api/auth/mfa", `{"challenge":"`+challenge.Challenge+`","code":"`+wrong+`"}`, "")
 	if rec.Code != http.StatusUnauthorized {
 		t.Errorf("wrong code status %d, want 401", rec.Code)
 	}
