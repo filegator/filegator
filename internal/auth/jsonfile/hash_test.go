@@ -60,3 +60,12 @@ func TestIsBcryptHashVariants(t *testing.T) {
 		t.Error("missing leading $ should be rejected")
 	}
 }
+
+// TestDummyVerify covers the guard used for unknown usernames: it must accept
+// any input without panicking and must handle over-length passwords the same
+// way VerifyPassword does (short-circuiting, not erroring).
+func TestDummyVerify(t *testing.T) {
+	DummyVerify("not-the-password")
+	DummyVerify("")
+	DummyVerify(strings.Repeat("a", 200))
+}

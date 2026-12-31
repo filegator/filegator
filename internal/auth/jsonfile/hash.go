@@ -38,6 +38,19 @@ func VerifyPassword(password, hash string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(normalised), []byte(password)) == nil
 }
 
+// dummyBcryptHash is a valid cost-10 hash used only to spend the same bcrypt
+// work when a username does not exist. It guards no account: DummyVerify
+// discards the result.
+const dummyBcryptHash = "$2y$10$Nu35w4pteLfc7BDCIkDPkecjw8wsH8Y2GMfIewUbXLT7zzW6WOxwq"
+
+// DummyVerify performs a password check against a fixed unrelated hash and
+// discards the result. Login calls it when the username is unknown so the
+// unknown-user and wrong-password paths take the same time; without it the
+// uniform error message still leaks whether a username exists through latency.
+func DummyVerify(password string) {
+	_ = VerifyPassword(password, dummyBcryptHash)
+}
+
 // HashPassword returns a bcrypt hash for password, compatible with v7.
 func HashPassword(password string) (string, error) {
 	if len(password) > bcryptMaxPassword {

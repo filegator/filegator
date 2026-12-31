@@ -228,6 +228,11 @@ func (p *Provider) Authenticate(username, password string) (*auth.User, error) {
 	}
 	u, hash, err := p.fetch(username)
 	if err != nil {
+		if errors.Is(err, auth.ErrUserNotFound) {
+			// Match the wrong-password path's bcrypt cost so the shared error
+			// message does not leak username existence through timing.
+			jsonfile.DummyVerify(password)
+		}
 		return nil, err
 	}
 	if !jsonfile.VerifyPassword(password, hash) {

@@ -336,6 +336,9 @@ func (f *UsersFile) Authenticate(username, password string) (*auth.User, error) 
 		}
 		return toUser(id, r)
 	}
+	// An unknown username must cost the same as a wrong password, or the
+	// identical error message still reveals which usernames exist by timing.
+	DummyVerify(password)
 	return nil, auth.ErrUserNotFound
 }
 
